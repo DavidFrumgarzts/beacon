@@ -32,12 +32,7 @@ export function onboarding(app, ctx) {
     night: () => `${top("Lapa, Rio de Janeiro · 1:40 a.m.")}
       <img class="onb-img" src="img/onb-rio.png" alt="Map: his map's route goes through a dangerous area; Beacon's route goes around it">
       <div class="onb-pad stack"><h2 class="onb-story">An American tourist was walking back from a bar in Rio at night. His map took the quickest way, into a dangerous area, and never warned him. Beacon shows you the areas to avoid and walks you around them.</h2>
-      <button class="btn" id="go">Next</button></div>`,
-
-    location: () => `${top("Walking back at night")}<div class="onb-pad">${bubble("Way back to my hotel")}</div>
-      <img class="onb-img" src="img/onb-way.png" alt="Map: the fastest way goes through a dangerous area; Beacon's way stays on the main road">
-      <div class="onb-pad stack">${card("Beacon · 15 min on the main road", "Avoids places that official reports name as dangerous at night. 3 minutes longer.", "var(--blue-tint)", "var(--blue)", "→")}
-      <div class="grow"></div><button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p></div>`,
+      <button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p></div>`,
 
     nosignal: () => { const n = ctx.numbers(); return `${top("Far from a hospital, no signal")}<div class="onb-pad stack">
       <span class="chip" style="align-self:flex-start">✈ Airplane mode · no signal</span>${bubble("I feel very sick. Where do I go?")}
@@ -120,9 +115,9 @@ export function onboarding(app, ctx) {
 
   const savePeople = () => { store.name = $("#me")?.value || store.name; };
   const wire = {
-    location: () => $("#allow").addEventListener("click", () => {
+    night: () => $("#allow").addEventListener("click", () => { // the story and the location ask on one screen
       if (!navigator.geolocation) return next();
-      navigator.geolocation.getCurrentPosition((pos) => { ctx.onPosition(pos); next(); }, () => { note = "Location is off. You can turn it on later in your browser's settings."; draw(); setTimeout(() => step === "location" && next(), 1800); }, { enableHighAccuracy: true, timeout: 15000 });
+      navigator.geolocation.getCurrentPosition((pos) => { ctx.onPosition(pos); next(); }, () => { note = "Location is off. You can turn it on later in your browser's settings."; draw(); setTimeout(() => step === "night" && next(), 1800); }, { enableHighAccuracy: true, timeout: 15000 });
     }),
     people: () => {
       $("#addpeople")?.addEventListener("click", () => { adding = true; draw(); $("#me")?.focus(); });
