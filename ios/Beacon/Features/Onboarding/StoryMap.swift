@@ -22,7 +22,7 @@ struct StoryMap: View {
             let head = point(on: walk, at: t)
             let you = withBeacon ? Self.start : head
             let heading = withBeacon ? direction(from: Self.start, to: point(on: walk, at: 0.02)) : direction(from: point(on: walk, at: max(0, t - 0.02)), to: point(on: walk, at: min(1, t + 0.02)))
-            LapaMapView(you: LapaMapProjection.Spot(x: you.x, y: you.y), heading: heading, zoneLabel: ["RUA DOS", "INVÁLIDOS"], overlay: { c in
+            LapaMapView(you: LapaMapProjection.Spot(x: you.x, y: you.y), heading: heading, zoneLabel: ["Rua dos", "Inválidos"], overlay: { c in
                 let drawn = walk.trimmedPath(from: 0, to: max(0.001, t))
                 if withBeacon {
                     // The way he would have gone, faint.

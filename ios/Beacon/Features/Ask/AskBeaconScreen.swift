@@ -43,7 +43,7 @@ struct AskBeaconScreen: View {
                         }
                         if thinking { ThinkingCard().id("thinking") }
                         if lines.isEmpty && !thinking {
-                            QuickPickChips(options: ["What's the police number?", "Is this area OK now?", "Where can I get help?"]) { ask($0) }.padding(.top, 8)
+                            QuickPickChips(options: ["Is this area OK now?", "Where can I get help?", "I think I'm being followed"]) { ask($0) }.padding(.top, 8)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

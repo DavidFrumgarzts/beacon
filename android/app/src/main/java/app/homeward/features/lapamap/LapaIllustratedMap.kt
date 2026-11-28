@@ -90,7 +90,7 @@ fun LapaIllustratedMap(
         MapLabel(unit, redZoneLabel, HomewardType.MapLabel, centerX = 153f, y = 114f, color = palette.zoneLabel)
         // The avenue's name, written just above it.
         Text(
-            "AV. MEM DE SÁ", style = HomewardType.MapLabel, color = palette.avenueLabel,
+            "Av. Mem de Sá", style = HomewardType.MapLabel, color = palette.avenueLabel,
             modifier = Modifier.offset(unit * 292, unit * 254).graphicsLayer { rotationZ = 7.5f },
         )
 

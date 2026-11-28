@@ -65,7 +65,7 @@ fun HomeBottomSheet(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Is this area OK now?", "Where's a safe place?").forEach { q ->
+            listOf("Is this area OK now?", "Where can I get help?").forEach { q ->
                 Text(q, style = HomewardType.Small, color = HomewardColors.Text, modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, HomewardColors.Border, RoundedCornerShape(50)).clickable { onAsk(q) }.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }

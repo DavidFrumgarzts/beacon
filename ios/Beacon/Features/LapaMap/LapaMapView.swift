@@ -9,7 +9,7 @@ import SwiftUI
 struct LapaMapView: View {
     var you: LapaMapProjection.Spot? = nil
     var heading: Double? = nil
-    var zoneLabel: [String] = ["RED ZONE"]
+    var zoneLabel: [String] = ["Red zone"]
     var overlay: (inout GraphicsContext) -> Void = { _ in }
     var top: (inout GraphicsContext) -> Void = { _ in }
 
@@ -60,7 +60,7 @@ struct LapaMapView: View {
         var avenue = c
         avenue.translateBy(x: 332, y: 258)
         avenue.rotate(by: .degrees(7.5))
-        avenue.draw(Text("AV. MEM DE SÁ").font(BeaconFonts.sora(10, weight: 600)).tracking(0.7).foregroundStyle(BeaconColors.textMuted), at: .zero, anchor: .center)
+        avenue.draw(Text("Av. Mem de Sá").font(BeaconFonts.sora(10, weight: 600)).tracking(0.7).foregroundStyle(BeaconColors.textMuted), at: .zero, anchor: .center)
     }
 
     // You: a green dot with a white edge, and an arrow on the side you are walking toward.

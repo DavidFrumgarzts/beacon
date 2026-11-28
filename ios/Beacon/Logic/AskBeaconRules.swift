@@ -23,7 +23,7 @@ enum AskBeaconRules {
         }
         if has("embassy", "consulate", "passport") { return "\(pack.embassyName): \(pack.embassyPhone)." }
         if has("police", "number", "emergency") { return "Police: \(pack.police). Ambulance: \(pack.ambulance)." }
-        if has("safe place", "get help", "where", "go", "open", "far") {
+        if has("safe place", "get help", "where", "go", "open", "far", "follow") { // followed: go where people are
             guard let place else { return "I don't know where you are yet. Police: \(pack.police)." }
             return "\(place.place.name) is \(NearbyFeed.distance(place.meters)) away and \(place.place.open24h ? "open 24 hours" : "open now")." + (safer.map { " Stay on \($0) to get there." } ?? "")
         }

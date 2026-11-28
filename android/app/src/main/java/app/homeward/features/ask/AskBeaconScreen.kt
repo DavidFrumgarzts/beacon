@@ -104,7 +104,7 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
             // Ready-made questions before the first one
             if (lines.isEmpty() && !thinking) item {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    listOf("What's the police number?", "Is this area OK now?", "Where's a safe place?").forEach { q ->
+                    listOf("Is this area OK now?", "Where can I get help?", "I think I'm being followed").forEach { q ->
                         Text(q, style = HomewardType.Label, modifier = Modifier.border(1.dp, HomewardColors.Border, RoundedCornerShape(50)).clickable { ask(q) }.padding(horizontal = 16.dp, vertical = 10.dp))
                     }
                 }
