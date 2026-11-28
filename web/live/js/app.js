@@ -136,7 +136,7 @@ function home(highlight = null, way = null) {
     <div class="mapwrap" style="min-height:320px"><div id="map"></div>
       <div class="map-tools"><button id="avoid">${avoiding ? `Tap corner ${avoiding.length + 1} of 4` : "Avoid an area"}</button></div>
       ${here.at ? "" : `<div class="hint small">${here.denied ? "Turn on location so Beacon knows which city you're in." : "Finding where you are…"}</div>`}</div>
-    <div class="sheet"><div class="grab"></div>${city.name ? `<div class="side-head"><span class="brand">Beacon</span><span class="small">${esc(`${city.name}${city.country ? `, ${city.country}` : ""}`)}</span></div>` : '<div class="side-head"><span class="brand">Beacon</span></div>'}
+    <div class="sheet"><div class="grab"></div>${city.name ? `<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span><span class="small">${esc(`${city.name}${city.country ? `, ${city.country}` : ""}`)}</span></div>` : '<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span></div>'}
       <button class="askbar" id="ask"><span>Ask Beacon anything</span><i class="sq">${icon.arrow}</i></button>
       <div class="chips">${[savedTrip() ? (savedTrip().homeIsHotel ? "Way back to my hotel" : "Way back to where I started") : "I'm going out tonight", "Where can I get help?", "I think I'm being followed"].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join("")}</div>
       ${way?.drive ? `<div class="card route-card"><div class="label">Drive to ${esc(way.drive.name)}</div><p class="small">${esc(driveText(way.drive))} · saved for no signal · route © OpenStreetMap contributors</p></div>` : ""}

@@ -36,7 +36,7 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
   // what happened. On a phone they add nothing (display: contents) and the order is the same single column.
   app.innerHTML = `<div class="screen fam">
     <div class="fam-col fam-a">
-    <header class="fam-head"><span class="small">Beacon${demo ? " demo" : ""}</span><div id="fam-title" class="fam-head"></div></header>
+    <header class="fam-head"><span class="small"><img class="logo" src="/icons/mark.svg" alt="">Beacon${demo ? " demo" : ""}</span><div id="fam-title" class="fam-head"></div></header>
     ${demo ? '<div class="fam-demo"><div class="row-between"><span class="small" style="color:var(--ink)">A made-up incident in Lapa, Rio, replayed about 12 times faster. Nothing here is real.</span><button class="link small" id="fam-replay" style="flex:none">Play again</button></div><div class="bar"><i id="fam-bar"></i></div></div>' : ""}
     ${shareId ? '<div id="fam-ask" class="card col"></div><div id="fam-alerts" class="card col"></div>' : ""}
     <div id="fam-note" class="card col"></div>

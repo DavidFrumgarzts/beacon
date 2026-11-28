@@ -291,3 +291,6 @@ a.tel { text-decoration: none; }
   .fam-live .fam-b { grid-column: 3; padding-top: 24px; border-right: 0; border-left: 1px solid var(--line); }
   .fam-live .fam-where { grid-row: 1; height: 100%; position: relative; }
 }
+
+/* Beacon's logo beside its name (icons/mark.svg). */
+.logo { height: 1em; width: auto; vertical-align: -0.12em; margin-right: 0.35em; }

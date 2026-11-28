@@ -220,7 +220,7 @@ function home(highlight = null) {
         <div><div class="label">${closeness === "inside" ? "You're in a red zone" : "Red zone ahead"}</div><p class="small">${z.name} · ${risky ? "avoid now" : `risky after ${clock(z.fromHour)}`}. Take ${z.saferStreet}.</p></div></div>`}
       ${here.demo ? '<div class="hint small">Demo: tap the map to walk</div>' : ""}
     </div>
-    <div class="sheet"><div class="grab"></div><div class="side-head"><span class="brand">Beacon</span><span class="small">Lapa, ${pack.city}</span></div>
+    <div class="sheet"><div class="grab"></div><div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span><span class="small">Lapa, ${pack.city}</span></div>
       <div class="askbar"><button id="ask">Ask Beacon anything</button><button class="sq" id="talk" aria-label="Ask by voice">${icon.mic}</button></div>
       <div class="chips"><button class="chip" data-q="Is this area OK now?">Is this area OK now?</button><button class="chip" data-q="Where's a safe place?">Where's a safe place?</button></div>
       <div class="card"><div class="tile" style="width:40px;height:40px;border-radius:12px;background:${place.kind === "hospital" ? "var(--red-tint)" : "var(--blue-tint)"}">${badge(place.kind, 28)}</div><div><div class="label">${place.name} · ${place.meters} m</div><p class="small">Open 24 hours</p></div></div>
