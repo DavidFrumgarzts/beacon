@@ -62,3 +62,36 @@ test("the quote must name the place", () => {
   const lagoon = { name: "Rodrigo de Freitas Lagoon", place: "Lagoa Rodrigo de Freitas", why: "Quiet at night.", evidence: [{ source: "S1", quote: "robberies after the bars close" }] };
   assert.deepEqual(readAreas(answer([lagoon]), sources), []);
 });
+
+// ---------- Google Search step ----------
+import { searchPrompt, readSearched, mergeAreas } from "./areas.js";
+const pages = [{ web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc", title: "ynet.co.il" } }, { web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/def", title: "www.police.gov.il" } }];
+const atikot = { name: "Atikot neighbourhood", place: "עתיקות, אשקלון", why: "Shootings reported at night.", fromHour: 21, toHour: 5 };
+
+test("the search prompt asks in the local language, for specific places, and never by who lives there", () => {
+  const p = searchPrompt("Ashkelon", "Israel");
+  assert.match(p, /local language of Ashkelon, Israel/);
+  assert.match(p, /never guess/i);
+  assert.match(p, /religion|ethnicity/i);
+});
+test("a searched area keeps the pages behind it and never alerts by itself", () => {
+  const [a] = readSearched(answer([atikot]), pages);
+  assert.equal(a.name, "Atikot neighbourhood");
+  assert.equal(a.place, "עתיקות, אשקלון");
+  assert.equal(a.official, false);
+  assert.deepEqual(a.sources.map((s) => [s.site, s.type]), [["ynet.co.il", "search"], ["police.gov.il", "search"]]);
+});
+test("nothing is kept when fewer than two different sites stand behind the answer", () => {
+  assert.deepEqual(readSearched(answer([atikot]), [pages[0], pages[0]]), []);
+  assert.deepEqual(readSearched(answer([atikot]), []), []);
+  assert.deepEqual(readSearched(answer([atikot]), undefined), []);
+});
+test("searched areas described by who lives there, or with only a generic name, are dropped", () => {
+  assert.deepEqual(readSearched(answer([{ ...atikot, why: "A poor migrant area." }]), pages), []);
+  assert.deepEqual(readSearched(answer([{ ...atikot, name: "The station area" }]), pages), []);
+  assert.deepEqual(readSearched("no json here", pages), []);
+});
+test("merging keeps the checked areas first and adds only new names", () => {
+  const checked = [{ id: "lapa-arches", name: "Lapa arches" }], searched = [{ id: "lapa-arches", name: "Lapa arches" }, { id: "saara", name: "Saara" }];
+  assert.deepEqual(mergeAreas(checked, searched).map((a) => a.id), ["lapa-arches", "saara"]);
+});
