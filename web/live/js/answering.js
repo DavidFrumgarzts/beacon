@@ -5,9 +5,9 @@
 // and sends it when signal is back; the listener is checked every minute and restarted if it dropped.
 import { firebase, firestore, signedIn } from "../../js/firebase.js";
 import { store } from "../../js/store.js";
-import { familyLink } from "../../js/incident.js";
-import { seal } from "../../js/seal.js";
-import { answerText, answerPrompt, decide } from "../../js/checkin.js";
+import { familyLink, withLinkKey } from "../../js/incident.js";
+import { seal, lockWith } from "../../js/seal.js";
+import { answerText, answerPrompt, decide, savedUpdate, shouldSave } from "../../js/checkin.js";
 import { inside } from "../../js/walkroute.js";
 import { askAi } from "../../js/ai.js";
 
@@ -34,7 +34,7 @@ export async function checkinLink({ city, country }) {
   if (!(await firebase())) return null;
   const [fs, uid] = await Promise.all([firestore(), signedIn()]);
   if (!fs || !uid) return null;
-  const trip = store.trip ?? { tripId: crypto.randomUUID(), shareId: hex(16), created: false };
+  const trip = withLinkKey(store.trip ?? { tripId: crypto.randomUUID(), shareId: hex(16), created: false });
   store.trip = trip;
   if (!trip.created) {
     const { db, f } = fs, now = Date.now(), batch = f.writeBatch(db);
@@ -43,7 +43,7 @@ export async function checkinLink({ city, country }) {
     try { await Promise.race([batch.commit(), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000))]); store.trip = { ...trip, created: true }; }
     catch { /* kept on this phone; sent when online */ }
   }
-  return familyLink(trip.shareId);
+  return familyLink(trip.shareId, location, trip.linkKey);
 }
 
 async function streetNear(at) {
@@ -114,10 +114,36 @@ export async function startAnswering(getCtx, onLog = () => {}) {
   addEventListener("online", () => { if (!stop) listen(); });
 }
 
+// Saved updates: while Beacon is open, every 5 minutes (2 when she's moving) her phone locks her latest update
+// with the key in the family link and saves it at trips/{tripId}/latest/now, so her people see it even when her
+// phone can't answer. With no signal Firestore keeps the write here and sends it when signal is back.
+// Not while she has paused check-ins. Design: docs/superpowers/specs/2026-11-28-saved-updates-design.md
+let saveTimer = null, lastSavedAt = 0, saving = false;
+export async function saveLatest(getCtx, { force = false } = {}) {
+  const trip = store.trip, t = trail(), now = Date.now();
+  if (saving || !trip?.created || !trip.linkKey || paused() || !t.length) return false;
+  if (!force && !shouldSave({ now, lastSavedAt, lastPointAt: t[t.length - 1].t })) return false;
+  saving = true;
+  try {
+    const [fs, uid] = await Promise.all([firestore(), signedIn()]);
+    if (!fs || !uid) return false;
+    const lock = await lockWith(trip.linkKey, JSON.stringify(savedUpdate(await facts(getCtx()), t, now)));
+    lastSavedAt = now;
+    fs.f.setDoc(fs.f.doc(fs.db, "trips", trip.tripId, "latest", "now"), { lock, savedAtMillis: now }).catch(() => {}); // queued offline
+    return true;
+  } finally { saving = false; }
+}
+export function startSaving(getCtx) {
+  if (saveTimer) return;
+  saveLatest(getCtx, { force: true });
+  saveTimer = setInterval(() => saveLatest(getCtx), 30_000);
+}
+
 // "Turn off their link": the old link stops working for everyone (the rules refuse it), and the next
 // "Text them their check-in link" makes a new trip and link.
 export async function turnOffLink() {
   const trip = store.trip, [fs, uid] = await Promise.all([firestore(), signedIn()]);
   if (trip?.created && fs && uid) await fs.f.updateDoc(fs.f.doc(fs.db, "shares", trip.shareId), { revoked: true }).catch(() => {});
   stop?.(); stop = null; store.trip = null;
+  clearInterval(saveTimer); saveTimer = null;
 }

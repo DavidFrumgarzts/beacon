@@ -206,3 +206,25 @@ describe("alert watchers (push notifications to trusted people)", () => {
     await assertSucceeds(deleteDoc(doc(as("mom"), "trips/trip1/watchers/mom")));
   });
 });
+
+describe("saved updates (locked with the key in the family link)", () => {
+  const latest = (extra = {}) => ({ lock: { iv: "aXY=", data: "bG9ja2Vk" }, savedAtMillis: 10, ...extra });
+  test("only the owner saves her latest update, with just the lock and the time", async () => {
+    await assertSucceeds(setDoc(doc(as("noa"), "trips/trip1/latest/now"), latest()));
+    await assertFails(setDoc(doc(as("noa"), "trips/trip1/latest/now"), latest({ lat: 1 })));
+    await assertFails(setDoc(doc(as("noa"), "trips/trip1/latest/now"), latest({ lock: "plain text" })));
+    await assertFails(setDoc(doc(as("noa"), "trips/trip1/latest/other"), latest()));
+    await claim();
+    await assertFails(setDoc(doc(as("mom"), "trips/trip1/latest/now"), latest()));
+    await assertFails(setDoc(doc(as("dana"), "trips/trip1/latest/now"), latest()));
+  });
+  test("someone who opened a live link reads it; nobody else", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "trips/trip1/latest/now"), latest()));
+    await assertFails(getDoc(doc(as("mom"), "trips/trip1/latest/now")));
+    await claim();
+    await assertSucceeds(getDoc(doc(as("mom"), "trips/trip1/latest/now")));
+    await assertSucceeds(getDoc(doc(as("noa"), "trips/trip1/latest/now")));
+    await assertFails(getDoc(doc(as("dana"), "trips/trip1/latest/now")));
+    await assertFails(getDocs(collection(as("mom"), "trips/trip1/latest")));
+  });
+});

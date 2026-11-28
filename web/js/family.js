@@ -10,7 +10,7 @@ import { sourceLabel } from "./ai.js";
 import { createFamilyMap } from "./familymap.js";
 import { summaryTemplate, writeSummary } from "./summary.js";
 import { ageText, clockText, latestFix, timelineItems, trail, travelerName } from "./timeline.js";
-import { askHow, askerName, lastAnswerAt, travelerNameOf } from "./familyask.js";
+import { askHow, askerName, lastAnswerAt, travelerNameOf, watchLatest } from "./familyask.js";
 import { alertsState, turnOnAlerts } from "./familyalerts.js";
 import { waitingText } from "./checkin.js";
 
@@ -121,13 +121,14 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
   let who = "", ask = { status: "idle" }, stopAsk = () => {};
   function drawAsk() {
     if (!$("fam-ask")) return;
+    const typed = $("fam-me")?.value; // kept when the card redraws while they type
     const asked = ask.status !== "idle";
     const them = who || "them";
-    $("fam-ask").innerHTML = `<h2>${who ? `How is ${esc(who)}?` : "How are they?"}</h2>
+    $("fam-ask").innerHTML = `<h2>${who ? `How is ${esc(who)}?` : "How are they?"}</h2>${latestHtml()}
       ${ask.status === "answered" ? `<p class="fam-text">${esc(ask.text)}</p><p class="small">Answered ${esc(clockText(ask.answeredAt))} your time by ${who ? `${esc(who)}'s` : "their"} phone${ask.at ? ` · <a class="link" target="_blank" rel="noopener" href="https://maps.google.com/?q=${ask.at.lat.toFixed(5)},${ask.at.lng.toFixed(5)}">Open in Google Maps</a>` : ""}</p>` : ""}
       ${ask.status === "waiting" || ask.status === "sending" ? `<p class="small" aria-live="polite">${esc(waitingText(who || "their", lastAnswerAt()).replace("their's", "their"))}</p>` : ""}
       ${ask.status === "failed" ? '<p class="small">Couldn\'t send the question. Check this device\'s connection and try again.</p>' : ""}
-      ${!asked || ask.status === "answered" || ask.status === "failed" ? `<input class="field" id="fam-me" placeholder="Your name, so ${esc(them)} can see who asked" value="${esc(askerName())}">
+      ${!asked || ask.status === "answered" || ask.status === "failed" ? `<input class="field" id="fam-me" placeholder="Your name, so ${esc(them)} can see who asked" value="${esc(typed ?? askerName())}">
         <button class="btn" id="fam-asknow">${who ? `Ask how ${esc(who)} is` : "Ask how they are"}</button>
         <p class="small">${who ? `${esc(who)}'s` : "Their"} phone answers by itself. Only you can read the answer.</p>` : ""}`;
     $("fam-asknow")?.addEventListener("click", async () => {
@@ -136,6 +137,19 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
       stopAsk = await askHow(shareId, me, (next) => { ask = next; drawAsk(); });
     });
   }
+  // Her latest saved update (locked with the key in this link; js/familyask.js). Shown above "Ask".
+  let latest = { status: "loading" };
+  function latestHtml() {
+    const them = who || "they", Them = who || "They";
+    if (latest.status === "saved") {
+      const t = latest.at?.t || latest.savedAt;
+      return `<p class="small">Last update ${esc(clockText(t))} your time · ${esc(ageText(t, Date.now()))}</p><p class="fam-text">${esc(latest.text)}</p>${latest.at ? `<p class="small"><a class="link" target="_blank" rel="noopener" href="https://maps.google.com/?q=${latest.at.lat},${latest.at.lng}">Open this spot in Google Maps</a></p>` : ""}`;
+    }
+    if (latest.status === "no-key" || latest.status === "bad-key") return `<p class="small">To see ${esc(who ? `${who}'s` : "their")} saved updates here, ask ${esc(them === "they" ? "them" : them)} to send you the link again from Beacon.</p>`;
+    if (latest.status === "none") return `<p class="small">${esc(Them)} ${who ? "hasn't" : "haven't"} saved an update yet. It shows here once Beacon is open on ${esc(who ? `${who}'s` : "their")} phone.</p>`;
+    return "";
+  }
+
   // "Get alerts on this phone": a notification by itself when something is off. No app to install.
   let alerts = shareId ? alertsState(shareId) : "unsupported";
   function drawAlerts() {
@@ -158,8 +172,9 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
 
   if (shareId) {
     travelerNameOf(shareId).then((n) => { if (n) { who = n; drawAsk(); drawAlerts(); } });
+    watchLatest(shareId, (next) => { latest = next; drawAsk(); });
     drawAlerts();
-    setInterval(() => { if (ask.status === "waiting") drawAsk(); }, 60_000); // "checking every minute"
+    setInterval(() => { if (ask.status === "waiting" || latest.status === "saved") drawAsk(); }, 60_000); // "checking every minute", and the update's age
     drawAsk();
   }
 

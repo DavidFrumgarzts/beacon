@@ -16,7 +16,7 @@ import { researchedAreas, areaState } from "./areasearch.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
 import { addBaseMap, loadVectorMap } from "./basemap.js";
-import { recordTrail, startAnswering, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
+import { recordTrail, startAnswering, startSaving, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
 import { sendAlert, alertsSent } from "./notify.js";
 import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
 import { onboarding } from "./onboard.js";
@@ -486,7 +486,8 @@ research(refreshScan); // the city from your last visit, if there was one; a new
 // Until the phone says where you are, show places around the last saved spot (if any). Never a made-up city.
 if (!here.places.length && saved()?.center) placesAround(saved().center).then((p) => { if (here.places.length) return; here.places = p; if ($(".sheet")) home(); });
 // Answers "how is she?" while Beacon is open, once her people have their link.
-function answer() { if (store.trip) startAnswering(() => ({ city: city.name, areas: areasNow(city.name), wayBack: (at) => wayBack(at) })); }
+const herCtx = () => ({ city: city.name, areas: areasNow(city.name), wayBack: (at) => wayBack(at) });
+function answer() { if (store.trip) { startAnswering(herCtx); startSaving(herCtx); } }
 answer();
 const counts = () => {
   const k = (kind) => here.places.filter((p) => p.kind === kind && (kind !== "pharmacy" || p.open24h)).length;

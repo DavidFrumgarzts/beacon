@@ -60,3 +60,24 @@ describe("which questions get a location", () => {
     expect(decide({ askedAtMillis: now - 2 * 3600_000, viewerUid: "mom" }, { now, lastByViewer: {} })).toBe("too-old");
   });
 });
+
+describe("saved updates", async () => {
+  const { savedUpdate, shouldSave } = await import("../js/checkin.js");
+  it("holds the plain answer, the last position and the last hour's trail, nothing older", () => {
+    const now = 10 * 3600_000;
+    const trail = [{ lat: 1.123456, lng: 2.654321, t: now - 2 * 3600_000 }, { lat: -22.910512, lng: -43.182519, t: now - 60_000 }];
+    const u = savedUpdate({ name: "Julia", near: "Av. Mem de Sá, Rio de Janeiro", minutesAgo: 1, inDanger: false, at: trail[1] }, trail, now);
+    expect(u.text).toBe("Julia was near Av. Mem de Sá, Rio de Janeiro. Not in a dangerous area.");
+    expect(u.at).toEqual({ lat: -22.91051, lng: -43.18252, t: now - 60_000 });
+    expect(u.trail).toEqual([[-22.91051, -43.18252, now - 60_000]]);
+    expect(u.savedAt).toBe(now);
+  });
+  it("saves every 5 minutes, or after 2 minutes when she has moved", () => {
+    const now = 1_000_000_000;
+    expect(shouldSave({ now, lastSavedAt: 0, lastPointAt: null })).toBe(true);
+    expect(shouldSave({ now, lastSavedAt: now - 60_000, lastPointAt: now - 1000 })).toBe(false);
+    expect(shouldSave({ now, lastSavedAt: now - 150_000, lastPointAt: now - 1000 })).toBe(true);
+    expect(shouldSave({ now, lastSavedAt: now - 150_000, lastPointAt: now - 200_000 })).toBe(false);
+    expect(shouldSave({ now, lastSavedAt: now - 300_000, lastPointAt: now - 900_000 })).toBe(true);
+  });
+});

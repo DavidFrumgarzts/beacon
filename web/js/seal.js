@@ -32,3 +32,23 @@ export async function unseal(privateJwk, { epk, iv, data }) {
   const plain = await subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await aesKey(mine, theirs, "decrypt"), unb64(data));
   return new TextDecoder().decode(plain);
 }
+
+// Saved updates for everyone with the family link: one secret key per trip, made on her phone and carried
+// only in the link after "#k=" (browsers never send that part to a server). AES-GCM 256.
+const b64url = (bytes) => b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (s) => unb64(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+export const makeLinkKey = () => b64url(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+const linkKey = (k, use) => subtle.importKey("raw", unb64url(k), { name: "AES-GCM" }, false, [use]);
+
+// -> {iv, data} (base64).
+export async function lockWith(key, text) {
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const data = await subtle.encrypt({ name: "AES-GCM", iv }, await linkKey(key, "encrypt"), new TextEncoder().encode(text));
+  return { iv: b64(iv), data: b64(data) };
+}
+// Throws with the wrong key or a damaged lock.
+export async function openWith(key, { iv, data }) {
+  return new TextDecoder().decode(await subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await linkKey(key, "decrypt"), unb64(data)));
+}
+// "#k=…" -> the key, or null.
+export const linkKeyFrom = (hash) => (String(hash || "").match(/[#&]k=([A-Za-z0-9_-]+)/) || [])[1] || null;

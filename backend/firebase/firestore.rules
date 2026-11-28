@@ -112,6 +112,18 @@ service cloud.firestore {
           && liveShare(request.resource.data.shareId, tripId);
       }
 
+      // Her latest update, saved every few minutes while Beacon is open, locked on her phone with the key that
+      // lives only in the family link (after "#"). The server holds only the locked text and when it was saved.
+      match /latest/{docId} {
+        allow get: if docId == 'now' && (ownsTrip(tripId) || canView(tripId));
+        allow create, update: if docId == 'now' && ownsTrip(tripId)
+          && request.resource.data.keys().hasOnly(['lock', 'savedAtMillis']) && request.resource.data.keys().hasAll(['lock', 'savedAtMillis'])
+          && request.resource.data.lock is map && request.resource.data.lock.keys().hasOnly(['iv', 'data'])
+          && text(request.resource.data.lock.iv, 40) && text(request.resource.data.lock.data, 20000)
+          && request.resource.data.savedAtMillis is number;
+        allow delete: if ownsTrip(tripId);
+      }
+
       // "I opened a family link for this trip." Each visitor writes only their own, and only with a
       // share id that points at this trip and is still on. It is the one thing a contact may write.
       match /viewers/{viewerUid} {
