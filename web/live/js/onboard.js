@@ -32,10 +32,11 @@ export function onboarding(app, ctx) {
       <button class="btn" id="go" ${store.contacts.length ? "" : "disabled"}>Continue</button>`;
 
   const screens = {
-    night: () => `${top()}<div class="stamp onb-pad">RAJASTHAN, INDIA</div>
-      <img class="onb-img" src="img/onb-night.png" alt="Map: her hotel, and the nearest hospital 8 hours away by road">
-      <div class="onb-pad stack"><h2 class="onb-story">She got sick at 2 a.m. in a small town in India. The nearest hospital was 8 hours away, and nobody had told her when she booked.</h2>
-      <button class="btn" id="go">See it with Beacon</button></div>`,
+    night: () => `${top("Lapa, Rio de Janeiro · 1:40 a.m.")}
+      <img class="onb-img" src="img/onb-rio.png" alt="Map: his map's route goes through a dangerous area; Beacon's route goes around it">
+      <div class="onb-pad stack"><h2 class="onb-story">An American tourist was walking back from a bar in Rio at night. His map took the quickest way, into a dangerous area, and never warned him. Beacon shows you the areas to avoid and walks you around them.</h2>
+      <button class="btn" id="go">Next</button>
+      <p class="small center-text">Areas from official travel advice (New Zealand's SafeTravel).</p></div>`,
 
     booking: () => {
       if (booking.state === "busy") return `${top("With Beacon, before the trip")}
@@ -71,7 +72,7 @@ export function onboarding(app, ctx) {
       <div class="grow"></div><button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p>
       <p class="small center-text">Used on your phone for routes and nearby help. Beacon never tracks you.</p></div>`,
 
-    nosignal: () => `${top("A week later, in the small town")}<div class="onb-pad stack">
+    nosignal: () => `${top("In a small town in India, no signal")}<div class="onb-pad stack">
       <span class="chip" style="align-self:flex-start">✈ Airplane mode · no signal</span>${bubble("I feel very sick. Where do I go?")}
       <div class="card col"><h2>Call 108 for an ambulance now</h2><p>The nearest hospital is AIIMS Jodhpur, 3 h 40 by car. The route is saved on your phone. Pharmacy Gupta Medical is 4 min away, open until 11 p.m.</p>
         <img class="onb-img" style="border-radius:14px" src="img/onb-nosignal.png" alt="The saved route to the hospital"><span class="badge">On this phone · no internet used</span></div>
