@@ -3,6 +3,7 @@
 import { store, cleanPhone, shortPhone } from "../../js/store.js";
 import { nextStep, skipTo } from "../../js/onboarding.js";
 import { checkinLink } from "./answering.js";
+import { bookingScreen } from "./bookingscreen.js";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const TINTS = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(--amber)"], ["var(--green-tint)", "var(--green)"]];
@@ -107,6 +108,7 @@ export function onboarding(app, ctx) {
   };
 
   function draw() {
+    if (step === "trip") return bookingScreen(app, { skip: next, back: next }); // "Traveling somewhere new?"
     app.innerHTML = `<div class="onb">${screens[step]()}</div>`;
     $("#skip")?.addEventListener("click", () => go(skipTo(step)));
     $("#go")?.addEventListener("click", () => {

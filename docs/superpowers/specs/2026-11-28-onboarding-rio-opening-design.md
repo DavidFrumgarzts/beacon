@@ -35,3 +35,4 @@ David wants the first screen to be the problem most travelers will recognize: wa
 - Police and ambulance numbers: where the phone is first; before that, the saved booking's country (from the map search); otherwise 112 (`numbersHere` in `js/emergency.js`).
 - The no-signal, danger and SOS screens show those numbers and no India names; the US Embassy row is gone (the app can't call it). The no-signal map picture was re-exported from Figma with plain labels.
 - Bug found on the way: without AI, the plain booking reader took an email header ("From: …") as the hotel when a "Date:" line had commas. It now skips email headers.
+- Then David moved the booking check back into onboarding, near the end (after the scam check, before "Getting your city ready"): "Traveling somewhere new? Let Beacon scan your booking and find what you'll need", with Skip and "Skip for now". The Home card stays.

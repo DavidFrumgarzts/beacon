@@ -3,12 +3,14 @@ import { STEPS, nextStep, skipTo } from "../js/onboarding.js";
 
 describe("onboarding order", () => {
   it("follows the Figma story, ending on the city getting ready", () => {
-    expect(STEPS).toEqual(["night", "location", "nosignal", "people", "danger", "sos", "late", "scan", "ready"]);
+    expect(STEPS).toEqual(["night", "location", "nosignal", "people", "danger", "sos", "late", "scan", "trip", "ready"]);
     expect(nextStep("night", { contacts: 0 })).toBe("location");
     expect(nextStep("ready", { contacts: 1 })).toBeNull();
   });
-  it("has no booking step: the booking check is in the app, not first launch", () => {
-    expect(STEPS).not.toContain("booking");
+  it("offers the booking check near the end, after the scam check and before the city gets ready", () => {
+    expect(nextStep("scan", { contacts: 1 })).toBe("trip");
+    expect(nextStep("trip", { contacts: 1 })).toBe("ready");
+    expect(skipTo("trip")).toBe("ready");
   });
   it("can't go past the trusted-people step without at least one person", () => {
     expect(nextStep("people", { contacts: 0 })).toBe("people");
@@ -20,6 +22,6 @@ describe("onboarding order", () => {
     expect(skipTo("location")).toBe("people");
     expect(skipTo("danger")).toBe("sos");
     expect(skipTo("late")).toBe("scan");
-    expect(skipTo("scan")).toBe("ready");
+    expect(skipTo("scan")).toBe("trip");
   });
 });

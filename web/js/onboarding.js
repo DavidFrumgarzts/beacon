@@ -1,7 +1,7 @@
 // The order of the first-launch screens (Figma "Onboarding v3"), as pure logic. Screens are drawn in live/js/onboard.js.
 // Each screen shows Beacon solving a problem, then asks for one permission. SOS needs at least one trusted person,
 // so nothing (not even Skip) goes past "people" without one.
-export const STEPS = ["night", "location", "nosignal", "people", "danger", "sos", "late", "scan", "ready"];
+export const STEPS = ["night", "location", "nosignal", "people", "danger", "sos", "late", "scan", "trip", "ready"];
 
 export function nextStep(step, { contacts }) {
   if (step === "people" && !contacts) return "people";
