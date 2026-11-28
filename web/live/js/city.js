@@ -62,7 +62,7 @@ export async function research(onChange) {
   write(key, { ...(saved || { savedAt: 0, scams: [] }), triedAt: Date.now() });
   let found = readResearch(await askAiWithSearch(researchPrompt(city.name, city.country, new Date().toISOString().slice(0, 10))));
   // No search (the free plan has no quota for it): ask what the model knows. Marked "not checked".
-  if (!found.length) found = readResearch((await askAi(memoryPrompt(city.name, city.country)))?.text, { fromMemory: true });
+  if (!found.length) found = readResearch((await askAi(memoryPrompt(city.name, city.country), { feature: "cityScams" }))?.text, { fromMemory: true });
   if (found.length) write(key, { savedAt: Date.now(), scams: mergeScams(found, saved?.scams || []) });
   city.researching = false; onChange();
 }

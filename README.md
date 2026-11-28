@@ -22,18 +22,47 @@ Beacon is three native apps on one Firebase project: **Android**, **iOS** and **
 - **Safety pack (cloud):** Gemini with Google Search researches the city: police and ambulance numbers, your embassy, emergency phrases, and areas by time of night. Places to get help (police, hospitals, pharmacies, 24h gas stations) come from **OpenStreetMap**, so they're real, not AI guesses.
 - **Safety photos (on-device AI):** snap a taxi plate; the phone reads it offline and sends it to family when you're back online.
 
-## How it uses Firebase AI Logic (hybrid inference)
+## How Beacon uses hybrid AI
 
-Every AI-written text carries a badge taken from the SDK's own answer: **On device** (or "On this computer"), **Cloud**, or **No AI**.
+Every AI answer in Beacon goes through **Firebase AI Logic's hybrid inference**: one call, and the SDK runs it on the device or in the cloud. Beacon picks the mode for each feature on purpose, and shows where each answer really ran.
 
-| Job | Android (Gemini Nano via AICore) | iOS (Apple Foundation Models) | Web (Gemini Nano in Chrome) |
+**The rule:** on the device by default, on the device only when it's private, in the cloud only when the task needs a big model.
+
+| Feature | Where in code (web) | Mode | Why |
 |---|---|---|---|
-| Research a city for the pack | Cloud only, with Google Search | Cloud only (wired, no screen yet) | Phase 5 (trip planner) |
-| Rewrite her words into the SOS sentence | On device first, cloud fallback, plain template last | On device first, cloud fallback, plain template last | On this computer first, cloud fallback, plain sentence last |
-| Ask Beacon: answer from the saved pack | On device first, cloud fallback, plain rules last | On device first, cloud fallback, plain rules last | On this computer first, cloud fallback, plain rules last |
-| Family view: "What's happening and what should I do?" | | | On the contact's computer first, cloud fallback, fixed wording last |
-| Read a safety photo, explain a red zone | On device | | |
-| State machine, updates, checklist, phrase, delivery wording, zones | No AI | No AI | No AI |
+| Ask Beacon | `web/live/js/app.js` | `PREFER_ON_DEVICE` | Must work with no signal; the cloud helps when the device has no model |
+| SOS message rewrite | `web/live/js/app.js` | `PREFER_ON_DEVICE` | Seconds matter and the signal may be gone |
+| Scam photo check | `web/live/js/scan.js` | `PREFER_ON_DEVICE`, with the photo | Works at the ATM with no data; the photo stays on the device when it can |
+| Check-in answer ("How is she?") | `web/live/js/answering.js` | `ONLY_ON_DEVICE` | Her location never goes to a cloud model |
+| Booking reader (real emails) | `web/live/js/bookingflow.js` | `ONLY_ON_DEVICE`, JSON schema | Emails stay on the device |
+| Booking reader (sample) | `web/live/js/bookingflow.js` | `PREFER_ON_DEVICE`, JSON schema | Made-up text, so the cloud may help |
+| Family summary | `web/js/summary.js` | `ONLY_ON_DEVICE` | Her location and updates stay on the family's computer |
+| Scams reported in a city | `web/live/js/city.js` | `ONLY_IN_CLOUD` | Needs a big model's knowledge; done once online, saved for offline |
+| Areas to avoid | `researchAreas` Cloud Function | Server, cloud | Reads several web sources; saved for offline |
+
+The last two are the "prepare online, rely on it offline" half: the cloud fills the phone while there's Wi-Fi, and the on-device model answers from it later.
+
+How it's built (web, [`web/js/ai.js`](web/js/ai.js), about 180 lines):
+
+- **One way to make a model:** `getGenerativeModel(getAI(app, { backend }), { mode, inCloudParams, onDeviceParams })`. There is no hand-made switch between device and cloud. The mode map is the `FEATURES` table at the top of the file.
+- **The badge is never guessed.** "On this computer" or "Cloud" under an answer comes from `result.response.inferenceSource`. No badge means Beacon's plain rules answered.
+- **The on-device model starts from a tap:** `initializeDeviceModel()` on the first tap, with a small progress line while Chrome downloads it. Nothing waits for it.
+- **More than text on the device:** the scam check sends the photo (`inlineData`, shrunk to a JPEG); the booking reader asks for JSON with a schema (`responseConstraint` on the device, `responseJsonSchema` in the cloud).
+- **Private means private:** `ONLY_ON_DEVICE` features make no model call at all when Chrome has no model; they use plain rules.
+- **Every feature works with no AI.** When no model answers, `askAi` returns null and the caller uses its plain rules.
+- **The cloud model's name comes from Remote Config** (`cloud_model`, default `gemini-3.5-flash-lite`).
+- **Free:** the cloud side is the Gemini Developer API's free tier, in a Firebase project with no billing account, used only for AI.
+- **"AI in Beacon" screen** (Home > Edit > AI in Beacon): the on-device model's state, the last 20 answers with where each ran, and this mode map. Kept on the device; no question or answer is stored.
+
+Android (`android/.../ai/AiModels.kt`) uses the same API with `OnDeviceConfig(mode = PREFER_ON_DEVICE)` (Gemini Nano through AICore); iOS (`ios/Beacon/AI/AiModels.swift`) uses `hybridModel(primary: .systemModel(), secondary: .geminiModel(...))` (Apple Foundation Models). Both read where the answer ran from the SDK's response.
+
+### For judges: see it run on your computer
+
+1. Open **https://homeward-6999c.web.app** in desktop Chrome (139 or later). No sign-up. Ask Beacon something: the answer is marked **Cloud**.
+2. Turn on Chrome's built-in model: in `chrome://flags` enable `#prompt-api-for-gemini-nano-multimodal-input` and `#prompt-api-for-gemini-nano`, then restart Chrome. (Chrome needs about 22 GB of free disk space for the model.)
+3. Open Beacon again and tap anywhere. A line at the bottom shows the model downloading. Or open **AI in Beacon** and press **Download the model**.
+4. When it says the model is ready, ask again: the answer is marked **On this computer**.
+5. Turn Wi-Fi off and ask again. It still answers, on this computer.
 
 The model only rewrites or answers from text it is given. Phone numbers, places, coordinates and links come from the saved pack or from code, never from model output. See [ARCHITECTURE.md](ARCHITECTURE.md).
 

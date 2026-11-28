@@ -44,5 +44,5 @@ function plainAnswer(question, you, hour) {
 // { text, source }: source is "on_device" or "in_cloud" when AI answered, null when the plain rules did.
 export async function answer(question, earlier, you) {
   const hour = new Date().getHours();
-  return (await askAi(prompt(question, earlier, you, hour))) ?? { text: plainAnswer(question, you, hour), source: null };
+  return (await askAi(prompt(question, earlier, you, hour), { feature: "ask" })) ?? { text: plainAnswer(question, you, hour), source: null };
 }

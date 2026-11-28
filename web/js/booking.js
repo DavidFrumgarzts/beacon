@@ -11,6 +11,13 @@ Check-out: Mon 7 Dec 2026, 11:00 AM
 Guest: Julia · 1 room, 2 adults
 Booking number: SAMPLE-4821`;
 
+// The shape of the answer. The model is held to it (structured output), on the device and in the cloud.
+export const BOOKING_SCHEMA = {
+  type: "object",
+  properties: { hotel: { type: "string" }, address: { type: "string" }, city: { type: "string" }, country: { type: "string" }, checkIn: { type: "string" }, checkOut: { type: "string" } },
+  required: ["hotel", "address", "city", "country", "checkIn", "checkOut"],
+};
+
 export function bookingPrompt(text) {
   return `This is a hotel booking email. Find the hotel and where it is. Reply with JSON only:
 {"hotel": "...", "address": "street and town, as written", "city": "town or city", "country": "...", "checkIn": "YYYY-MM-DD", "checkOut": "YYYY-MM-DD"}

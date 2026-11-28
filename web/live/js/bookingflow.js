@@ -1,7 +1,7 @@
 // "Beacon found your booking": booking text (Gmail, the sample, or pasted) -> hotel on the map, hospitals around it,
 // the drive to the nearest one, and the 30-minute warning. The booking is kept in this browser only.
 import { askAi } from "../../js/ai.js";
-import { bookingPrompt, readBooking, readBookingPlain, hospitalWarning, SAMPLE_BOOKING } from "../../js/booking.js";
+import { bookingPrompt, BOOKING_SCHEMA, readBooking, readBookingPlain, hospitalWarning, SAMPLE_BOOKING } from "../../js/booking.js";
 import { hospitalsAround, saveHospitalDrive } from "./drive.js";
 
 const KEY = "beacon.booking";
@@ -20,7 +20,7 @@ export async function checkBooking(text, onStep = () => {}) {
   onStep("Reading the booking…", 0);
   // The sample is only a demo: it is never saved as her hotel, and its hospital drive isn't kept.
   const sample = text === SAMPLE_BOOKING;
-  const ai = await askAi(bookingPrompt(text), { private: !sample }); // real booking emails stay on this computer
+  const ai = await askAi(bookingPrompt(text), { feature: sample ? "bookingSample" : "booking", schema: BOOKING_SCHEMA }); // real booking emails stay on this computer
   const booking = (ai && readBooking(ai.text)) || readBookingPlain(text); // without AI: a plain reading
   if (!booking) return { error: ai ? "unreadable" : "no-ai" };
   onStep(`Finding ${booking.hotel} on the map…`, 1);

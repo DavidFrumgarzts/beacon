@@ -4,7 +4,8 @@
 // Works offline once opened: the page is saved by sw.js, nearby places are saved in the browser,
 // and Ask, Scan and SOS need no signal. The map's street tiles need a connection (the tile provider doesn't allow saving them).
 import { store, cleanPhone, joinNames } from "../../js/store.js";
-import { askAi } from "../../js/ai.js";
+import { askAi, sourceLabel, warmUp } from "../../js/ai.js";
+import { aiBadge } from "../../js/html.js";
 import { scanScreen } from "./scan.js";
 import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
@@ -21,6 +22,7 @@ import { sendAlert, alertsSent } from "./notify.js";
 import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
 import { onboarding } from "./onboard.js";
 import { bookingScreen } from "./bookingscreen.js";
+import { aiScreen } from "./aiscreen.js";
 import { savedBooking } from "./bookingflow.js";
 import { hospitalsAround, saveHospitalDrive, savedHospitalDrive } from "./drive.js";
 import { driveText, googleMapsLink } from "../../js/trip.js";
@@ -102,6 +104,7 @@ function setup() {
       ${alertsSent().slice(0, 5).map((t) => `<p class="small">Alert at ${new Date(t.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}: ${esc(t.what)} (${esc(t.status)})</p>`).join("")}
       ${answersSent().slice(0, 5).map((a) => `<p class="small">${esc(a.who)} asked at ${new Date(a.askedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Beacon answered: “${esc(a.text)}”</p>`).join("")}
       ${store.trip ? '<button class="link left small" id="linkoff">Turn off their link (they\'ll need a new one)</button>' : ""}</div>` : ""}
+    <button class="link left" id="ai">AI in Beacon</button>
     <div class="grow"></div>
     <button class="btn" id="done">Start</button>
   </div>`;
@@ -112,6 +115,7 @@ function setup() {
     store.name = $("#name").value; store.addContact(name, phone); return true;
   };
   $("#add").onclick = () => add() && setup();
+  $("#ai").onclick = () => { store.name = $("#name").value; aiScreen(app, { back: setup, backIcon: icon.back }); };
   $("#pause")?.addEventListener("change", (e) => setPaused(e.target.checked));
   $("#linkoff")?.addEventListener("click", async () => { await turnOffLink(); setup(); });
   $("#sendlink")?.addEventListener("click", async (e) => {
@@ -362,7 +366,7 @@ function ask(question) {
     panel().innerHTML = `<div class="screen" style="gap:0;padding-top:12px">
       <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button><h2>Ask Beacon</h2></div>
       <div class="bubbles" id="bubbles">
-        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
+        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
         ${thinking ? '<div class="bubble beacon">…</div>' : ""}
         ${chat.length || thinking ? "" : `<div class="stack center">${["Where can I get help?", "Is a ticket seller in Battery Park legit?", "What's the emergency number?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
       </div>
@@ -406,14 +410,14 @@ function ask(question) {
       return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
     }
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
-    const reply = (await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer using ONLY the facts below. Copy names and numbers exactly.
+    const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer using ONLY the facts below. Copy names and numbers exactly.
 If the facts don't cover it, say "I don't have that saved. In an emergency, call ${police()}." At most 3 short steps, plain words.${pick ? `\nRecommend ${pick.name} first.` : ""}
 FACTS
 ${facts()}
 EARLIER
 ${earlier}
-QUESTION: ${text}`))?.text ?? plainAnswer(text);
-    said(reply, { place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
+QUESTION: ${text}`, { feature: "ask" });
+    said(ai?.text ?? plainAnswer(text), { source: ai?.source, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
   };
   draw();
   if (question) send(question);
@@ -445,7 +449,7 @@ function sos(note = "", draft = "") {
       const map = here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : "";
       const ai = await askAi(`Rewrite this emergency note into a clear SOS text message for family. Max 50 words. Third person about ${who}${inCity()}.
 Keep every fact; add none. End with: "Call ${who} now. If there is no answer, call ${police()}."
-Note: "${text}"`, { private: true });
+Note: "${text}"`, { feature: "sos" });
       sos(text, (ai?.text ?? `${who} needs help${inCity()}: ${text}. Call ${who} now. If there is no answer, call ${police()}.`) + map);
     };
   } else {
@@ -479,6 +483,15 @@ function refreshScan() { if (app.querySelector("h1")?.textContent === "Is this l
 if (new URLSearchParams(location.search).has("reset")) store.reset();
 loadVectorMap(); // starts fetching the map library while the first screen shows
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// Chrome downloads its built-in model once, after the first tap on the page (Firebase AI Logic's
+// initializeDeviceModel). A small line at the bottom shows the progress; nothing waits for it.
+function showAiProgress(loaded) {
+  let note = document.getElementById("ai-status");
+  if (!note) { if (loaded >= 1) return; note = Object.assign(document.createElement("div"), { id: "ai-status" }); note.setAttribute("role", "status"); document.body.append(note); }
+  note.textContent = loaded >= 1 ? "AI is ready on this computer" : `Getting AI ready on this computer · ${Math.round(loaded * 100)}%`;
+  if (loaded >= 1) setTimeout(() => note.remove(), 2500);
+}
+document.addEventListener("click", () => warmUp(showAiProgress), { once: true });
 const devAt = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("at");
 if (devAt) { const [lat, lng] = devAt.split(",").map(Number); here.at = { lat, lng }; recordTrail(here.at); arriveAt(here.at, refreshScan).then(keepZones); placesAround(here.at).then((p) => { here.places = p; if ($(".sheet")) home(); }); }
 else if (store.setupDone) watchGps(); // new users are asked on the onboarding's location screen
