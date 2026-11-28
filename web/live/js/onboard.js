@@ -15,12 +15,21 @@ const TINTS = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(-
 //        onPosition(pos), done() }
 export function onboarding(app, ctx) {
   const $ = (s) => app.querySelector(s);
-  let step = "night", booking = { state: "idle" }, note = "", readyTimer = null;
+  let step = "night", booking = { state: "idle" }, note = "", readyTimer = null, adding = false;
   const go = (s) => { step = s; note = ""; draw(); window.scrollTo(0, 0); };
   const next = () => { const n = nextStep(step, { contacts: store.contacts.length }); n === null ? ctx.done() : go(n); };
   const top = (left = "") => `<div class="onb-top"><span class="small">${left}</span><button class="link small" id="skip" style="color:var(--muted)">Skip</button></div>`;
   const bubble = (t) => `<div class="bubble you" style="align-self:flex-end">${t}</div>`;
   const card = (title, detail, tint, color, glyph) => `<div class="card"><div class="tile" style="background:${tint};color:${color};width:36px;height:36px;border-radius:12px">${glyph}</div><div><div class="label">${title}</div><p class="small">${detail}</p></div></div>`;
+
+  const peopleForm = () => `<input class="field" id="me" placeholder="Your first name" value="${esc(store.name)}" autocomplete="given-name" aria-label="Your first name">
+      ${store.contacts.map((c, i) => { const [t, col] = TINTS[i % 3]; return `<div class="card"><div class="tile" style="background:${t};color:${col};font-weight:600">${esc(c.name[0]?.toUpperCase())}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(shortPhone(c.phone))}</p></div><button class="link small" data-del="${i}">Remove</button></div>`; }).join("")}
+      ${"contacts" in navigator && "select" in navigator.contacts ? '<button class="btn quiet" id="pick">Choose from contacts</button>' : ""}
+      <input class="field" id="cname" placeholder="Their name, e.g. Mom"><input class="field" id="cphone" placeholder="Phone with country code, e.g. +972…" inputmode="tel">
+      <button class="link left" id="add">+ Add person</button><p class="error">${esc(note)}</p>
+      <div class="grow"></div>
+      ${store.contacts.length ? '<button class="btn quiet" id="link">Send them their check-in link</button>' : ""}
+      <button class="btn" id="go" ${store.contacts.length ? "" : "disabled"}>Continue</button>`;
 
   const screens = {
     night: () => `${top()}<div class="stamp onb-pad">RAJASTHAN, INDIA</div>
@@ -44,65 +53,90 @@ export function onboarding(app, ctx) {
           <div class="grow"></div><button class="btn" id="go">Next</button></div>`;
       }
       return `${top("With Beacon, before the trip")}
+        <div class="onb-pad">${card("Found your booking", "Haveli Inn, Mar 3 to 7 · from your email", "var(--blue-tint)", "var(--blue)", "✉")}</div>
         <img class="onb-img" src="img/onb-booking.png" alt="Map: the hotel, police and embassy inside a 30-minute drive, and no hospital">
         <div class="onb-pad stack">
-          ${card("No hospital within a 30-min drive?", "Beacon finds your hotel in your booking and tells you before you go.", "var(--amber-tint)", "var(--amber)", "!")}
-          ${booking.gmail ? '<button class="btn" id="gmail">Let Beacon find my bookings</button>' : ""}
-          <button class="btn ${booking.gmail ? "quiet" : ""}" id="sample">Try a sample booking</button>
-          ${booking.paste ? `<textarea class="field" id="text" placeholder="Paste your booking confirmation"></textarea><button class="btn quiet" id="check">Check this booking</button>` : '<button class="link left" id="paste">Paste a booking myself</button>'}
-          <p class="error">${esc(note)}</p>
-          <p class="small">Beacon reads only booking emails. The AI reads them to find your hotel. Nothing is kept on our servers.</p>
-          <div class="grow"></div><button class="link center-self" id="go">Not now</button></div>`;
+          ${card("No hospital within a 30-min drive", "Nearest: Jodhpur, 3 h 40. Pick a hotel closer to one, or keep the route saved.", "var(--amber-tint)", "var(--amber)", "!")}
+          <div class="grow"></div>
+          <button class="btn" id="${booking.gmail ? "gmail" : "sample"}">${booking.gmail ? "Let Beacon find my bookings" : "Try a sample booking"}</button>
+          <p class="small center-text">Beacon reads booking emails only, and keeps them on your phone.</p>
+          ${booking.paste ? `<textarea class="field" id="text" placeholder="Paste your booking confirmation"></textarea><button class="btn quiet" id="check">Check this booking</button>` : '<button class="btn quiet" id="paste">Add a booking myself</button>'}
+          ${booking.gmail ? '<button class="link center-self" id="sample">Try a sample booking</button>' : ""}
+          <p class="error">${esc(note)}</p></div>`;
     },
 
     location: () => `${top("Walking back at night")}<div class="onb-pad">${bubble("Way back to my hotel")}</div>
       <img class="onb-img" src="img/onb-way.png" alt="Map: the fastest way goes through a dangerous area; Beacon's way stays on the main road">
-      <div class="onb-pad stack">${card("Beacon · 3 minutes longer, on busy streets", "Tell Beacon where you're going and it saves the way there and back, so it works with no signal. It goes around areas marked as dangerous at night.", "var(--blue-tint)", "var(--blue)", "→")}
-      <button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p>
-      <p class="small center-text">Your location stays on your phone. Your trusted people get it only when they ask or you send an SOS.</p></div>`,
+      <div class="onb-pad stack">${card("Beacon · 15 min on the main road", "Avoids places that official reports name as dangerous at night. 3 minutes longer.", "var(--blue-tint)", "var(--blue)", "→")}
+      <div class="grow"></div><button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p>
+      <p class="small center-text">Used on your phone for routes and nearby help. Beacon never tracks you.</p></div>`,
 
     nosignal: () => `${top("A week later, in the small town")}<div class="onb-pad stack">
       <span class="chip" style="align-self:flex-start">✈ Airplane mode · no signal</span>${bubble("I feel very sick. Where do I go?")}
-      <div class="card col"><h2>Call 108 for an ambulance now</h2><p>The nearest hospital is AIIMS Jodhpur, 3 h 40 by car. The route is saved on your phone.</p>
-        <img class="onb-img" style="border-radius:14px" src="img/onb-nosignal.png" alt="The saved route to the hospital"><span class="badge">Saved on this phone · no internet used</span></div>
-      <p class="small">An example. When you check a booking or arrive somewhere, Beacon saves the drive to the nearest hospital, so this answer works with no signal.</p>
-      <div class="grow"></div><button class="btn" id="go">Next</button></div>`,
+      <div class="card col"><h2>Call 108 for an ambulance now</h2><p>The nearest hospital is AIIMS Jodhpur, 3 h 40 by car. The route is saved on your phone. Pharmacy Gupta Medical is 4 min away, open until 11 p.m.</p>
+        <img class="onb-img" style="border-radius:14px" src="img/onb-nosignal.png" alt="The saved route to the hospital"><span class="badge">On this phone · no internet used</span></div>
+      <div class="grow"></div><span class="btn red onb-demo" aria-hidden="true">Call ambulance 108</span><button class="btn quiet" id="go">Next</button></div>`,
 
     people: () => `${top()}<div class="onb-pad stack"><h1>Add people who can check on you</h1>
-      ${card("They can ask how you are, any time", "Beacon answers for you with where you are and where you came from. With no signal it keeps trying every minute.", "var(--blue-tint)", "var(--blue)", "?")}
-      ${card("In an SOS they get everything", "Where you are, a live map and your message, by text.", "var(--red-tint)", "var(--red)", "!")}
-      ${card("Only they can read it", "Answers are locked for them. Nothing readable is kept on Beacon's servers.", "var(--green-tint)", "var(--green)", "✓")}
-      <input class="field" id="me" placeholder="Your first name" value="${esc(store.name)}" autocomplete="given-name" aria-label="Your first name">
-      ${store.contacts.map((c, i) => { const [t, col] = TINTS[i % 3]; return `<div class="card"><div class="tile" style="background:${t};color:${col};font-weight:600">${esc(c.name[0]?.toUpperCase())}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(shortPhone(c.phone))}</p></div><button class="link small" data-del="${i}">Remove</button></div>`; }).join("")}
-      ${"contacts" in navigator && "select" in navigator.contacts ? '<button class="btn quiet" id="pick">Choose from contacts</button>' : ""}
-      <input class="field" id="cname" placeholder="Their name, e.g. Mom"><input class="field" id="cphone" placeholder="Phone with country code, e.g. +972…" inputmode="tel">
-      <button class="link left" id="add">+ Add person</button><p class="error">${esc(note)}</p>
-      <div class="grow"></div>
-      ${store.contacts.length ? '<button class="btn quiet" id="link">Send them their check-in link</button>' : ""}
-      <button class="btn" id="go" ${store.contacts.length ? "" : "disabled"}>Continue</button>
+      ${card("They can ask how you are, any time", "Even when you have no connection or can't answer. Beacon replies for you with where you are and where you came from.", "var(--blue-tint)", "var(--blue)", "?")}
+      ${card("If something's off, they hear first", "Stopped too long on your way back, or an SOS: Beacon messages them by itself.", "var(--amber-tint)", "var(--amber)", "!")}
+      ${card("Only they can read it", "Locked for them. Nothing readable is kept on Beacon's servers.", "var(--green-tint)", "var(--green)", "✓")}
+      ${adding || store.contacts.length ? peopleForm() : `<div class="bubble beacon" style="align-self:flex-start;padding:8px 14px">Mom: All OK? 🙂</div>
+      <div class="card col onb-answer"><span class="small" style="color:var(--blue)">Beacon, for Julia</span><p>Julia is walking back on the main road, 6 min from her hotel. She left the bar at 23:20.</p>
+        <p class="small">📍 MI Road, Jaipur · 26.9157, 75.8069 <span class="link">Open map</span></p><p class="small" style="color:var(--green)">✓ Not in a dangerous area</p></div>
+      <div class="grow"></div><button class="btn" id="addpeople">Add trusted people</button>`}
       <p class="small center-text">You see every answer Beacon sends, and you can pause it any time.</p></div>`,
 
-    late: () => `${top("Walking back late at night")}<div class="onb-pad"><div class="card"><i class="dot" style="background:var(--yellow)"></i><span class="label">After 9 p.m., safe places near you light up.</span></div></div>
-      <img class="onb-img" src="img/onb-late.png" alt="Map: police, a 24-hour pharmacy and the hotel ringed in yellow">
-      <div class="onb-pad stack"><p class="small">Police stations, hospitals and 24-hour pharmacies near you blink yellow on the map at night.</p><button class="btn" id="go">Next</button></div>`,
+    danger: () => `${top("What Mom gets, without asking")}<div class="onb-pad stack">
+      <div class="card col"><span class="small"><i class="dot" style="background:var(--red)"></i> Beacon, for Julia · now</span><h2>Julia just walked into a dangerous area</h2>
+        <p class="small">Official reports name this area as dangerous at night. She hasn't pressed SOS. Beacon told her too.</p>
+        <img class="onb-img" style="border-radius:14px" src="img/onb-danger.png" alt="Map: Julia inside an area marked dangerous">
+        <p class="small">📍 Near Station Road, Jaipur <span class="link">Open map</span></p>
+        <div class="onb-two"><span class="btn onb-demo" aria-hidden="true">Call Julia</span><span class="btn red onb-demo" aria-hidden="true">Police 112</span></div></div>
+      <p class="small">What Julia sees on her phone</p>
+      <div class="card col"><div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap"><div class="tile" style="background:var(--red-tint);color:var(--red);width:22px;height:22px;border-radius:7px;font-size:13px">!</div>
+        <div><div class="label">You're in a dangerous area</div><p class="small">Mom, Dad and Alwis were told. The busy road is 2 min to your left.</p></div></div>
+        <div class="onb-two"><span class="btn quiet onb-demo" aria-hidden="true">✓ I'm OK, tell them</span><span class="btn red onb-demo" aria-hidden="true">Hold for SOS</span></div></div>
+      <div class="grow"></div><button class="btn" id="go">Next</button></div>`,
+
+    sos: () => `${top("If something happens")}<div class="onb-pad stack">
+      <span class="btn red onb-demo" aria-hidden="true">Hold for SOS · works with no signal</span>
+      <div class="label" style="color:var(--green)">✓ Mom, Dad and Alwis got everything</div>
+      <div class="card col"><p class="label">Julia needs help: being followed on Station Road, Jaipur. 23:58.</p>
+        <p class="small">Live map of where she is · her route from the last hour · hotel: Haveli Inn · Call Julia, or police 112.</p></div>
+      <p class="small">Call with one tap</p>
+      <div class="onb-call red"><span>Police 112</span><span>Call</span></div>
+      <div class="onb-call"><span>Ambulance 108</span><span class="link">Call</span></div>
+      <div class="onb-call"><span><b>US Embassy</b><br><span class="small">New Delhi · 24-hour line for US citizens</span></span><span class="link">Call</span></div>
+      <div class="grow"></div><button class="btn" id="go">Next</button></div>`,
+
+    late: () => `${top("Walking back late at night")}
+      <div class="onb-scan"><img class="onb-img" src="img/onb-late.png" alt="Map: police, a 24-hour pharmacy and the hotel ringed in yellow">
+        <div class="card onb-banner"><i class="dot" style="background:var(--yellow)"></i><span class="label">It's 23:40. Safe places near you are lit up.</span></div></div>
+      <div class="onb-pad stack"><div class="card col onb-list">
+        <p><i class="dot" style="background:var(--yellow)"></i><b>Police station</b> <span class="small">3 min walk · open 24 h</span></p>
+        <p><i class="dot" style="background:var(--yellow)"></i><b>City Pharmacy</b> <span class="small">4 min · open 24 h</span></p>
+        <p><i class="dot" style="background:var(--yellow)"></i><b>Haveli Inn</b> <span class="small">your hotel · 6 min · open all night</span></p></div>
+      <div class="grow"></div><button class="btn" id="go">Next</button></div>`,
 
     scan: () => `${top("Taking out cash at night")}<div class="onb-pad stack">
       <div class="bubble you onb-photo" style="align-self:flex-end"><img src="img/onb-atm.jpg" alt="A street ATM with a bulky card reader fitted over the slot"><span>Is this legit?</span></div>
-      <div class="card col"><h2>It's a scam. Don't use this ATM.</h2><p>There's a skimmer on the card slot: a fake reader that copies your card, while a hidden camera films your PIN.</p>
-        <p class="small" style="background:var(--amber-tint);padding:10px 12px;border-radius:12px;color:var(--ink)">Cancel, take your card and walk away. Use an ATM inside a bank, and cover the keypad when you type your PIN.</p></div>
+      <div class="card col"><h2>It's a scam. Don't use this ATM.</h2><p>There's a skimmer on the card slot: a fake reader that copies your card, while a hidden camera films your PIN. Travelers report these on street ATMs in Jaipur.</p>
+        <p class="small" style="background:var(--amber-tint);padding:10px 12px;border-radius:12px;color:var(--ink)">Cancel, take your card and walk away. Use an ATM inside a bank, and cover the keypad when you type your PIN.</p>
+        <span class="badge" style="color:var(--blue)">Reported by travelers in Jaipur · 6 sources</span></div>
       <div class="grow"></div><button class="btn" id="allow">Allow camera</button><p class="error">${esc(note)}</p>
       <p class="small center-text">Only when you take a photo to check. Beacon doesn't keep your photos.</p></div>`,
 
     ready: () => {
       const c = ctx.city(), n = ctx.counts(), name = c.name || "your city";
-      const row = (title, detail, done) => `<div class="card"><div class="grow"><div class="label">${title}</div><p class="small">${detail}</p></div><span class="stamp" style="color:${done ? "var(--green)" : "var(--muted)"}">${done ? "DONE" : "…"}</span></div>`;
+      const row = (title, detail, done, [tint, color, glyph]) => `<div class="card"><div class="tile" style="background:${tint};color:${color};width:36px;height:36px;border-radius:12px">${glyph}</div><div class="grow"><div class="label">${title}</div><p class="small">${detail}</p></div><span class="stamp" style="color:${done ? "var(--green)" : "var(--muted)"}">${done ? "DONE" : "…"}</span></div>`;
       return `<div class="onb-pad stack" style="padding-top:56px"><h1>Getting ${esc(name)} ready</h1>
         ${!c.name ? '<p class="small">Turn on location so Beacon knows which city you\'re in. You can start now; it fills in by itself.</p>' : ""}
-        ${row(`${n.hospitals} hospitals`, n.nearestHospital ? `Nearest: ${esc(n.nearestHospital)}` : "Near you, open 24 hours", n.placesDone)}
-        ${row(`${n.police} police stations`, "Near you", n.placesDone)}
-        ${row(`${n.pharmacies} 24-hour pharmacies`, "Near you", n.placesDone)}
-        ${row(`${n.scams} scams travelers report`, n.researching ? "Looking up reports…" : "Checked when you scan a photo", !n.researching && n.scams > 0)}
-        ${row(n.areasResearching ? "Areas to avoid at night" : `${n.areas} ${n.areas === 1 ? "area" : "areas"} to avoid at night`, n.areasResearching ? "Reading travel advice, news and travelers' reports…" : n.areas ? "Reported by at least 2 sources each. Your routes go around them." : "None reported by 2 sources or more", !n.areasResearching)}
+        ${row(`${n.hospitals} hospitals`, n.nearestHospital ? `Nearest: ${esc(n.nearestHospital)}` : "Near you, open 24 hours", n.placesDone, ["var(--red-tint)", "var(--red)", "+"])}
+        ${row(`${n.police} police stations`, "Near you", n.placesDone, ["var(--blue-tint)", "var(--blue)", "◆"])}
+        ${row(`${n.pharmacies} 24-hour pharmacies`, "Near you", n.placesDone, ["var(--green-tint)", "var(--green)", "✚"])}
+        ${row(`${n.scams} scams travelers report`, n.researching ? "Looking up reports…" : "Checked when you scan a photo", !n.researching && n.scams > 0, ["var(--amber-tint)", "var(--amber)", "!"])}
+        ${row(n.areasResearching ? "Areas to avoid at night" : `${n.areas} ${n.areas === 1 ? "area" : "areas"} to avoid at night`, n.areasResearching ? "Reading travel advice, news and travelers' reports…" : n.areas ? "From travel advice and Beacon's list. Your routes go around them." : "None found in travel advice yet", !n.areasResearching, ["var(--red-tint)", "var(--red)", "◐"])}
         <p class="small">Saved on your phone, so it all works with no signal.</p>
         <div class="grow"></div><button class="btn" id="go">Start exploring${c.name ? ` ${esc(c.name)}` : ""}</button></div>`;
     },
@@ -176,6 +210,8 @@ export function onboarding(app, ctx) {
       navigator.geolocation.getCurrentPosition((pos) => { ctx.onPosition(pos); next(); }, () => { note = "Location is off. You can turn it on later in your browser's settings."; draw(); setTimeout(() => step === "location" && next(), 1800); }, { enableHighAccuracy: true, timeout: 15000 });
     }),
     people: () => {
+      $("#addpeople")?.addEventListener("click", () => { adding = true; draw(); $("#me")?.focus(); });
+      if (!$("#cname")) return;
       const add = () => {
         const name = $("#cname").value.trim(), phone = cleanPhone($("#cphone").value);
         if (!name && !$("#cphone").value.trim()) return true;

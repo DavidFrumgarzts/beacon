@@ -66,6 +66,21 @@ button.card { width: 100%; text-align: left; }
 @keyframes onb-pop { from { transform: scale(.6); } }
 #bk:empty { display: none; }
 #bk { padding-top: 12px; }
+/* Figma Onboarding v3: example buttons inside a picture of the app (not tappable), the two-button rows,
+   the one-tap call list, the banner over the late-night map and the list of safe places. */
+.onb-demo { pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; }
+.onb-demo.quiet { color: var(--ink); }
+.onb-two { display: flex; gap: 10px; }
+.onb-two .btn { flex: 1; height: 44px; font-size: 15px; border-radius: 14px; }
+.onb .dot { display: inline-block; width: 10px; height: 10px; vertical-align: 0; margin-right: 6px; }
+.onb-call { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 16px; border-radius: 16px; background: var(--surface); font-weight: 500; }
+.onb-call.red { background: var(--red); color: #fff; }
+.onb-banner { position: absolute; left: 24px; right: 37px; top: 12px; padding: 12px 14px; }
+.onb-list { gap: 4px; }
+.onb-list p { margin: 0; padding: 8px 0; }
+.onb-list .small { margin-left: 8px; }
+.onb-answer { background: var(--blue-tint); gap: 4px; }
+.onb-answer p { margin: 0; }
 .onb-note { width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; box-shadow: 0 1px 0 var(--line); }
 @media (prefers-reduced-motion: reduce) { .onb-ping, .onb-steps li.now i, .onb-spin, .onb-steps li.done i { animation: none; } }
 /* Red zones (routemap.js drawAreas): the patch see-through as a whole, David's label in Sora 10/12 caps. */
@@ -105,3 +120,5 @@ button.card { width: 100%; text-align: left; }
   .onb-story { font-size: 26px; line-height: 34px; margin-top: 8px; }
   #bk { padding-top: 0; }
 }
+.onb .btn.red.onb-demo { font-size: 17px; }
+.onb-answer p:not(.small) { font-size: 14px; line-height: 20px; }
