@@ -64,6 +64,8 @@ Android (`android/.../ai/AiModels.kt`) uses the same API with `OnDeviceConfig(mo
 4. When it says the model is ready, ask again: the answer is marked **On this computer**.
 5. Turn Wi-Fi off and ask again. It still answers, on this computer.
 
+**Seen on real hardware (Nov 28, 2026):** desktop Chrome 158 on a Mac, on the live site. Ask Beacon, the booking reader (JSON with the schema) and a photo of a sign were answered on the computer by Chrome's built-in model; city research was answered by the cloud. Android and iOS use the same hybrid API in code but have not been seen answering on a real phone yet.
+
 The model only rewrites or answers from text it is given. Phone numbers, places, coordinates and links come from the saved pack or from code, never from model output. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Repo layout
