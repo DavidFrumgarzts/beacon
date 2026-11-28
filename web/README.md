@@ -4,7 +4,9 @@ Beacon as a web page: the same look and features as the Android app, in plain HT
 
 | Address | What it is |
 |---|---|
-| `/` | The traveler's app: story, setup, the drawn Lapa map, Ask Beacon, SOS and "I'm OK". |
+| `/` | Opens Beacon live (`/live/`), the real app for any city. |
+| `/live/` | Beacon live: the Figma onboarding, real street map, Ask Beacon, Scan, SOS, check-ins. |
+| `/rio` | The older Rio demo: story, setup, the drawn Lapa map, Ask Beacon, SOS and "I'm OK" (also `?rio`). |
 | `/f/{shareId}` | The family view: what a trusted contact opens from the link in the SOS text. A live map, how old the last position is, what to do, the local emergency numbers, what happened. |
 | `/demo` | The family view with a made-up incident replayed on a fast clock. No phones and no database needed. |
 

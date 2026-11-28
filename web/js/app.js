@@ -429,9 +429,10 @@ if (new URLSearchParams(location.search).has("reset")) store.reset(); // add ?re
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); // lets the page open offline
 document.addEventListener("click", () => warmUp(showAiProgress), { once: true });
 const page = route(location);
+if (page.name === "live") location.replace(`/live/${location.search}`); // the main address opens the real app
 if (page.name === "family") familyScreen(app, (onState) => watchShare(page.param, onState), { shareId: page.param });
 else if (page.name === "demo") familyScreen(app, watchDemo, { demo: true });
-else {
+else if (page.name === "traveler") {
   store.setupDone && store.contacts.length ? home() : story();
   // An SOS saved while there was no connection goes to the family page once there is one.
   resumeSync();

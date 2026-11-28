@@ -21,7 +21,7 @@ test("traveler: setup, Ask Beacon, SOS, and the family page it creates", async (
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?emu&reset");
+  await page.goto("/?rio&emu&reset");
   await page.getByRole("button", { name: "See the same night with Beacon" }).click();
   await page.getByRole("button", { name: "Start with Beacon" }).click();
   await page.getByRole("button", { name: "Set up in 1 minute" }).click();
@@ -135,7 +135,7 @@ test("/demo replays the made-up incident with no database", async ({ page }) => 
 test("after one visit the traveler's app opens with no connection", async ({ browser }) => {
   const context = await browser.newContext({ serviceWorkers: "allow" });
   const page = await context.newPage();
-  await page.goto("/?emu&reset");
+  await page.goto("/?rio&emu&reset");
   await expect(page.getByRole("button", { name: "See the same night with Beacon" })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready); // the files are saved on this device now
   await context.setOffline(true);
