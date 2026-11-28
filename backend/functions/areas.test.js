@@ -64,32 +64,37 @@ test("the quote must name the place", () => {
 });
 
 // ---------- Google Search step ----------
-import { searchPrompt, readSearched, mergeAreas } from "./areas.js";
+import { searchQuestion, listPrompt, readSearched, mergeAreas } from "./areas.js";
 const pages = [{ web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc", title: "ynet.co.il" } }, { web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/def", title: "www.police.gov.il" } }];
+const supports = [{ segment: { text: "Shootings were reported at night in the Atikot neighbourhood (עתיקות)." }, groundingChunkIndices: [0, 1] }, { segment: { text: "Be careful after dark." }, groundingChunkIndices: [0] }];
 const atikot = { name: "Atikot neighbourhood", place: "עתיקות, אשקלון", why: "Shootings reported at night.", fromHour: 21, toHour: 5 };
 
-test("the search prompt asks in the local language, for specific places, and never by who lives there", () => {
-  const p = searchPrompt("Ashkelon", "Israel");
-  assert.match(p, /local language of Ashkelon, Israel/);
-  assert.match(p, /never guess/i);
+test("the question asks in the local language; the list prompt uses only the report", () => {
+  assert.match(searchQuestion("Ashkelon", "Israel", "2026-11-28"), /local language of Ashkelon/);
+  const p = listPrompt("Ashkelon", "Israel", "REPORT TEXT");
+  assert.match(p, /ONLY this report/);
   assert.match(p, /religion|ethnicity/i);
+  assert.match(p, /REPORT TEXT$/);
 });
-test("a searched area keeps the pages behind it and never alerts by itself", () => {
-  const [a] = readSearched(answer([atikot]), pages);
+test("a searched area keeps the pages that back the sentence naming it, and never alerts by itself", () => {
+  const [a] = readSearched(answer([atikot]), pages, supports);
   assert.equal(a.name, "Atikot neighbourhood");
   assert.equal(a.place, "עתיקות, אשקלון");
   assert.equal(a.official, false);
   assert.deepEqual(a.sources.map((s) => [s.site, s.type]), [["ynet.co.il", "search"], ["police.gov.il", "search"]]);
 });
-test("nothing is kept when fewer than two different sites stand behind the answer", () => {
-  assert.deepEqual(readSearched(answer([atikot]), [pages[0], pages[0]]), []);
-  assert.deepEqual(readSearched(answer([atikot]), []), []);
-  assert.deepEqual(readSearched(answer([atikot]), undefined), []);
+test("an area no backed sentence names is dropped", () => {
+  assert.deepEqual(readSearched(answer([{ ...atikot, name: "Delilah Beach" }]), pages, supports), []);
+  assert.deepEqual(readSearched(answer([atikot]), pages, []), []);
+});
+test("nothing is kept when fewer than two different sites stand behind the report", () => {
+  assert.deepEqual(readSearched(answer([atikot]), [pages[0], pages[0]], supports), []);
+  assert.deepEqual(readSearched(answer([atikot]), undefined, supports), []);
 });
 test("searched areas described by who lives there, or with only a generic name, are dropped", () => {
-  assert.deepEqual(readSearched(answer([{ ...atikot, why: "A poor migrant area." }]), pages), []);
-  assert.deepEqual(readSearched(answer([{ ...atikot, name: "The station area" }]), pages), []);
-  assert.deepEqual(readSearched("no json here", pages), []);
+  assert.deepEqual(readSearched(answer([{ ...atikot, why: "A poor migrant area." }]), pages, supports), []);
+  assert.deepEqual(readSearched(answer([{ ...atikot, name: "The station area" }]), pages, supports), []);
+  assert.deepEqual(readSearched("no json here", pages, supports), []);
 });
 test("merging keeps the checked areas first and adds only new names", () => {
   const checked = [{ id: "lapa-arches", name: "Lapa arches" }], searched = [{ id: "lapa-arches", name: "Lapa arches" }, { id: "saara", name: "Saara" }];

@@ -10,7 +10,7 @@ const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 
 // Bumped when the server learns a new source, so every phone asks again instead of waiting out its 14 days.
-const V = 2; // 2: Google Search for cities the free sources say nothing about
+const V = 4; // 2: Google Search for cities the free sources say nothing about; 3: after the search was made reliable
 export const researchedAreas = (city) => (city ? read(key(city))?.areas || [] : []);
 export const areaState = { researching: false };
 
