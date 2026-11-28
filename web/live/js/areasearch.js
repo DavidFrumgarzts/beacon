@@ -1,6 +1,7 @@
 // Areas to avoid at night for the city she's in, from the researchAreas function (backend/functions: Wikivoyage's
-// "Stay safe" and UK government travel advice, read by the free AI, every area backed by an exact quote, found on
-// OpenStreetMap, cached for everyone). Saved on this phone per city, so routes and the map use them with no signal.
+// "Stay safe" and UK government travel advice, read by the free AI, every area backed by an exact quote; then one
+// Google Search lookup per city for what is reported there in its own language; all found on OpenStreetMap and
+// cached for everyone). Saved on this phone per city, so routes and the map use them with no signal.
 import { firebase, signedIn, SDK } from "../../js/firebase.js";
 import { needsAreaResearch } from "../../js/arearesearch.js";
 
@@ -8,8 +9,11 @@ const key = (city) => `beacon.areas.${String(city).toLowerCase().replace(/[^a-z0
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 
+// Bumped when the server learns a new source, so every phone asks again instead of waiting out its 14 days.
+const V = 4; // 2: Google Search for cities the free sources say nothing about; 3: after the search was made reliable
 export const researchedAreas = (city) => (city ? read(key(city))?.areas || [] : []);
 export const areaState = { researching: false };
+const busy = new Set(); // cities being asked about right now (she may change city while one is still running)
 
 async function callable() {
   const fb = await firebase();
@@ -20,14 +24,14 @@ async function callable() {
 
 // Once per city every 14 days, online. onChange() redraws; the map listens for "beacon-areas".
 export async function researchAreas(city, country, onChange = () => {}) {
-  if (!city || !country || areaState.researching) return;
-  const k = key(city), saved = read(k);
+  if (!city || !country || busy.has(key(city))) return;
+  const k = key(city), was = read(k), saved = was?.v === V ? was : was && { areas: was.areas };
   if (!needsAreaResearch(saved, Date.now(), navigator.onLine)) return;
-  areaState.researching = true; onChange();
-  write(k, { ...(saved || { savedAt: 0, areas: [] }), triedAt: Date.now() });
+  busy.add(k); areaState.researching = true; onChange();
+  write(k, { savedAt: 0, areas: [], ...saved, v: V, triedAt: Date.now() });
   try {
     const call = await callable();
     const res = call && (await call({ city, country }).catch(() => null));
-    if (res?.data?.areas) write(k, { savedAt: Date.now(), areas: res.data.areas });
-  } finally { areaState.researching = false; onChange(); dispatchEvent(new Event("beacon-areas")); }
+    if (res?.data?.areas) write(k, { v: V, savedAt: Date.now(), areas: res.data.areas });
+  } finally { busy.delete(k); areaState.researching = busy.size > 0; onChange(); dispatchEvent(new Event("beacon-areas")); }
 }

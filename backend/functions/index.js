@@ -9,10 +9,12 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { buildText, buildPush, LIMIT_PER_DAY } from "./texts.js";
-import { staySafe, plainText, extractPrompt, readAreas, ringFrom, slugOf } from "./areas.js";
+import { staySafe, plainText, extractPrompt, readAreas, ringFrom, slugOf, searchQuestion, listPrompt, readSearched, mergeAreas } from "./areas.js";
 
 initializeApp();
-const GEMINI = defineSecret("GEMINI_KEY"); // free Google AI Studio key (a project with no billing): never sent to browsers
+// Google AI Studio key, never sent to browsers. Since 2026-11-28 its project has billing (David added it for
+// Google Search lookups), so every call with it costs a little: the only callers are researchAreas' two steps.
+const GEMINI = defineSecret("GEMINI_KEY");
 const SID = defineSecret("TWILIO_SID"), TOKEN = defineSecret("TWILIO_TOKEN"), FROM = defineSecret("TWILIO_FROM");
 
 export const sendText = onCall({ secrets: [SID, TOKEN, FROM], enforceAppCheck: true, region: "us-central1", maxInstances: 5 }, async (req) => {
@@ -83,10 +85,8 @@ export const alertFamily = onCall({ enforceAppCheck: true, region: "us-central1"
   return { sent: res.successCount };
 });
 
-// ---------- Free AI (Gemini API free tier, key in Secret Manager) ----------
-// Google's paid route (Vertex) refuses this project while its billing account is a free trial, and David doesn't
-// want to pay: the app's cloud AI goes through this function instead. The free tier may use prompts to improve
-// Google's products, so private things (booking emails, check-in answers) stay on the phone's own AI (js/ai.js).
+// ---------- Gemini (the key in Secret Manager) ----------
+// Only researchAreas calls it. The app's own AI answers go through Firebase AI Logic (web/js/ai.js), not here.
 const MODEL = "gemini-3.5-flash-lite", AI_PER_DAY = 300;
 async function gemini(parts) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(GEMINI.value())}`, {
@@ -106,28 +106,13 @@ async function countAi(uid) {
   });
 }
 
-// askGemini: {prompt, image?: {data (base64), mimeType}} -> {text}. App Check and sign-in, 300 a day each.
-export const askGemini = onCall({ secrets: [GEMINI], enforceAppCheck: true, region: "us-central1", maxInstances: 10 }, async (req) => {
-  const uid = req.auth?.uid;
-  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
-  const { prompt, image } = req.data || {};
-  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 40000) throw new HttpsError("invalid-argument", "Bad prompt.");
-  const parts = [{ text: prompt }];
-  if (image) {
-    if (typeof image.data !== "string" || image.data.length > 7_000_000 || !/^image\/(jpeg|png|webp|heic|heif)$/.test(image.mimeType || "")) throw new HttpsError("invalid-argument", "Bad image.");
-    parts.push({ inline_data: { mime_type: image.mimeType, data: image.data } });
-  }
-  await countAi(uid);
-  return { text: await gemini(parts) };
-});
-
 // ---------- Areas to avoid at night, researched per city (areas.js has the rules) ----------
 const UA = { "User-Agent": "BeaconSafetyApp/1.0 (https://homeward-6999c.web.app)" };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const getJson = (url) => fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) })
   .then((r) => { if (!r.ok) console.warn("fetch", r.status, url.slice(0, 90)); return r.ok ? r.json() : null; })
   .catch((e) => { console.warn("fetch failed", String(e).slice(0, 80), url.slice(0, 90)); return null; });
-const AREAS_VERSION = 4; // bump to research every city again after the rules change
+const AREAS_VERSION = 11; // bump to research every city again after the rules change
 
 async function wikivoyage(city) {
   const out = [], titles = [city];
@@ -152,7 +137,9 @@ async function ukAdvice(city, country) {
 // (OpenStreetMap knows "Saara", not "Saara shopping district").
 async function shapeOf(a, city, center) {
   const plain = a.name.replace(/\b(shopping|district|area|neighbou?rhood|region|zone|surroundings?|vicinity)\b/gi, "").replace(/\s+/g, " ").trim();
-  for (const q of [...new Set([a.place, a.name, plain].filter(Boolean))]) {
+  // OpenStreetMap often has the street's bare name ("Herzl", "הרצל"), without the word for street.
+  const bare = (x) => String(x || "").replace(/\b(street|st\.?|road|rd\.?|avenue|ave\.?|boulevard|blvd\.?)(?=\s|,|$)/gi, "").replace(/רחוב|שדרות|שכונת/g, "").replace(/\s+/g, " ").replace(/^[\s,]+|[\s,]+$/g, "").trim();
+  for (const q of [...new Set([a.place, a.name, plain, bare(a.place), bare(a.name)].filter(Boolean))]) {
     const r = await shapeFor(q, city, center);
     if (r !== undefined) return r;
     await pause(1100);
@@ -169,6 +156,39 @@ async function shapeFor(place, city, center) {
   return ringFrom(hit.geojson) || ringFrom({ type: "Point", coordinates: [+hit.lon, +hit.lat] });
 }
 
+// One Google Search lookup for a city (Gemini's Google Search tool; paid per search). Costs money, so: at most
+// SEARCHES_PER_DAY cities a day for everyone together (searchLimits/{day}), and one city is asked again only
+// after its 14 days. Returns null when no search ran (cap reached, the call failed), so the city is
+// tried again later; [] when Google Search ran and found nothing Beacon may show.
+// One lookup makes about 8 searches; 20 cities a day stays near the 5,000 free searches a month.
+const SEARCHES_PER_DAY = 20, SEARCH_MODEL = "gemini-3.8-flash"; // Flash-Lite answers from memory instead of searching
+async function searchedAreas(city, country) {
+  const key = GEMINI.value();
+  const day = new Date().toISOString().slice(0, 10), ref = getFirestore().doc(`searchLimits/${day}`);
+  const allowed = await getFirestore().runTransaction(async (t) => {
+    const used = (await t.get(ref)).data()?.count || 0;
+    if (used >= SEARCHES_PER_DAY) return false;
+    t.set(ref, { count: used + 1 });
+    return true;
+  });
+  if (!allowed) { console.warn("search cap reached", day); return null; }
+  // Step 1: the question, with Google Search. An answer with no search behind it is thrown away (one more try).
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${SEARCH_MODEL}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(80000),
+      body: JSON.stringify({ contents: [{ parts: [{ text: searchQuestion(city, country, day) }] }], tools: [{ google_search: {} }] }),
+    }).catch(() => null);
+    const d = r?.ok ? await r.json().catch(() => null) : null;
+    if (!d) { console.warn("search failed", r?.status, r && !r.ok ? (await r.text().catch(() => "")).slice(0, 200) : ""); continue; }
+    const c = d.candidates?.[0], meta = c?.groundingMetadata || {}, report = (c?.content?.parts || []).map((p) => p.text || "").join("");
+    console.log("search " + JSON.stringify({ city, queries: (meta.webSearchQueries || []).length, pages: (meta.groundingChunks || []).length, chars: report.length }));
+    if (!(meta.groundingChunks || []).length || !report) continue;
+    // Step 2: the report -> a list (the small model, no search).
+    return readSearched(await gemini([{ text: listPrompt(city, country, report) }]), meta.groundingChunks, meta.groundingSupports);
+  }
+  return null;
+}
+
 // researchAreas: {city, country} -> {areas: [{name, why, fromHour, toHour, sources, official, ring: [[lat, lng]]}]}.
 // Cached for everyone in cityAreas/{city--country} for 14 days (the rules give apps no access to it).
 export const researchAreas = onCall({ secrets: [GEMINI], enforceAppCheck: true, region: "us-central1", maxInstances: 3, timeoutSeconds: 180 }, async (req) => {
@@ -176,13 +196,16 @@ export const researchAreas = onCall({ secrets: [GEMINI], enforceAppCheck: true, 
   const city = String(req.data?.city || "").trim().slice(0, 80), country = String(req.data?.country || "").trim().slice(0, 80);
   if (!city || !country) throw new HttpsError("invalid-argument", "City and country, please.");
   const ref = getFirestore().doc(`cityAreas/${slugOf(city, country)}`), cached = (await ref.get()).data();
-  if (cached?.v === AREAS_VERSION && Date.now() - cached.savedAt < 14 * 864e5) return { areas: JSON.parse(cached.areasJson), cached: true };
+  // 14 days when Google Search ran for the city; 6 hours when it didn't (cap reached, or the model didn't search).
+  if (cached?.v === AREAS_VERSION && Date.now() - cached.savedAt < (cached.searched === false ? 6 * 3600e3 : 14 * 864e5)) return { areas: JSON.parse(cached.areasJson), cached: true };
   await countAi(req.auth.uid);
 
   const sources = [...(await wikivoyage(city)), ...(await ukAdvice(city, country))].map((s, i) => ({ ...s, id: `S${i + 1}` }));
-  let areas = [], found = [];
-  if (sources.length) {
-    found = readAreas(await gemini([{ text: extractPrompt(city, country, sources) }]), sources);
+  // Areas with a checked quote from the free sources first, then what Google Search turns up.
+  const checked = sources.length ? readAreas(await gemini([{ text: extractPrompt(city, country, sources) }]).catch(() => ""), sources) : [];
+  const searched = await searchedAreas(city, country).catch((e) => { console.warn("search error", String(e).slice(0, 120)); return null; });
+  const found = mergeAreas(checked, searched || []), areas = [];
+  if (found.length) {
     const c = (await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(`${city}, ${country}`)}`))?.[0];
     const center = c ? [+c.lat, +c.lon] : null;
     for (const a of found) {
@@ -191,8 +214,8 @@ export const researchAreas = onCall({ secrets: [GEMINI], enforceAppCheck: true, 
       if (ring) areas.push({ ...a, city, ring });
     }
   }
-  console.log("areas", city, { sources: sources.length, kept: areas.length });
-  if (!sources.length) return { areas: [], cached: false, info: { sources: [], found: [], kept: 0 } }; // fetch failed: don't cache
-  await ref.set({ v: AREAS_VERSION, city, country, savedAt: Date.now(), sources: sources.map((s) => s.url), areasJson: JSON.stringify(areas) });
+  console.log("areas", city, { sources: sources.length, checked: checked.length, searched: searched?.length ?? "not run", kept: areas.length });
+  if (!sources.length && !searched) return { areas: [], cached: false, info: { sources: [], found: [], kept: 0 } }; // nothing answered: don't cache
+  await ref.set({ v: AREAS_VERSION, city, country, searched: searched !== null, savedAt: Date.now(), sources: sources.map((s) => s.url), areasJson: JSON.stringify(areas) });
   return { areas, cached: false, info: { sources: sources.map((x) => x.url), found: found.map((x) => x.name), kept: areas.length } };
 });
