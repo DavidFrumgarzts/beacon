@@ -9,9 +9,15 @@ import Foundation
 @MainActor
 enum FirebaseSetup {
     private(set) static var started = false
+    // The Firebase project used only for AI: no billing account, so its cloud model (Gemini Developer API,
+    // free tier) can never cost money. Its settings come from BeaconAI-Info.plist (git-ignored, like
+    // GoogleService-Info.plist). nil without that file: answers then come from the iPhone or the saved rules.
+    private(set) static var aiApp: FirebaseApp?
 
     static func start() {
-        guard !started else { return }
+        guard !started, aiApp == nil else { return }
+        setAppCheckProvider()
+        startAiApp()
         // No GoogleService-Info.plist (it is git-ignored and only the team has it): run without Firebase.
         // FirebaseApp.configure() would crash at launch. Ask Beacon and the SOS sentence then use Apple's
         // on-device model directly (AiModels), or the saved answers; no family link is written.
@@ -19,15 +25,6 @@ enum FirebaseSetup {
             SyncLog.note("no GoogleService-Info.plist: Firebase is off (no cloud AI, no family link)")
             return
         }
-        #if DEBUG
-        // Debug builds: the debug provider. Its token is printed once (below); paste it into the
-        // Firebase console > App Check > Apps > Beacon iOS > Manage debug tokens. Until then every
-        // AI call is refused, and Beacon answers from its saved rules instead.
-        AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
-        #else
-        // Release builds: App Attest (needs the app registered for App Attest in the console).
-        AppCheck.setAppCheckProviderFactory(AppAttestFactory())
-        #endif
         FirebaseApp.configure()
         started = true
 
@@ -37,6 +34,28 @@ enum FirebaseSetup {
         Firestore.firestore().settings = settings
 
         signIn()
+    }
+
+    // App Check comes before any Firebase app: every AI call needs its token.
+    private static func setAppCheckProvider() {
+        #if DEBUG
+        // Debug builds: the debug provider. Its token is printed once (below); register it in the Firebase
+        // console > App Check > Apps > Beacon iOS > Manage debug tokens, in both projects. Until then every
+        // cloud AI call is refused, and Beacon answers from the iPhone or its saved rules instead.
+        AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+        #else
+        // Release builds: App Attest (needs the app registered for App Attest in the console).
+        AppCheck.setAppCheckProviderFactory(AppAttestFactory())
+        #endif
+    }
+
+    private static func startAiApp() {
+        guard let path = Bundle.main.path(forResource: "BeaconAI-Info", ofType: "plist"), let options = FirebaseOptions(contentsOfFile: path) else {
+            SyncLog.note("no BeaconAI-Info.plist: no cloud AI")
+            return
+        }
+        FirebaseApp.configure(name: "beacon-ai", options: options)
+        aiApp = FirebaseApp.app(name: "beacon-ai")
         #if DEBUG
         printDebugTokenOnce()
         #endif
@@ -55,7 +74,7 @@ enum FirebaseSetup {
     #if DEBUG
     private static func printDebugTokenOnce() {
         let key = "appCheckDebugTokenPrinted"
-        guard !UserDefaults.standard.bool(forKey: key), let app = FirebaseApp.app(), let provider = AppCheckDebugProvider(app: app) else { return }
+        guard !UserDefaults.standard.bool(forKey: key), let app = aiApp, let provider = AppCheckDebugProvider(app: app) else { return }
         print("Beacon App Check debug token (register it in the Firebase console > App Check > Apps > Manage debug tokens): \(provider.localDebugToken())")
         UserDefaults.standard.set(true, forKey: key)
     }

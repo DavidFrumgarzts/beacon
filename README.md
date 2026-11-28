@@ -1,8 +1,14 @@
 # Beacon
 
-**Safety help that works with no signal.** Built for #BuildHybridAI 2026 (Firebase AI Logic).
+**Beacon gets your phone ready while you have Wi-Fi, so it keeps you safe when you don't.** Built for #BuildHybridAI 2026 (Firebase AI Logic).
 
-**Prepare online, rely on it offline:** the cloud model with Google Search builds a city's safety pack while you have wifi, and the on-device model answers from that pack when you have nothing.
+**Who it's for:** travelers, and the people at home who worry about them.
+
+**Prepare online, rely on it offline:** while there's Wi-Fi, the cloud model fills the phone with what a city needs (scams, areas to avoid, the way to help). With no signal, the on-device model answers from that. Private things, like her location, never go to a cloud model.
+
+![What the cloud prepares, what the device answers, what never leaves the device](docs/hybrid-split.svg)
+
+In one year the UK Foreign Office gave serious consular help to 17,058 British travelers abroad ([gov.uk, 2014/15](https://www.gov.uk/government/news/17000-british-nationals-abroad-supported-by-foreign-office-last-year), the latest year it states as one total).
 
 After the army, my sister went to India with no plan, no local numbers and often no signal. Nothing happened,
 but if it had, she couldn't have reached anyone. Beacon is for that moment, for her and for the family at home.
@@ -54,7 +60,7 @@ How it's built (web, [`web/js/ai.js`](web/js/ai.js), about 180 lines):
 - **Free:** the cloud side is the Gemini Developer API's free tier, in a Firebase project with no billing account, used only for AI.
 - **"AI in Beacon" screen** (Home > Edit > AI in Beacon): the on-device model's state, the last 20 answers with where each ran, and this mode map. Kept on the device; no question or answer is stored.
 
-Android (`android/.../ai/AiModels.kt`) uses the same API with `OnDeviceConfig(mode = PREFER_ON_DEVICE)` (Gemini Nano through AICore); iOS (`ios/Beacon/AI/AiModels.swift`) uses `hybridModel(primary: .systemModel(), secondary: .geminiModel(...))` (Apple Foundation Models). Both read where the answer ran from the SDK's response.
+Android (`android/.../ai/AiModels.kt`) uses the same API with `OnDeviceConfig(mode = PREFER_ON_DEVICE)` (Gemini Nano through AICore); iOS (`ios/Beacon/AI/AiModels.swift`) uses `hybridModel(primary: .systemModel(), secondary: .geminiModel(...))` (Apple Foundation Models). Both read where the answer ran from the SDK's response, and both use the same free AI project for the cloud side, as a second Firebase app. One thing is not free: on the phones, researching a new city uses Gemini with Google Search, which has no free quota, so that single call stays on the main project's Agent Platform backend.
 
 ### For judges: see it run on your computer
 
@@ -63,8 +69,15 @@ Android (`android/.../ai/AiModels.kt`) uses the same API with `OnDeviceConfig(mo
 3. Open Beacon again and tap anywhere. A line at the bottom shows the model downloading. Or open **AI in Beacon** and press **Download the model**.
 4. When it says the model is ready, ask again: the answer is marked **On this computer**.
 5. Turn Wi-Fi off and ask again. It still answers, on this computer.
+6. Open **Edit > AI in Beacon** to see the last answers, where each one ran, and why each feature uses its mode.
 
-**Seen on real hardware (Nov 28, 2026):** desktop Chrome 158 on a Mac, on the live site. Ask Beacon, the booking reader (JSON with the schema) and a photo of a sign were answered on the computer by Chrome's built-in model; city research was answered by the cloud. Android and iOS use the same hybrid API in code but have not been seen answering on a real phone yet.
+On a phone:
+
+- **Android:** build and install with the three commands under [Android](#android) below (there is no Play Store listing). A phone with Gemini Nano (Pixel 9 or newer, recent Samsung flagships) answers on the device; other phones and the emulator answer from the cloud, and the badge says which.
+- **iOS:** build with Xcode as in [ios/README.md](ios/README.md) (there is no TestFlight build). An iPhone with Apple Intelligence answers on the device; the simulator can't run Apple's model, so it answers from the cloud.
+- Debug builds use App Check's debug provider: each install prints a token to register, as described under [App Check](#app-check-needed-before-any-cloud-ai-call-works). Until it is registered the cloud refuses, and the on-device model and the plain rules still answer.
+
+**Seen on real hardware (Nov 28, 2026):** desktop Chrome 158 on a Mac, on the live site. Ask Beacon, the booking reader (JSON with the schema) and a photo of a sign were answered on the computer by Chrome's built-in model; city research was answered by the cloud. Android (emulator) and iOS (simulator) answered Ask Beacon from the cloud through the same free AI project, with the "Cloud" badge; neither has been seen answering on the device on a real phone yet.
 
 The model only rewrites or answers from text it is given. Phone numbers, places, coordinates and links come from the saved pack or from code, never from model output. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -94,7 +107,7 @@ Details for each are below and in each folder's README.
 
 ### Android
 
-Gradle here needs Java 21 (not the Java 25 bundled with Android Studio):
+Gradle here needs Java 17 or 21 (not a newer one; `openjdk@17` works the same way):
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ANDROID_HOME=~/Library/Android/sdk
@@ -112,6 +125,7 @@ cd android && ./gradlew test assembleDebug
 - `android/app/google-services.json` must be on disk (Firebase console > Project settings > the Android app, package `app.homeward`). It is git-ignored.
 - On an emulator, debug builds run in **Test mode: no real SMS**: nothing is sent, and each text is shown as sent, then delivered, so the screens can be checked. Release builds always use the real sender.
 - On-device AI needs a phone with Gemini Nano (Pixel 9 or newer, recent Samsung flagships). Emulators have none and fall back to the cloud.
+- For cloud AI answers: `AI_API_KEY`, `AI_APP_ID` and `AI_PROJECT_ID` in `android/local.properties`, from the AI project's Android app (the Firebase project with no billing that Beacon uses only for AI). Each install prints an App Check debug token for that project in Logcat; register it there too. Without them the on-device model and the plain rules still answer.
 - Optional: `CARTO_KEY=your_key` in `android/local.properties` for the Google Maps-like map style. Without it the app uses plain OpenStreetMap tiles.
 - A recorded walk for demos: `./docs/demo/play-route.sh` plays it into a running emulator.
 
@@ -129,7 +143,7 @@ Firestore rules, their tests and the deploy command are in [backend/firebase/REA
 
 ### App Check (needed before any cloud AI call works)
 
-App Check is enforced for Firebase AI Logic in the project. Each debug install prints its own debug token once; paste it in Firebase console > App Check > Apps > that app's menu > Manage debug tokens.
+App Check is enforced for Firebase AI Logic. The hosted web app needs nothing from you: it uses reCAPTCHA Enterprise. Each debug install of a phone app prints its own debug token once; paste it in Firebase console > App Check > Apps > that app's menu > Manage debug tokens, in the AI project (the hybrid model's cloud side) and in the main project (city research, the family link).
 
 - Android: Logcat, tag `FirebaseAppCheck` (it also prints a ready-made `firebase appcheck:debugtokens:create ...` command).
 - iOS: the Xcode console, line `Firebase App Check debug token: ...`.

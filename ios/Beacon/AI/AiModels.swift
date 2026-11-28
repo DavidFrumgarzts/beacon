@@ -20,21 +20,24 @@ enum AiModels {
     // What `rawResponse.modelVersion` says when Apple's on-device model answered.
     static let onDeviceModelVersion = "apple-foundation-models-system-language-model"
 
-    // The cloud goes through the Agent Platform (Vertex AI) Gemini API, billed to the Google Cloud
-    // account. The Gemini Developer API (googleAI) stopped answering on the Blaze plan (429: it wants
-    // prepaid AI Studio credit). "global" is the only location that has this model.
+    // The hybrid model's cloud side is free: the Gemini Developer API's free tier, in a Firebase project of
+    // its own with no billing account (FirebaseSetup.aiApp).
+    @MainActor private static var freeAi: FirebaseAI? { FirebaseSetup.aiApp.map { FirebaseAI.firebaseAI(app: $0, backend: .googleAI()) } }
+    // City research needs Google Search, which has no free quota, so it alone stays on the main project's
+    // Agent Platform (Vertex AI) Gemini API, billed to the Google Cloud account. "global" is the only
+    // location that has this model.
     private static var ai: FirebaseAI { FirebaseAI.firebaseAI(backend: .agentPlatform(location: "global")) }
 
     // Asks the hybrid model one question. A new session per request: each question is single-turn,
     // and a session would otherwise keep (and resend) the chat history.
     static func askHybrid(_ prompt: String, timeoutSeconds: Double = 20) async throws -> AiAnswer {
-        // Without Firebase (no GoogleService-Info.plist) the Firebase AI SDK can't be used at all:
+        // Without the AI project (no BeaconAI-Info.plist) the Firebase AI SDK can't be used at all:
         // ask Apple's on-device model directly, free and offline. Callers fall back to saved answers on error.
-        guard await FirebaseSetup.started else {
+        guard let freeAi = await freeAi else {
             return try await withTimeout(seconds: timeoutSeconds) { try await askOnDeviceOnly(prompt) }
         }
         return try await withTimeout(seconds: timeoutSeconds) {
-            let session = ai.generativeModelSession(model: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel)))
+            let session = freeAi.generativeModelSession(model: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel)))
             let response = try await session.respond(to: prompt)
             return AiAnswer(text: response.content.trimmingCharacters(in: .whitespacesAndNewlines),
                             ranOnDevice: response.rawResponse.modelVersion == onDeviceModelVersion)
@@ -49,7 +52,7 @@ enum AiModels {
     }
 
     // Apple's Foundation Models straight from Apple's framework (iOS 26+, Apple Intelligence on).
-    // Used only when Firebase is off; otherwise the hybrid model above already runs it on the phone first.
+    // Used only when the AI project is off; otherwise the hybrid model above already runs it on the phone first.
     private static func askOnDeviceOnly(_ prompt: String) async throws -> AiAnswer {
         #if canImport(FoundationModels) && !targetEnvironment(simulator)
         if #available(iOS 26.0, *), case .available = FoundationModels.SystemLanguageModel.default.availability {

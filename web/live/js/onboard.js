@@ -46,7 +46,7 @@ export function onboarding(app, ctx) {
       ${card("Only they can read it", "Locked for them. Nothing readable is kept on Beacon's servers.", "var(--green-tint)", "var(--green)", "✓")}
       ${adding || store.contacts.length ? peopleForm() : `<div class="bubble beacon" style="align-self:flex-start;padding:8px 14px">Mom: All OK? 🙂</div>
       <div class="card col onb-answer"><span class="small" style="color:var(--blue)">Beacon, for Julia</span><p>Julia is walking back on the main road, 6 min from her hotel. She left the bar at 23:20.</p>
-        <p class="small">📍 MI Road, Jaipur · 26.9157, 75.8069 <span class="link">Open map</span></p><p class="small" style="color:var(--green)">✓ Not in a dangerous area</p></div>
+        <p class="small">📍 Av. Mem de Sá, Rio de Janeiro · -22.9133, -43.1816 <span class="link">Open map</span></p><p class="small" style="color:var(--green)">✓ Not in a dangerous area</p></div>
       <div class="grow"></div><button class="btn" id="addpeople">Add trusted people</button>`}</div>`,
 
     danger: () => { const n = ctx.numbers(); return `${top("What Mom gets, without asking")}<div class="onb-pad stack">
@@ -82,20 +82,22 @@ export function onboarding(app, ctx) {
 
     scan: () => `${top("Taking out cash at night")}<div class="onb-pad stack">
       <div class="bubble you onb-photo" style="align-self:flex-end"><img src="img/onb-atm.jpg" alt="A street ATM with a bulky card reader fitted over the slot"><span>Is this legit?</span></div>
-      <div class="card col"><h2>It's a scam. Don't use this ATM.</h2><p>There's a skimmer on the card slot: a fake reader that copies your card, while a hidden camera films your PIN. Travelers report these on street ATMs in Jaipur.</p>
+      <div class="card col"><h2>It's a scam. Don't use this ATM.</h2><p>There's a skimmer on the card slot: a fake reader that copies your card, while a hidden camera films your PIN. Travelers report these on street ATMs in Rio de Janeiro.</p>
         <p class="small" style="background:var(--amber-tint);padding:10px 12px;border-radius:12px;color:var(--ink)">Cancel, take your card and walk away. Use an ATM inside a bank, and cover the keypad when you type your PIN.</p>
-        <span class="badge" style="color:var(--blue)">Reported by travelers in Jaipur · 6 sources</span></div>
+        <span class="badge" style="color:var(--blue)">Reported by travelers in Rio de Janeiro · 6 sources</span></div>
       <div class="grow"></div><button class="btn" id="allow">Allow camera</button><p class="error">${esc(note)}</p></div>`,
 
     ready: () => {
       const c = ctx.city(), n = ctx.counts(), name = c.name || "your city";
-      const row = (title, detail, done, [tint, color, glyph]) => `<div class="card"><div class="tile" style="background:${tint};color:${color};width:36px;height:36px;border-radius:12px">${glyph}</div><div class="grow"><div class="label">${title}</div><p class="small">${detail}</p></div><span class="stamp" style="color:${done ? "var(--green)" : "var(--muted)"}">${done ? "DONE" : "…"}</span></div>`;
+      const row = (title, detail, done, [tint, color, glyph]) => `<div class="card"><div class="tile" style="background:${tint};color:${color};width:36px;height:36px;border-radius:12px">${glyph}</div><div class="grow"><div class="label">${title}</div><p class="small">${detail}</p></div><span class="stamp" style="color:${done ? "var(--green)" : "var(--muted)"}">${done ? "Done" : "…"}</span></div>`;
+      // "0 hospitals" reads like a bug: say plainly that none was found.
+      const count = (k, one, many, none) => (k ? `${k} ${k === 1 ? one : many}` : n.placesDone ? none : many[0].toUpperCase() + many.slice(1));
       return `<div class="onb-pad stack" style="padding-top:56px"><h1>Getting ${esc(name)} ready</h1>
         ${!c.name ? '<p class="small">Turn on location so Beacon knows which city you\'re in. You can start now; it fills in by itself.</p>' : ""}
-        ${row(`${n.hospitals} hospitals`, n.nearestHospital ? `Nearest: ${esc(n.nearestHospital)}` : "Near you, open 24 hours", n.placesDone, ["var(--red-tint)", "var(--red)", "+"])}
-        ${row(`${n.police} police stations`, "Near you", n.placesDone, ["var(--blue-tint)", "var(--blue)", "◆"])}
-        ${row(`${n.pharmacies} 24-hour pharmacies`, "Near you", n.placesDone, ["var(--green-tint)", "var(--green)", "✚"])}
-        ${row(`${n.scams} scams travelers report`, n.researching ? "Looking up reports…" : "Checked when you scan a photo", !n.researching && n.scams > 0, ["var(--amber-tint)", "var(--amber)", "!"])}
+        ${row(count(n.hospitals, "hospital", "hospitals", "No hospital found nearby"), n.nearestHospital ? `Nearest: ${esc(n.nearestHospital)}` : "Near you, open 24 hours", n.placesDone, ["var(--red-tint)", "var(--red)", "+"])}
+        ${row(count(n.police, "police station", "police stations", "No police station found nearby"), "Near you", n.placesDone, ["var(--blue-tint)", "var(--blue)", "◆"])}
+        ${row(count(n.pharmacies, "24-hour pharmacy", "24-hour pharmacies", "No 24-hour pharmacy nearby"), n.placesDone && !n.pharmacies ? "Hospitals are saved instead" : "Near you", n.placesDone, ["var(--green-tint)", "var(--green)", "✚"])}
+        ${row(n.scams ? `${n.scams} ${n.scams === 1 ? "scam" : "scams"} travelers report` : "Scams travelers report", n.researching ? "Looking up reports…" : n.scams ? "Checked when you scan a photo" : "None saved yet. Beacon looks again when you're online.", !n.researching && n.scams > 0, ["var(--amber-tint)", "var(--amber)", "!"])}
         ${row(n.areasResearching ? "Areas to avoid at night" : `${n.areas} ${n.areas === 1 ? "area" : "areas"} to avoid at night`, n.areasResearching ? "Reading travel advice, news and travelers' reports…" : n.areas ? "From travel advice and Beacon's list. Your routes go around them." : "None found in travel advice yet", !n.areasResearching, ["var(--red-tint)", "var(--red)", "◐"])}
         <p class="small">Saved on your phone, so it all works with no signal.</p>
         <div class="grow"></div><button class="btn" id="go">Start exploring${c.name ? ` ${esc(c.name)}` : ""}</button></div>`;
