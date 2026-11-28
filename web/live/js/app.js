@@ -8,7 +8,7 @@ import { askAi } from "../../js/ai.js";
 import { scanScreen } from "./scan.js";
 import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
-import { placesAround, nearest, saved, meters, oneEach } from "./places.js";
+import { placesAround, nearest, saved, meters, oneEach, nearestPerKind } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
 import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
@@ -210,9 +210,12 @@ function drawMap(shown, way = null) {
   map.on("zoomend", () => nameBadges(map, badges));
 }
 // Shows place names, closest places first, only where the name's box overlaps no badge, no other name and not you.
+// Zoomed out, only the closest few of each kind show, as in the Figma map (no pile of pins); none at city scale.
 function nameBadges(map, badges) {
-  const size = map.getSize(), at = where(), taken = [];
-  const all = badges.map((b) => ({ ...b, pt: map.latLngToContainerPoint([b.p.lat, b.p.lng]) }));
+  const size = map.getSize(), at = where(), taken = [], z = map.getZoom();
+  const keep = new Set(z >= 16 ? badges.map((b) => b.p) : nearestPerKind(badges.map((b) => b.p), at, z >= 14 ? 4 : z >= 12 ? 2 : 0));
+  for (const b of badges) { const el = b.m.getElement(); if (el) el.style.display = keep.has(b.p) ? "" : "none"; }
+  const all = badges.filter((b) => keep.has(b.p)).map((b) => ({ ...b, pt: map.latLngToContainerPoint([b.p.lat, b.p.lng]) }));
   for (const { pt } of all) taken.push([pt.x - 13, pt.y - 13, pt.x + 13, pt.y + 13]);
   if (at) { const u = map.latLngToContainerPoint([at.lat, at.lng]); taken.push([u.x - 20, u.y - 20, u.x + 20, u.y + 20]); all.sort((a, b) => meters(at, a.p) - meters(at, b.p)); }
   const free = (box) => box[0] > 0 && box[2] < size.x && !taken.some((t) => t[0] < box[2] && box[0] < t[2] && t[1] < box[3] && box[1] < t[3]);

@@ -13,3 +13,15 @@ describe("oneEach: one pin per real place", () => {
     expect(out.map((x) => x.name)).toEqual(["A", "B", "C"]);
   });
 });
+
+import { nearestPerKind } from "../live/js/places.js";
+describe("nearestPerKind: zoomed out, only the closest few of each kind", () => {
+  it("keeps the n nearest of each kind to you", () => {
+    const at = { lat: 26.92, lng: 75.82 };
+    const list = [p("far H", "hospital", 26.99, 75.82), p("near H", "hospital", 26.921, 75.82), p("mid H", "hospital", 26.93, 75.82), p("P", "police", 26.95, 75.82)];
+    expect(nearestPerKind(list, at, 2).map((x) => x.name).sort()).toEqual(["P", "mid H", "near H"]);
+  });
+  it("without a position keeps everything", () => {
+    expect(nearestPerKind([p("A", "hospital", 1, 1)], null, 1)).toHaveLength(1);
+  });
+});

@@ -36,7 +36,7 @@
     false
    ],
    "paint": {
-    "fill-color": "#CFE6CB"
+    "fill-color": "#D3E9CF"
    }
   },
   {
@@ -60,7 +60,7 @@
     false
    ],
    "paint": {
-    "fill-color": "#CFE6CB"
+    "fill-color": "#D3E9CF"
    }
   },
   {
@@ -69,7 +69,7 @@
    "source": "omt",
    "source-layer": "park",
    "paint": {
-    "fill-color": "#CFE6CB"
+    "fill-color": "#D3E9CF"
    }
   },
   {
@@ -147,6 +147,51 @@
    }
   },
   {
+   "id": "borders",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "boundary",
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "get",
+      "admin_level"
+     ],
+     2
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "maritime"
+     ],
+     1
+    ]
+   ],
+   "paint": {
+    "line-color": "#C3C9D3",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     2,
+     0.6,
+     8,
+     1.2
+    ],
+    "line-dasharray": [
+     3,
+     2
+    ]
+   }
+  },
+  {
    "id": "rail",
    "type": "line",
    "source": "omt",
@@ -199,7 +244,7 @@
    "type": "line",
    "source": "omt",
    "source-layer": "transportation",
-   "minzoom": 12,
+   "minzoom": 11,
    "filter": [
     "all",
     [
@@ -267,7 +312,7 @@
    "type": "line",
    "source": "omt",
    "source-layer": "transportation",
-   "minzoom": 12,
+   "minzoom": 9,
    "filter": [
     "all",
     [
@@ -335,7 +380,7 @@
    "type": "line",
    "source": "omt",
    "source-layer": "transportation",
-   "minzoom": 12,
+   "minzoom": 7,
    "filter": [
     "all",
     [
@@ -596,7 +641,7 @@
    "type": "line",
    "source": "omt",
    "source-layer": "transportation",
-   "minzoom": 12,
+   "minzoom": 14,
    "filter": [
     "all",
     [
@@ -647,8 +692,6 @@
      [
       "zoom"
      ],
-     12,
-     0.5,
      14,
      2.2,
      15,
@@ -1078,14 +1121,16 @@
       "zoom"
      ],
      4,
+     10,
      11,
-     11,
-     15
+     13
     ],
-    "text-max-width": 8
+    "text-max-width": 8,
+    "text-transform": "uppercase",
+    "text-letter-spacing": 0.1
    },
    "paint": {
-    "text-color": "#3C4658",
+    "text-color": "#5E6880",
     "text-halo-color": "#FFFFFF",
     "text-halo-width": 1.5
    }
