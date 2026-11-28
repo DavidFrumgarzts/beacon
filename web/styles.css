@@ -1,10 +1,8 @@
-/* Beacon's main color is the logo's red (David, 2026-11-28; --blue keeps its old name). Routes and
-   "you are here" on maps stay blue (--map), so they never look like an area marked dangerous.
-   Beacon web: same colors and type as the Android app and the Figma file ("Beacon v2").
+/* Beacon web: same colors and type as the Android app and the Figma file ("Beacon v2").
    The app is drawn as one phone-width column, centered on bigger screens. */
 :root {
   --bg: #F7F4EE; --surface: #FFFFFF; --line: #E3DED4; --ink: #101A33; --muted: #5E6880;
-  --blue: #E5484D; --blue-tint: #FDE4E4; --map: #2F6BFF; --red: #E5484D; --red-tint: #FDE4E4;
+  --blue: #2F6BFF; --blue-tint: #E7EEFF; --red: #E5484D; --red-tint: #FDE4E4;
   --green: #22A06B; --yellow: #E0A10F; --green-tint: #E4F4EC; --amber: #E07A2B; --amber-tint: #FFEBDA;
   --display: "Sora", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif;
 }
@@ -159,7 +157,7 @@ a.tel { text-decoration: none; }
 /* Map dots, the same as on the drawn map: her green dot with a soft halo, and a small blue dot where it started. */
 .fam-dot { border-radius: 50%; box-sizing: border-box; }
 .fam-dot.latest { width: 19px; height: 19px; background: var(--green); border: 2.5px solid #fff; box-shadow: 0 0 0 9px rgba(34, 160, 107, .2); }
-.fam-dot.start { width: 14px; height: 14px; background: var(--map); border: 2.5px solid #fff; }
+.fam-dot.start { width: 14px; height: 14px; background: var(--blue); border: 2.5px solid #fff; }
 .fam-map .maplibregl-ctrl-group { border-radius: 14px; box-shadow: none; border: 1px solid var(--line); }
 .fam-map .maplibregl-ctrl-attrib { font: 400 11px/16px var(--body); color: var(--muted); }
 

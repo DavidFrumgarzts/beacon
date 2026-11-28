@@ -8,7 +8,7 @@ import { askAi } from "../../js/ai.js";
 import { scanScreen } from "./scan.js";
 import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
-import { placesAround, nearest, saved, meters } from "./places.js";
+import { placesAround, nearest, saved, meters, oneEach } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
 import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
@@ -47,7 +47,7 @@ const icon = {
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="#22A06B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg>',
 };
 const savedHotel = () => {
@@ -186,7 +186,7 @@ function drawMap(shown, way = null) {
   // Places as small round badges (police, hospital, 24-hour pharmacy) with the name to the right in the badge's
   // color, like the onboarding art; a name shows only where it doesn't run into another badge or name (nameBadges).
   const badges = [];
-  for (const p of here.places) {
+  for (const p of oneEach(here.places)) {
     if (!p.open24h) continue;
     const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: `place-badge ${p.kind}`, html: `<i>${BADGE[p.kind] || ""}</i><b>${esc(p.name)}</b>`, iconSize: [24, 24] }), keyboard: false })
       .bindTooltip(esc(p.name)).addTo(map); // OSM names are outside data: escaped

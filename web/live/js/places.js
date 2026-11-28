@@ -1,3 +1,6 @@
+// One pin per real place: OpenStreetMap often has the same police station or hospital twice, up to ~100 m apart.
+export const oneEach = (places) => places.reduce((kept, x) => (kept.some((k) => k.kind === x.kind && meters(k, x) < 150) ? kept : [...kept, x]), []);
+
 // Real places to get help near you, from OpenStreetMap: police stations, hospitals and pharmacies.
 // Fetched once while online (one Overpass query), then saved in this browser so they still show with no signal.
 // Data © OpenStreetMap contributors (ODbL).

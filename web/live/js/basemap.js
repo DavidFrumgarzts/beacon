@@ -48,9 +48,10 @@ export function addBaseMap(map) {
       layer = L.maplibreGL({ style: STYLE, attributionControl: { customAttribution: OFM_CREDIT } }).addTo(map);
       const gl = layer.getMaplibreMap();
       gl.once("load", () => { ready = true; clearTimeout(timer); map.getContainer().classList.add("vector-map"); });
-      gl.on("error", fail); // the style, OpenFreeMap or the fonts didn't answer while starting
+      // Only the style itself failing is fatal; one slow or missing tile or font is not (it used to drop the whole map).
+      gl.on("error", (e) => { if (!e?.sourceId && !e?.tile) fail(); });
       gl.getCanvas().addEventListener("webglcontextlost", () => { ready = false; fail(); });
-      timer = setTimeout(fail, 10000); // nothing after 10 s: the pictures instead
+      timer = setTimeout(fail, 20000); // nothing after 20 s: the pictures instead
     } catch { fail(); }
   });
 }
