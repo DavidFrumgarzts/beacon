@@ -52,3 +52,11 @@ describe("booking review fixes", () => {
     expect(readBookingPlain("hello")).toBeNull();
   });
 });
+
+it("the plain reading never takes an email header (From:, Subject:) as the hotel", async () => {
+  const { readBookingPlain } = await import("../js/booking.js");
+  const mail = "Subject: Fwd: Your booking\nFrom: A Friend <friend@example.com>\n\n---------- Forwarded message ---------\nFrom: A Friend <friend@example.com>\nDate: Fri, Nov 28, 2026 at 9:02 AM\nTo: me@example.com\nHotel Sacher Wien\nPhilharmoniker Str. 4, 1010 Vienna, Austria\nCheck-in: Mar 3\nCheck-out: Mar 7";
+  const b = readBookingPlain(mail);
+  expect(b.hotel).toBe("Hotel Sacher Wien");
+  expect(b.city).toBe("Vienna");
+});

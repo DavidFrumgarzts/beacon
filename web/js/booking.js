@@ -55,7 +55,8 @@ export function plainText(html) {
 // Without AI: the sample, or a simple confirmation where the hotel line comes before an address line
 // ("Street, Town, Country"). Returns the same shape as readBooking, or null.
 export function readBookingPlain(text) {
-  const lines = String(text).split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = String(text).split(/\n/).map((l) => l.trim())
+    .filter((l) => l && !/^(from|to|cc|date|sent|subject|reply-to):/i.test(l) && !/@[\w.-]+\.\w+/.test(l) && !/^-+ ?forwarded/i.test(l)); // not email headers
   const addrIx = lines.findIndex((l) => l.split(",").length >= 3 && !/check-?in|check-?out|guest|booking/i.test(l));
   if (addrIx < 1) return null;
   const hotel = lines.slice(0, addrIx).reverse().find((l) => !/confirm|booking|reservation/i.test(l) || /sample/i.test(l) && /camp|hotel|inn|hostel/i.test(l));

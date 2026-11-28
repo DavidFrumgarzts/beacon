@@ -9,9 +9,9 @@ export const savedBooking = () => { try { return JSON.parse(localStorage.getItem
 
 async function geocode(q) {
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(10000) });
     const hit = (await r.json())[0];
-    return hit ? { lat: +hit.lat, lng: +hit.lon } : null;
+    return hit ? { lat: +hit.lat, lng: +hit.lon, countryCode: hit.address?.country_code || "" } : null;
   } catch { return null; }
 }
 
@@ -32,7 +32,7 @@ export async function checkBooking(text, onStep = () => {}) {
   onStep(hospitals?.length ? "Checking the drive to the nearest hospitals…" : "Finishing up…", 3);
   const nearest = hospitals?.length ? await saveHospitalDrive(at, hospitals, { save: !sample }) : null;
   const warning = hospitalWarning(nearest && { name: nearest.name, minutes: nearest.minutes }, { failed: hospitals === null, found: hospitals?.length || 0 });
-  const result = { booking, at: [at.lat, at.lng], hospitals: hospitals ? hospitals.slice(0, 20) : null, nearest, warning, aiSource: ai?.source || null, sample, savedAt: Date.now() };
+  const result = { booking, at: [at.lat, at.lng], countryCode: at.countryCode, hospitals: hospitals ? hospitals.slice(0, 20) : null, nearest, warning, aiSource: ai?.source || null, sample, savedAt: Date.now() };
   if (!sample) try { localStorage.setItem(KEY, JSON.stringify(result)); } catch { /* full */ }
   return result;
 }

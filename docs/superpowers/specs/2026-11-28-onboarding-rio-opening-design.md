@@ -27,3 +27,11 @@ David wants the first screen to be the problem most travelers will recognize: wa
 - The person is made up; the screen does not say he was hurt or died.
 - The map is an illustration with real Lapa street names; the area and its source match `web/js/areas.js` (`rio-lapa-invalidos`, safetravel.govt.nz). David OK'd naming Lapa by approving this design.
 - `onb-night.png` stays in the repo for now (unused), to keep the change small. My call.
+
+## Later the same day (David, 2026-11-28)
+
+- No small lines under the onboarding buttons (the source line, "Used on your phone…", "You see every answer…", "Only when you take a photo…").
+- The booking check is out of first launch (not everyone is traveling). Home has a "Traveling? Check your hotel" card that opens it; once a booking is saved the card shows the hotel and the hospital warning.
+- Police and ambulance numbers: where the phone is first; before that, the saved booking's country (from the map search); otherwise 112 (`numbersHere` in `js/emergency.js`).
+- The no-signal, danger and SOS screens show those numbers and no India names; the US Embassy row is gone (the app can't call it). The no-signal map picture was re-exported from Figma with plain labels.
+- Bug found on the way: without AI, the plain booking reader took an email header ("From: …") as the hotel when a "Date:" line had commas. It now skips email headers.

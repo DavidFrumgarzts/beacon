@@ -19,3 +19,7 @@ export function numbersFor(countryCode) {
   const n = NUMBERS[String(countryCode || "").toLowerCase()];
   return n ? { ...n, known: true } : { police: "112", ambulance: "112", known: false };
 }
+
+// The numbers to show: for where the phone is; before Beacon knows that, for the country of her saved booking;
+// otherwise 112. Both are two-letter country codes ("" when not known).
+export const numbersHere = ({ here = "", booking = "" } = {}) => numbersFor(here || booking);

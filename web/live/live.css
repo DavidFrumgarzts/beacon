@@ -81,6 +81,7 @@ button.card { width: 100%; text-align: left; }
 .onb-list .small { margin-left: 8px; }
 .onb-answer { background: var(--blue-tint); gap: 4px; }
 .onb-answer p { margin: 0; }
+.onb.booking h2 { margin-top: 16px; }
 .onb-note { width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; box-shadow: 0 1px 0 var(--line); }
 @media (prefers-reduced-motion: reduce) { .onb-ping, .onb-steps li.now i, .onb-spin, .onb-steps li.done i { animation: none; } }
 /* Red zones (routemap.js drawAreas): the patch see-through as a whole, David's label in Sora 10/12 caps. */

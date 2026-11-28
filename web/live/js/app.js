@@ -20,6 +20,8 @@ import { recordTrail, startAnswering, checkinLink, answersSent, paused, setPause
 import { sendAlert, alertsSent } from "./notify.js";
 import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
 import { onboarding } from "./onboard.js";
+import { bookingScreen } from "./bookingscreen.js";
+import { savedBooking } from "./bookingflow.js";
 import { hospitalsAround, saveHospitalDrive, savedHospitalDrive } from "./drive.js";
 import { driveText, googleMapsLink } from "../../js/trip.js";
 import { placeFromPlan, isPlanning } from "../../js/trip.js";
@@ -143,6 +145,7 @@ function home(highlight = null, way = null) {
       ${way && !way.drive ? `<div class="card route-card"><div class="label">Back to ${homeName()}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p><p class="small">Saved for no signal · route © OpenStreetMap contributors</p>` : ""}</div>` : ""}
       ${card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></button>`
              : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`}
+      ${hotelCard()}
       <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><button id="scan">${icon.camera}Scan</button><a href="tel:${police()}">${icon.phone}${police()}</a></div>
       <button class="btn red" id="sos">SOS</button>
       <div class="foot small"><span>Goes to ${esc(joinNames(store.contacts.map((c) => c.name)))}</span><button class="link small" id="edit">Edit</button></div>
@@ -157,6 +160,13 @@ function home(highlight = null, way = null) {
   $("#scan").onclick = openScan;
   $("#sos").onclick = () => sos();
   $("#edit").onclick = setup;
+  $("#hotel").onclick = () => bookingScreen(app, { back: () => home(), backIcon: icon.back });
+}
+// "Check your hotel": travelers open the booking check from here (it isn't part of first launch).
+function hotelCard() {
+  const b = savedBooking();
+  return b ? `<button class="card" id="hotel"><div class="grow"><div class="label">${esc(b.booking.hotel)}</div><p class="small">${esc(b.warning.text)}</p></div><span class="link small">See</span></button>`
+    : '<button class="card" id="hotel"><div class="grow"><div class="label">Traveling? Check your hotel</div><p class="small">Beacon finds the nearest hospital and the drive there.</p></div><span class="link small">Check</span></button>';
 }
 
 // The scan check, with the scams saved for the city you're in (and whether they're being updated).
@@ -490,4 +500,4 @@ const onPosition = async (pos) => {
   arriveAt(here.at, refreshScan); here.places = await placesAround(here.at); keepHospitalDrive();
 };
 if (store.setupDone && store.contacts.length) home();
-else onboarding(app, { city: () => ({ name: city.name, country: city.country }), counts, onPosition, done: () => { store.setupDone = true; watchGps(); answer(); home(); } });
+else onboarding(app, { city: () => ({ name: city.name, country: city.country }), numbers, counts, onPosition, done: () => { store.setupDone = true; watchGps(); answer(); home(); } });

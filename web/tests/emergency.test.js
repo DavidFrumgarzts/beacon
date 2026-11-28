@@ -26,3 +26,11 @@ test("an unknown or missing country falls back to 112, marked as not known", () 
 test("India: police 112, ambulance 108", () => {
   assert.deepEqual(numbersFor("in"), { police: "112", ambulance: "108", known: true });
 });
+
+test("where the phone is wins; before that, the booking's country; otherwise 112", async () => {
+  const { numbersHere } = await import("../js/emergency.js");
+  assert.equal(numbersHere({ here: "us", booking: "br" }).ambulance, "911");
+  assert.equal(numbersHere({ here: "", booking: "br" }).ambulance, "192");
+  assert.equal(numbersHere({ here: "", booking: "" }).ambulance, "112");
+  assert.equal(numbersHere({}).known, false);
+});

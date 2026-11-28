@@ -8,7 +8,7 @@ import { ny } from "./nypack.js";
 import { askAi, askAiWithSearch } from "../../js/ai.js";
 import { researchAreas } from "./areasearch.js";
 import { researchPrompt, memoryPrompt, readResearch, needsResearch, mergeScams } from "../../js/cityscams.js";
-import { numbersFor } from "../../js/emergency.js";
+import { numbersHere } from "../../js/emergency.js";
 import { meters } from "./places.js";
 import { cleanCity } from "../../js/trip.js";
 
@@ -22,7 +22,7 @@ const last = read(CITY_KEY);
 export const city = { name: last?.name || "", country: last?.country || "", countryCode: last?.countryCode || "", at: last?.at || null, researching: false };
 
 export const inNewYork = () => city.name === "New York";
-export const numbers = () => numbersFor(city.countryCode);
+export const numbers = () => numbersHere({ here: city.countryCode, booking: read("beacon.booking")?.countryCode });
 
 export function scamsHere() {
   if (!city.name) return [];
