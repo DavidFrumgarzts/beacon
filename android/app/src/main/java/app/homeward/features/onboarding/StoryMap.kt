@@ -49,7 +49,7 @@ fun StoryMap(withBeacon: Boolean, modifier: Modifier = Modifier) {
     val along = measure.getTangent(if (withBeacon) 0f else measure.length * progress.value)
     val heading = Math.toDegrees(atan2(along.x.toDouble(), -along.y.toDouble())).toFloat()
 
-    LapaIllustratedMap(you = LapaMapProjection.Spot(you.x, you.y), heading = heading, redZoneLabel = "RUA DOS\nINVÁLIDOS", modifier = modifier) {
+    LapaIllustratedMap(you = LapaMapProjection.Spot(you.x, you.y), heading = heading, redZoneLabel = "Rua dos\nInválidos", modifier = modifier) {
         val drawn = Path().also { measure.getSegment(0f, measure.length * progress.value, it, true) }
         if (withBeacon) {
             // The way he would have gone, faint.

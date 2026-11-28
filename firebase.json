@@ -9,6 +9,7 @@
       "firebase-config.js",
       "firebase-config.example.js",
       "appcheck-config.example.js",
+      "ai-config.example.js",
       "serve.py",
       "**/node_modules/**",
       "tests/**",

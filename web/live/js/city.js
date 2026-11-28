@@ -6,8 +6,9 @@
 // project allows it, otherwise from what the model knows) and saves them so the scan works with no signal.
 import { ny } from "./nypack.js";
 import { askAi, askAiWithSearch } from "../../js/ai.js";
+import { researchAreas } from "./areasearch.js";
 import { researchPrompt, memoryPrompt, readResearch, needsResearch, mergeScams } from "../../js/cityscams.js";
-import { numbersFor } from "../../js/emergency.js";
+import { numbersHere } from "../../js/emergency.js";
 import { meters } from "./places.js";
 import { cleanCity } from "../../js/trip.js";
 
@@ -21,7 +22,7 @@ const last = read(CITY_KEY);
 export const city = { name: last?.name || "", country: last?.country || "", countryCode: last?.countryCode || "", at: last?.at || null, researching: false };
 
 export const inNewYork = () => city.name === "New York";
-export const numbers = () => numbersFor(city.countryCode);
+export const numbers = () => numbersHere({ here: city.countryCode, booking: read("beacon.booking")?.countryCode });
 
 export function scamsHere() {
   if (!city.name) return [];
@@ -54,13 +55,14 @@ export async function arriveAt(at, onChange) {
 // Once a day per city, while online: look up scams reported here and save them.
 export async function research(onChange) {
   if (!city.name) return;
+  researchAreas(city.name, city.country, onChange); // areas to avoid at night, every 14 days
   const key = scamKey(city.name), saved = read(key);
   if (city.researching || !needsResearch(saved, Date.now(), navigator.onLine)) return;
   city.researching = true; onChange();
   write(key, { ...(saved || { savedAt: 0, scams: [] }), triedAt: Date.now() });
   let found = readResearch(await askAiWithSearch(researchPrompt(city.name, city.country, new Date().toISOString().slice(0, 10))));
   // No search (the free plan has no quota for it): ask what the model knows. Marked "not checked".
-  if (!found.length) found = readResearch((await askAi(memoryPrompt(city.name, city.country)))?.text, { fromMemory: true });
+  if (!found.length) found = readResearch((await askAi(memoryPrompt(city.name, city.country), { feature: "cityScams" }))?.text, { fromMemory: true });
   if (found.length) write(key, { savedAt: Date.now(), scams: mergeScams(found, saved?.scams || []) });
   city.researching = false; onChange();
 }

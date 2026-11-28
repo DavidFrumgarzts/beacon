@@ -76,7 +76,7 @@ export function scanScreen(app, { back, showPlace, backIcon, packs = scamPacks, 
     state.photo = URL.createObjectURL(file);
     if (!(await aiReady())) { state.step = "confirm"; state.note = "No AI on this page, so type what you see."; return draw(); }
     state.step = "reading"; draw();
-    const text = await askAiAboutImage(READ_PROMPT, file);
+    const text = (await askAiAboutImage(READ_PROMPT, file))?.text || "";
     try { state.read = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); state.badge = "AI read"; }
     catch { state.read = null; state.note = "Couldn't read it. Type what you see."; }
     state.step = "confirm"; draw();

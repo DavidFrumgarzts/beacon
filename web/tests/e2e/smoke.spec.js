@@ -21,7 +21,7 @@ test("traveler: setup, Ask Beacon, SOS, and the family page it creates", async (
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/?emu&reset");
+  await page.goto("/?rio&emu&reset");
   await page.getByRole("button", { name: "See the same night with Beacon" }).click();
   await page.getByRole("button", { name: "Start with Beacon" }).click();
   await page.getByRole("button", { name: "Set up in 1 minute" }).click();
@@ -43,7 +43,7 @@ test("traveler: setup, Ask Beacon, SOS, and the family page it creates", async (
   await page.getByRole("button", { name: "Being followed" }).click();
   await page.getByRole("button", { name: "Write the message" }).click();
   const draft = page.locator("#draft");
-  await expect(draft).toHaveValue(/^Noa needs help: Being followed\.\nLocation: -22\.9095, -43\.1842 at \d{1,2}:\d\d [AP]M\nMap: https:\/\/maps\.google\.com\/\?q=-22\.90950,-43\.18421\nFollow live: http:\/\/127\.0\.0\.1:5005\/\?f=[0-9a-f]{32}\nCall Noa now\. If there is no answer, call 190 \(police\)\.$/);
+  await expect(draft).toHaveValue(/^Noa needs help: Being followed\.\nLocation: -22\.9095, -43\.1842 at \d{1,2}:\d\d [AP]M\nMap: https:\/\/maps\.google\.com\/\?q=-22\.90950,-43\.18421\nFollow live: http:\/\/127\.0\.0\.1:5005\/\?f=[0-9a-f]{32}#k=[A-Za-z0-9_-]{43}\nCall Noa now\. If there is no answer, call 190 \(police\)\.$/);
   const link = (await draft.inputValue()).match(/Follow live: (\S+)/)[1];
   await expect(page.locator("#send")).toHaveAttribute("href", /^sms:\+972501234567\?&body=Noa%20needs%20help/);
   // Don't really hand over to the Mac's Messages app: Chrome would ask "Open Messages?" and wait for an answer.
@@ -64,13 +64,13 @@ test("traveler: setup, Ask Beacon, SOS, and the family page it creates", async (
   expect(saved.updates).toHaveLength(1);
   expect(saved.updates[0]).toMatchObject({ kind: "alert", lat: -22.9095, lng: -43.18421, pointsHeld: 0 });
   expect(saved.shares).toHaveLength(1);
-  expect(link.endsWith(saved.shares[0].id)).toBe(true);
+  expect(link.split("#k=")[0].endsWith(saved.shares[0].id)).toBe(true);
   expect(saved.shares[0]).toMatchObject({ revoked: false, tripId: saved.incidents[0].tripId });
   expect(saved.trips[0]).toMatchObject({ platform: "web", travelerName: "Noa" });
 
   // Mom opens the link on her own device (another browser profile, another anonymous user).
   const mom = await (await browser.newContext()).newPage();
-  await mom.goto(`${link}&emu`);
+  await mom.goto(link.replace("#", "&emu#")); // the key stays after "#"
   await expect(mom.getByRole("heading", { name: /Noa's SOS/ })).toContainText("Active");
   await expect(mom.locator("#fam-message")).toContainText("Noa needs help: Being followed.");
   await expect(mom.locator("#fam-summary")).toContainText("1. Call Noa now.");
@@ -135,7 +135,7 @@ test("/demo replays the made-up incident with no database", async ({ page }) => 
 test("after one visit the traveler's app opens with no connection", async ({ browser }) => {
   const context = await browser.newContext({ serviceWorkers: "allow" });
   const page = await context.newPage();
-  await page.goto("/?emu&reset");
+  await page.goto("/?rio&emu&reset");
   await expect(page.getByRole("button", { name: "See the same night with Beacon" })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready); // the files are saved on this device now
   await context.setOffline(true);
@@ -145,4 +145,43 @@ test("after one visit the traveler's app opens with no connection", async ({ bro
   await expect(page.locator(".fam-demo")).toContainText("made-up incident");
   await expect(page.getByRole("heading", { name: /Noa's SOS/ })).toBeVisible();
   await context.close();
+});
+
+test("saved updates: her phone locks the latest one, the family page opens it with the key in the link", async ({ browser }) => {
+  const context = await browser.newContext();
+  const phone = await context.newPage();
+  const errors = [];
+  phone.on("pageerror", (e) => errors.push(e.message));
+  await phone.goto("/live/?emu&reset&at=-22.9105,-43.1825");
+  // Her phone: make the family link (as "Send them their check-in link" does), walk a little, save.
+  const link = await phone.evaluate(async () => {
+    const a = await import("/live/js/answering.js");
+    const link = await a.checkinLink({ city: "Rio de Janeiro", country: "Brazil" });
+    a.recordTrail({ lat: -22.9105, lng: -43.1825 });
+    const saved = await a.saveLatest(() => ({ city: "Rio de Janeiro", areas: [], wayBack: () => null }), { force: true });
+    return saved && link;
+  });
+  expect(link).toMatch(/\?f=[0-9a-f]{32}#k=[A-Za-z0-9_-]{43}$/);
+  const [shareId, key] = [link.match(/f=([0-9a-f]{32})/)[1], link.split("#k=")[1]];
+
+  // The server holds only the locked text and the time: no place, no position, no key.
+  await expect.poll(() => admin(async (db) => (await getDocs(collectionGroup(db, "latest"))).docs.length)).toBe(1);
+  const stored = await admin(async (db) => (await getDocs(collectionGroup(db, "latest"))).docs[0].data());
+  expect(Object.keys(stored).sort()).toEqual(["lock", "savedAtMillis"]);
+  expect(JSON.stringify(stored)).not.toMatch(/Rio|22\.91|43\.18/);
+  expect(JSON.stringify(stored)).not.toContain(key);
+
+  // Mom opens the link on her own phone: the saved update shows, and her phone could be off.
+  await phone.close();
+  const mom = await (await browser.newContext()).newPage();
+  await mom.goto(`/?f=${shareId}&emu#k=${key}`);
+  await expect(mom.locator("#fam-ask")).toContainText("Last update");
+  await expect(mom.locator("#fam-ask")).toContainText("Not in a dangerous area.");
+  await expect(mom.locator("#fam-ask a[href^='https://maps.google.com/?q=-22.9105']")).toBeVisible();
+
+  // The same link without the key: no update, and a plain way to fix it.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(`/?f=${shareId}&emu`);
+  await expect(other.locator("#fam-ask")).toContainText("send you the link again");
+  expect(errors).toEqual([]);
 });

@@ -23,7 +23,7 @@ object AskBeaconRules {
             has("embassy", "consulate", "passport") ->
                 if (pack.embassyPhone.isBlank()) "I don't have an embassy saved. Police: ${pack.police}." else "${pack.embassyName}: ${pack.embassyPhone}."
             has("police", "number", "emergency") -> "Police: ${pack.police}. Ambulance: ${pack.ambulance}."
-            has("safe place", "where", "go ", "open", "far") -> place(pack, here, hour)
+            has("safe place", "where", "go ", "open", "far", "follow") -> place(pack, here, hour) // followed: go where people are
             has("ok", "area", "safe", "zone", "danger", "risky") -> area(pack, here, hour)
             has("say", "phrase", "help") -> pack.localPhrases.take(6).joinToString("\n") { "${it.english} = ${it.local}" }.ifBlank { fallback(pack) }
             else -> fallback(pack)

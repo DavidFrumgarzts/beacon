@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" font-family="Inter, Helvetica, Arial, sans-serif" role="img" aria-label="How Beacon splits AI between the cloud and the device">
+  <rect width="960" height="470" fill="#F7F4EE"/>
+  <text x="40" y="48" font-size="22" font-weight="700" fill="#14171F">Ready while you have Wi-Fi. Safe when you don't.</text>
+  <text x="40" y="74" font-size="14" fill="#5B6270">One Firebase AI Logic setup. Each feature picks its mode on purpose.</text>
+
+  <g>
+    <rect x="40" y="100" width="280" height="330" rx="18" fill="#FFFFFF"/>
+    <text x="60" y="134" font-size="12" font-weight="600" fill="#2F6BFF">Online · ONLY_IN_CLOUD</text>
+    <text x="60" y="160" font-size="18" font-weight="700" fill="#14171F">The cloud prepares</text>
+    <text x="60" y="194" font-size="14" fill="#14171F">Scams reported in your city</text>
+    <text x="60" y="220" font-size="14" fill="#14171F">Areas to avoid at night</text>
+    <text x="60" y="246" font-size="14" fill="#14171F">Hospitals, police, the way back</text>
+    <line x1="60" y1="272" x2="300" y2="272" stroke="#E6E1D8"/>
+    <text x="60" y="300" font-size="13" fill="#5B6270">Needs a big model and the web.</text>
+    <text x="60" y="320" font-size="13" fill="#5B6270">Done once, then saved on the</text>
+    <text x="60" y="340" font-size="13" fill="#5B6270">phone for when there's no signal.</text>
+  </g>
+
+  <path d="M326 265 h22 m-8 -7 l8 7 l-8 7" stroke="#2F6BFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g>
+    <rect x="354" y="100" width="280" height="330" rx="18" fill="#FFFFFF"/>
+    <text x="374" y="134" font-size="12" font-weight="600" fill="#1E9E6A">No signal · PREFER_ON_DEVICE</text>
+    <text x="374" y="160" font-size="18" font-weight="700" fill="#14171F">The device answers</text>
+    <text x="374" y="194" font-size="14" fill="#14171F">Ask Beacon, from the saved facts</text>
+    <text x="374" y="220" font-size="14" fill="#14171F">Scam check from a photo</text>
+    <text x="374" y="246" font-size="14" fill="#14171F">The SOS message for family</text>
+    <line x1="374" y1="272" x2="614" y2="272" stroke="#E6E1D8"/>
+    <text x="374" y="300" font-size="13" fill="#5B6270">Runs on the device's own model.</text>
+    <text x="374" y="320" font-size="13" fill="#5B6270">The cloud helps only when the</text>
+    <text x="374" y="340" font-size="13" fill="#5B6270">device has no model. Each answer</text>
+    <text x="374" y="360" font-size="13" fill="#5B6270">shows where it ran.</text>
+  </g>
+
+  <g>
+    <rect x="668" y="100" width="252" height="330" rx="18" fill="#FFFFFF" stroke="#14171F" stroke-width="1.5"/>
+    <text x="688" y="134" font-size="12" font-weight="600" fill="#14171F">Private · ONLY_ON_DEVICE</text>
+    <text x="688" y="160" font-size="18" font-weight="700" fill="#14171F">Never leaves the device</text>
+    <text x="688" y="194" font-size="14" fill="#14171F">"How is she?" answers</text>
+    <text x="688" y="220" font-size="14" fill="#14171F">Your booking emails</text>
+    <text x="688" y="246" font-size="14" fill="#14171F">The family summary</text>
+    <line x1="688" y1="272" x2="900" y2="272" stroke="#E6E1D8"/>
+    <text x="688" y="300" font-size="13" fill="#5B6270">Her location and your emails</text>
+    <text x="688" y="320" font-size="13" fill="#5B6270">are never sent to a cloud model.</text>
+    <text x="688" y="340" font-size="13" fill="#5B6270">With no model on the device,</text>
+    <text x="688" y="360" font-size="13" fill="#5B6270">plain rules answer instead.</text>
+  </g>
+</svg>

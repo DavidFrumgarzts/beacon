@@ -74,7 +74,7 @@ fun SosComposeScreen(onCancelled: () -> Unit) {
             if (noSpeech) Text("This phone has no speech-to-text. Type or tap below.", style = HomewardType.Small)
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Being followed", "Feel unsafe", "Hurt", "Lost", "In a vehicle").forEach { pick ->
+                listOf("Being followed", "Feel unsafe", "Hurt", "Lost", "Robbed").forEach { pick ->
                     // The same outlined pill as the ready-made questions on Home (Figma "07 Home").
                     Box(
                         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).border(1.dp, HomewardColors.Border, RoundedCornerShape(50)).clickable { add(pick) }.padding(horizontal = 16.dp),

@@ -1,3 +1,17 @@
+// One pin per real place: OpenStreetMap often has the same police station or hospital twice, up to ~100 m apart.
+export const oneEach = (places) => places.reduce((kept, x) => (kept.some((k) => k.kind === x.kind && meters(k, x) < 150) ? kept : [...kept, x]), []);
+
+// Zoomed out, the map shows only the n closest of each kind (police, hospital, pharmacy) instead of a pile of pins.
+export function nearestPerKind(places, at, n) {
+  if (!at) return places;
+  const byKind = new Map();
+  for (const x of [...places].sort((a, b) => meters(at, a) - meters(at, b))) {
+    const kept = byKind.get(x.kind) || [];
+    if (kept.length < n) byKind.set(x.kind, [...kept, x]);
+  }
+  return places.filter((x) => byKind.get(x.kind)?.includes(x));
+}
+
 // Real places to get help near you, from OpenStreetMap: police stations, hospitals and pharmacies.
 // Fetched once while online (one Overpass query), then saved in this browser so they still show with no signal.
 // Data © OpenStreetMap contributors (ODbL).

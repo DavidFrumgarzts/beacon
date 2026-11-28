@@ -220,7 +220,7 @@ function home(highlight = null) {
         <div><div class="label">${closeness === "inside" ? "You're in a red zone" : "Red zone ahead"}</div><p class="small">${z.name} · ${risky ? "avoid now" : `risky after ${clock(z.fromHour)}`}. Take ${z.saferStreet}.</p></div></div>`}
       ${here.demo ? '<div class="hint small">Demo: tap the map to walk</div>' : ""}
     </div>
-    <div class="sheet"><div class="grab"></div><div class="side-head"><span class="brand">Beacon</span><span class="small">Lapa, ${pack.city}</span></div>
+    <div class="sheet"><div class="grab"></div><div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span><span class="small">Lapa, ${pack.city}</span></div>
       <div class="askbar"><button id="ask">Ask Beacon anything</button><button class="sq" id="talk" aria-label="Ask by voice">${icon.mic}</button></div>
       <div class="chips"><button class="chip" data-q="Is this area OK now?">Is this area OK now?</button><button class="chip" data-q="Where's a safe place?">Where's a safe place?</button></div>
       <div class="card"><div class="tile" style="width:40px;height:40px;border-radius:12px;background:${place.kind === "hospital" ? "var(--red-tint)" : "var(--blue-tint)"}">${badge(place.kind, 28)}</div><div><div class="label">${place.name} · ${place.meters} m</div><p class="small">Open 24 hours</p></div></div>
@@ -429,9 +429,10 @@ if (new URLSearchParams(location.search).has("reset")) store.reset(); // add ?re
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); // lets the page open offline
 document.addEventListener("click", () => warmUp(showAiProgress), { once: true });
 const page = route(location);
+if (page.name === "live") location.replace(`/live/${location.search}`); // the main address opens the real app
 if (page.name === "family") familyScreen(app, (onState) => watchShare(page.param, onState), { shareId: page.param });
 else if (page.name === "demo") familyScreen(app, watchDemo, { demo: true });
-else {
+else if (page.name === "traveler") {
   store.setupDone && store.contacts.length ? home() : story();
   // An SOS saved while there was no connection goes to the family page once there is one.
   resumeSync();

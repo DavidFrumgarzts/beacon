@@ -84,9 +84,9 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
         val dismiss = Modifier.pointerInput(shown) { detectTapGestures { showRecommended = false } }
         // Drawn Lapa map when you're in Lapa, unless the recommended place is outside the drawing.
         if (LapaMapProjection.contains(here) && (shown == null || shownSpot != null)) {
-            // "RED ZONE / AFTER 11PM": the hour comes from the saved pack.
+            // "Red zone / after 11pm": the hour comes from the saved pack.
             val avoid = pack.zones.firstOrNull { it.level == ZoneLevel.Avoid }
-            LapaIllustratedMap(LapaMapProjection.toSpot(here), heading, "RED ZONE" + (avoid?.let { "\nAFTER ${NearbyFeed.clock(it.riskyFromHour).uppercase()}" } ?: ""),
+            LapaIllustratedMap(LapaMapProjection.toSpot(here), heading, "Red zone" + (avoid?.let { "\nafter ${NearbyFeed.clock(it.riskyFromHour)}" } ?: ""),
                 Modifier.fillMaxSize().then(dismiss), highlight = shownSpot)
         } else {
             val center = shown?.let { GeoPoint((here.lat + it.lat) / 2, (here.lng + it.lng) / 2) } ?: here

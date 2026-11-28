@@ -4,7 +4,9 @@ Beacon as a web page: the same look and features as the Android app, in plain HT
 
 | Address | What it is |
 |---|---|
-| `/` | The traveler's app: story, setup, the drawn Lapa map, Ask Beacon, SOS and "I'm OK". |
+| `/` | Opens Beacon live (`/live/`), the real app for any city. |
+| `/live/` | Beacon live: the Figma onboarding, real street map, Ask Beacon, Scan, SOS, check-ins. |
+| `/rio` | The older Rio demo: story, setup, the drawn Lapa map, Ask Beacon, SOS and "I'm OK" (also `?rio`). |
 | `/f/{shareId}` | The family view: what a trusted contact opens from the link in the SOS text. A live map, how old the last position is, what to do, the local emergency numbers, what happened. |
 | `/demo` | The family view with a made-up incident replayed on a fast clock. No phones and no database needed. |
 
@@ -52,18 +54,14 @@ On a wide screen the same pages are laid out for a computer (Figma "Beacon live 
 - `fixtures/`: copies of `shared/fixtures/` (hosting only serves `web/`). A test fails when they differ; refresh with `cp shared/fixtures/*.json web/fixtures/`.
 - `phone/`: the phone-frame demo page above (`links.js` is pure logic, tested in `tests/phone.test.js`). Development only.
 - `sw.js`: keeps a copy of the app's own files so the page opens with no signal. A test fails if a file in `js/` is missing from its list. It never saves map tiles.
-- `firebase-config.example.js`, `appcheck-config.example.js`: how to make the two local settings files.
+- `firebase-config.example.js`, `appcheck-config.example.js`, `ai-config.example.js`: how to make the three local settings files.
 - `tests/`, `package.json`, `vitest.config.js`, `playwright.config.js`: tests only. Nothing they install is shipped or imported by the page.
 
 ## How it uses Firebase AI Logic (hybrid)
 
-One model, `PREFER_ON_DEVICE`: Gemini Nano inside Chrome answers on this computer when it can, the cloud model (`gemini-3.5-flash-lite`) when it can't. Every AI answer carries a badge, **On this computer** or **Cloud**, taken from the answer's `inferenceSource`. No badge means no AI was used.
+`js/ai.js` makes every model with Firebase AI Logic's hybrid API, with a mode per feature: `PREFER_ON_DEVICE` for everyday answers, `ONLY_ON_DEVICE` for private things, `ONLY_IN_CLOUD` for city research. The full map, the reasons and the judges' steps are in the [main README](../README.md#how-beacon-uses-hybrid-ai). Every AI answer carries a badge, **On this computer** or **Cloud**, taken from the answer's `inferenceSource`. No badge means no AI was used.
 
-| Job | Without AI |
-|---|---|
-| Ask Beacon answers from the saved pack | Plain rules pick the saved fact |
-| The SOS: rewrite her words into one or two clear sentences | Her own words in a fixed sentence |
-| Family view: "What's happening and what should I do?", written from the incident only, so the location trail can stay on the contact's computer | A fixed, reviewed wording. Also used when the AI's answer names a crime she did not write, or contains a number that is not in the facts |
+The cloud side is a second Firebase project with no billing account (Gemini Developer API, free tier). Copy `ai-config.example.js` to `ai-config.js` and paste that project's web app config; it is git-ignored and uploaded with the site. Without it every AI feature uses its plain rules.
 
 AI is called on events only (a question, a new update), never on a timer.
 

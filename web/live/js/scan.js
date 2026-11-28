@@ -4,7 +4,8 @@
 // The verdict is the saved scam's level, never the AI's opinion.
 import { judge, parseNumber, LABEL } from "../../js/scams.js";
 import { matchPrompt, readMatch, verdictFor, origin } from "../../js/cityscams.js";
-import { aiReady, askAiAboutImage } from "../../js/ai.js";
+import { aiReady, askAiAboutImage, sourceLabel } from "../../js/ai.js";
+import { aiBadge } from "../../js/html.js";
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const DOT = { fair: "var(--green)", careful: "var(--yellow)", walk: "var(--amber)", unknown: "var(--muted)" };
@@ -29,7 +30,7 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
         <button class="btn" id="check">Check it</button></div>`,
       verdict: () => `<div class="card col">
         ${s.seen ? `<p class="small">What we see: ${esc(s.seen)}</p>` : ""}
-        <div class="row"><i class="dot" style="background:${DOT[v.verdict]}"></i><h1 class="grow">${LABEL[v.verdict]}</h1>${s.badge ? `<span class="small">${esc(s.badge)}</span>` : ""}</div>
+        <div class="row"><i class="dot" style="background:${DOT[v.verdict]}"></i><h1 class="grow">${LABEL[v.verdict]}</h1>${aiBadge(s.badge)}</div>
         ${w ? `<div class="label">${esc(w.title)}</div>` : ""}
         ${v.why !== LABEL[v.verdict] ? `<p>${esc(v.why)}</p>` : ""}
         ${w?.travelersSay ? `<p><b>Reports say:</b> ${esc(w.travelersSay)}</p>` : ""}
@@ -72,9 +73,10 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
     if (!scams.length) { s.step = "describe"; s.note = city ? `Nothing saved for ${city} yet. Go online once so Beacon can look it up.` : "Beacon doesn't know which city you're in yet. Turn on location, or say what you see."; return draw(); }
     if (!(await aiReady())) { s.step = "describe"; s.note = "Photo checking isn't set up on this page, so say what you see."; return draw(); }
     s.step = "reading"; draw();
-    const m = readMatch(await askAiAboutImage(matchPrompt(city, scams), file), scams);
+    const ai = await askAiAboutImage(matchPrompt(city, scams), file);
+    const m = readMatch(ai?.text || "", scams);
     if (!m) { s.step = "describe"; s.note = "Couldn't check the photo. Say what you see."; return draw(); }
-    s.seen = m.seen; s.verdict = verdictFor(m); s.badge = "AI checked"; s.step = "verdict"; draw();
+    s.seen = m.seen; s.verdict = verdictFor(m); s.badge = sourceLabel(ai.source); s.step = "verdict"; draw();
   }
 
   draw();

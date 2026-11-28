@@ -76,7 +76,7 @@ private fun Item(icon: ImageVector, tint: Color, tile: Color, title: String, det
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             IconCircle(icon, tint = tint, background = tile)
             Column(Modifier.weight(1f)) { Text(title, style = HomewardType.Label); Text(detail, style = HomewardType.Small) }
-            Text(if (done) "DONE" else "…", style = HomewardType.MapLabel, color = if (done) HomewardColors.Green else HomewardColors.Primary)
+            Text(if (done) "Done" else "…", style = HomewardType.MapLabel, color = if (done) HomewardColors.Green else HomewardColors.Primary)
         }
     }
 }

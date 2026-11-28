@@ -3,7 +3,7 @@
 // trips/{tripId}/checkins/{id} (rules in backend/firebase/firestore.rules). The page must have opened the link first
 // (js/familydata.js writes the viewer document), or the rules refuse the question.
 import { firestore, signedIn } from "./firebase.js";
-import { makeKeys, unseal } from "./seal.js";
+import { makeKeys, unseal, openWith, linkKeyFrom } from "./seal.js";
 
 const KEYS = "beacon.askerKeys", NAME = "beacon.askerName", LAST = "beacon.lastAnswerAt";
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -46,4 +46,38 @@ export async function askHow(shareId, name, onState) {
 export async function travelerNameOf(shareId) {
   const fs = await firestore(); if (!fs || !(await signedIn())) return "";
   try { return (await fs.f.getDoc(fs.f.doc(fs.db, "shares", shareId))).data()?.travelerName || ""; } catch { return ""; }
+}
+
+// Her latest saved update (trips/{tripId}/latest/now), locked with the key in the family link. The key comes
+// from the link's "#k=" part and is kept in this browser for this link, so the page still opens it when it's
+// opened later without that part (from the Home Screen). Never sent anywhere.
+export function linkKeyFor(shareId, hash = location.hash) {
+  const k = `beacon.linkKey.${shareId}`, fromLink = linkKeyFrom(hash);
+  if (fromLink) { try { localStorage.setItem(k, fromLink); } catch { /* private mode */ } return fromLink; }
+  try { return localStorage.getItem(k); } catch { return null; }
+}
+
+// onUpdate({status: "none"|"no-key"|"bad-key"|"saved", text?, at?, trail?, savedAt?}). Returns stop().
+// The rules let this browser read it only after the page has opened the link (js/familydata.js writes the
+// viewer document), so a refused read is tried again a few seconds later.
+export function watchLatest(shareId, onUpdate) {
+  const key = linkKeyFor(shareId);
+  if (!key) { onUpdate({ status: "no-key" }); return () => {}; }
+  let stop = () => {}, stopped = false, retry = null;
+  (async () => {
+    const [fs, uid] = await Promise.all([firestore(), signedIn()]);
+    if (!fs || !uid || stopped) return;
+    const { db, f } = fs;
+    const share = await f.getDoc(f.doc(db, "shares", shareId)).catch(() => null);
+    if (!share?.exists() || stopped) return;
+    const listen = () => {
+      stop = f.onSnapshot(f.doc(db, "trips", share.data().tripId, "latest", "now"), async (d) => {
+        if (!d.exists()) return onUpdate({ status: "none" });
+        try { onUpdate({ status: "saved", ...JSON.parse(await openWith(key, d.data().lock)) }); }
+        catch { onUpdate({ status: "bad-key" }); }
+      }, () => { if (!stopped) retry = setTimeout(listen, 5000); });
+    };
+    listen();
+  })();
+  return () => { stopped = true; clearTimeout(retry); stop(); };
 }

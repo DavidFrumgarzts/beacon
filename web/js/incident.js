@@ -6,21 +6,26 @@
 import { firebase, firestore, signedIn } from "./firebase.js";
 import { store } from "./store.js";
 import { pack } from "./pack.js";
+import { makeLinkKey } from "./seal.js";
 
 const hex = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 // The address family opens. Firebase Hosting serves /f/{id}; the plain local server needs ?f={id}.
-export function familyLink(shareId, at = location) {
+// key: the trip's link key (js/seal.js), after "#" so it never reaches a server.
+export function familyLink(shareId, at = location, key = null) {
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(at.hostname);
-  return local ? `${at.origin}/?f=${shareId}` : `${at.origin}/f/${shareId}`;
+  return `${local ? `${at.origin}/?f=${shareId}` : `${at.origin}/f/${shareId}`}${key ? `#k=${key}` : ""}`;
 }
+
+// Every trip gets a link key (for saved updates, js/seal.js); a trip made before keys gets one now.
+export const withLinkKey = (trip) => (trip.linkKey ? trip : { ...trip, linkKey: makeLinkKey() });
 
 // Ids for a new incident, or null when Firebase is not set up (then there is no family page and no link).
 export async function prepareIncident() {
   if (!(await firebase())) return null;
-  const trip = store.trip ?? { tripId: crypto.randomUUID(), shareId: hex(16), created: false };
+  const trip = withLinkKey(store.trip ?? { tripId: crypto.randomUUID(), shareId: hex(16), created: false });
   store.trip = trip;
-  return { tripId: trip.tripId, shareId: trip.shareId, incidentId: crypto.randomUUID(), link: familyLink(trip.shareId) };
+  return { tripId: trip.tripId, shareId: trip.shareId, incidentId: crypto.randomUUID(), link: familyLink(trip.shareId, location, trip.linkKey) };
 }
 
 // details: { name, description, situation, message, fix } where fix is { lat, lng, takenAtMillis, accuracy } or null.

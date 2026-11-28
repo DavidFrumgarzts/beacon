@@ -195,7 +195,7 @@ a.tel { text-decoration: none; }
   #app { max-width: none; position: relative; }
   /* "Beacon" top-left on every page that isn't Home */
   #app:has(> .focus, > .duo, > .settings, > .story-top, > .onb)::before {
-    content: "Beacon"; position: absolute; left: 64px; top: 36px; font: 600 18px/24px var(--display); color: var(--ink); z-index: 1;
+    content: "Beacon"; position: absolute; left: 64px; top: 36px; padding-left: 26px; background: url(/icons/mark.svg) left center / auto 20px no-repeat; font: 600 18px/24px var(--display); color: var(--ink); z-index: 1;
   }
 
   /* Story and setup: the art (600 x 600, radius 28) beside a 440 content column, centred together, content
@@ -291,3 +291,6 @@ a.tel { text-decoration: none; }
   .fam-live .fam-b { grid-column: 3; padding-top: 24px; border-right: 0; border-left: 1px solid var(--line); }
   .fam-live .fam-where { grid-row: 1; height: 100%; position: relative; }
 }
+
+/* Beacon's logo beside its name (icons/mark.svg). */
+.logo { height: 1em; width: auto; vertical-align: -0.12em; margin-right: 0.35em; }

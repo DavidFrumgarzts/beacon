@@ -27,6 +27,10 @@ android {
         versionName = "0.1"
         // Map key (CARTO). Empty = fall back to plain OpenStreetMap tiles.
         buildConfigField("String", "CARTO_KEY", "\"${localProps.getProperty("CARTO_KEY", "")}\"")
+        // The Firebase project used only for AI (no billing account: Gemini Developer API free tier).
+        // From the Firebase console > that project > Project settings > the Android app. Empty = no AI project:
+        // on-device answers still work, cloud answers don't, and the app uses its plain rules.
+        for (name in listOf("AI_API_KEY", "AI_APP_ID", "AI_PROJECT_ID")) buildConfigField("String", name, "\"${localProps.getProperty(name, "")}\"")
     }
 
     buildFeatures { compose = true; buildConfig = true }

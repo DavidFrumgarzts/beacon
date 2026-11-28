@@ -10,7 +10,7 @@ struct SosComposeScreen: View {
     @State private var draft = ""
     @FocusState private var editingDraft: Bool
 
-    private static let quickPicks = ["Being followed", "Feel unsafe", "Hurt", "Lost", "In a vehicle"]
+    private static let quickPicks = ["Being followed", "Feel unsafe", "Hurt", "Lost", "Robbed"]
 
     var body: some View {
         let view = incident.view

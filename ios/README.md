@@ -64,6 +64,7 @@ xcrun simctl spawn booted log stream --info --predicate 'subsystem == "app.homew
 ## Before AI works: Firebase config and App Check
 
 1. `Beacon/GoogleService-Info.plist` must be on disk (Firebase console > Project settings > the iOS app, bundle id `app.homeward`). It is git-ignored.
+   For cloud AI answers, `Beacon/BeaconAI-Info.plist` must be on disk too: the same kind of file from the AI project (the Firebase project with no billing that Beacon uses only for AI), with the keys `API_KEY`, `GOOGLE_APP_ID`, `GCM_SENDER_ID`, `PROJECT_ID` and `BUNDLE_ID`. It is git-ignored. Without it, answers come from the iPhone's own model or the saved rules.
 2. App Check is enforced for AI Logic in the project, so every cloud AI call is refused until this app's debug token is registered. Run the app once and look in the Xcode console (or `xcrun simctl spawn booted log stream --predicate 'process == "Beacon"' | grep "debug token"`) for:
    `Firebase App Check debug token: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`
    Paste that value into Firebase console > App Check > Apps > the iOS app's menu > Manage debug tokens. The token is a secret: don't commit or share it.

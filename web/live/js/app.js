@@ -4,21 +4,26 @@
 // Works offline once opened: the page is saved by sw.js, nearby places are saved in the browser,
 // and Ask, Scan and SOS need no signal. The map's street tiles need a connection (the tile provider doesn't allow saving them).
 import { store, cleanPhone, joinNames } from "../../js/store.js";
-import { askAi } from "../../js/ai.js";
+import { askAi, sourceLabel, warmUp } from "../../js/ai.js";
+import { aiBadge } from "../../js/html.js";
 import { scanScreen } from "./scan.js";
 import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
-import { placesAround, nearest, saved, meters } from "./places.js";
+import { placesAround, nearest, saved, meters, oneEach, nearestPerKind } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
 import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
+import { researchedAreas, areaState } from "./areasearch.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
 import { addBaseMap, loadVectorMap } from "./basemap.js";
-import { recordTrail, startAnswering, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
+import { recordTrail, startAnswering, startSaving, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
 import { sendAlert, alertsSent } from "./notify.js";
 import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
 import { onboarding } from "./onboard.js";
+import { bookingScreen } from "./bookingscreen.js";
+import { aiScreen } from "./aiscreen.js";
+import { savedBooking } from "./bookingflow.js";
 import { hospitalsAround, saveHospitalDrive, savedHospitalDrive } from "./drive.js";
 import { driveText, googleMapsLink } from "../../js/trip.js";
 import { placeFromPlan, isPlanning } from "../../js/trip.js";
@@ -99,6 +104,7 @@ function setup() {
       ${alertsSent().slice(0, 5).map((t) => `<p class="small">Alert at ${new Date(t.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}: ${esc(t.what)} (${esc(t.status)})</p>`).join("")}
       ${answersSent().slice(0, 5).map((a) => `<p class="small">${esc(a.who)} asked at ${new Date(a.askedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Beacon answered: “${esc(a.text)}”</p>`).join("")}
       ${store.trip ? '<button class="link left small" id="linkoff">Turn off their link (they\'ll need a new one)</button>' : ""}</div>` : ""}
+    <button class="link left" id="ai">AI in Beacon</button>
     <div class="grow"></div>
     <button class="btn" id="done">Start</button>
   </div>`;
@@ -109,6 +115,7 @@ function setup() {
     store.name = $("#name").value; store.addContact(name, phone); return true;
   };
   $("#add").onclick = () => add() && setup();
+  $("#ai").onclick = () => { store.name = $("#name").value; aiScreen(app, { back: setup, backIcon: icon.back }); };
   $("#pause")?.addEventListener("change", (e) => setPaused(e.target.checked));
   $("#linkoff")?.addEventListener("click", async () => { await turnOffLink(); setup(); });
   $("#sendlink")?.addEventListener("click", async (e) => {
@@ -135,13 +142,14 @@ function home(highlight = null, way = null) {
     <div class="mapwrap" style="min-height:320px"><div id="map"></div>
       <div class="map-tools"><button id="avoid">${avoiding ? `Tap corner ${avoiding.length + 1} of 4` : "Avoid an area"}</button></div>
       ${here.at ? "" : `<div class="hint small">${here.denied ? "Turn on location so Beacon knows which city you're in." : "Finding where you are…"}</div>`}</div>
-    <div class="sheet"><div class="grab"></div>${city.name ? `<div class="side-head"><span class="brand">Beacon</span><span class="small">${esc(`${city.name}${city.country ? `, ${city.country}` : ""}`)}</span></div>` : '<div class="side-head"><span class="brand">Beacon</span></div>'}
+    <div class="sheet"><div class="grab"></div>${city.name ? `<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span><span class="small">${esc(`${city.name}${city.country ? `, ${city.country}` : ""}`)}</span></div>` : '<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span></div>'}
       <button class="askbar" id="ask"><span>Ask Beacon anything</span><i class="sq">${icon.arrow}</i></button>
       <div class="chips">${[savedTrip() ? (savedTrip().homeIsHotel ? "Way back to my hotel" : "Way back to where I started") : "I'm going out tonight", "Where can I get help?", "I think I'm being followed"].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join("")}</div>
       ${way?.drive ? `<div class="card route-card"><div class="label">Drive to ${esc(way.drive.name)}</div><p class="small">${esc(driveText(way.drive))} · saved for no signal · route © OpenStreetMap contributors</p></div>` : ""}
       ${way && !way.drive ? `<div class="card route-card"><div class="label">Back to ${homeName()}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p><p class="small">Saved for no signal · route © OpenStreetMap contributors</p>` : ""}</div>` : ""}
       ${card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></button>`
              : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`}
+      ${hotelCard()}
       <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><button id="scan">${icon.camera}Scan</button><a href="tel:${police()}">${icon.phone}${police()}</a></div>
       <button class="btn red" id="sos">SOS</button>
       <div class="foot small"><span>Goes to ${esc(joinNames(store.contacts.map((c) => c.name)))}</span><button class="link small" id="edit">Edit</button></div>
@@ -156,6 +164,13 @@ function home(highlight = null, way = null) {
   $("#scan").onclick = openScan;
   $("#sos").onclick = () => sos();
   $("#edit").onclick = setup;
+  $("#hotel").onclick = () => bookingScreen(app, { back: () => home(), backIcon: icon.back });
+}
+// "Check your hotel": travelers open the booking check from here (it isn't part of first launch).
+function hotelCard() {
+  const b = savedBooking();
+  return b ? `<button class="card" id="hotel"><div class="grow"><div class="label">${esc(b.booking.hotel)}</div><p class="small">${esc(b.warning.text)}</p></div><span class="link small">See</span></button>`
+    : '<button class="card" id="hotel"><div class="grow"><div class="label">Traveling? Check your hotel</div><p class="small">Beacon finds the nearest hospital and the drive there.</p></div><span class="link small">Check</span></button>';
 }
 
 // The scan check, with the scams saved for the city you're in (and whether they're being updated).
@@ -185,7 +200,7 @@ function drawMap(shown, way = null) {
   // Places as small round badges (police, hospital, 24-hour pharmacy) with the name to the right in the badge's
   // color, like the onboarding art; a name shows only where it doesn't run into another badge or name (nameBadges).
   const badges = [];
-  for (const p of here.places) {
+  for (const p of oneEach(here.places)) {
     if (!p.open24h) continue;
     const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: `place-badge ${p.kind}`, html: `<i>${BADGE[p.kind] || ""}</i><b>${esc(p.name)}</b>`, iconSize: [24, 24] }), keyboard: false })
       .bindTooltip(esc(p.name)).addTo(map); // OSM names are outside data: escaped
@@ -209,9 +224,12 @@ function drawMap(shown, way = null) {
   map.on("zoomend", () => nameBadges(map, badges));
 }
 // Shows place names, closest places first, only where the name's box overlaps no badge, no other name and not you.
+// Zoomed out, only the closest few of each kind show, as in the Figma map (no pile of pins); none at city scale.
 function nameBadges(map, badges) {
-  const size = map.getSize(), at = where(), taken = [];
-  const all = badges.map((b) => ({ ...b, pt: map.latLngToContainerPoint([b.p.lat, b.p.lng]) }));
+  const size = map.getSize(), at = where(), taken = [], z = map.getZoom();
+  const keep = new Set(z >= 16 ? badges.map((b) => b.p) : nearestPerKind(badges.map((b) => b.p), at, z >= 14 ? 4 : z >= 12 ? 2 : 0));
+  for (const b of badges) { const el = b.m.getElement(); if (el) el.style.display = keep.has(b.p) ? "" : "none"; }
+  const all = badges.filter((b) => keep.has(b.p)).map((b) => ({ ...b, pt: map.latLngToContainerPoint([b.p.lat, b.p.lng]) }));
   for (const { pt } of all) taken.push([pt.x - 13, pt.y - 13, pt.x + 13, pt.y + 13]);
   if (at) { const u = map.latLngToContainerPoint([at.lat, at.lng]); taken.push([u.x - 20, u.y - 20, u.x + 20, u.y + 20]); all.sort((a, b) => meters(at, a.p) - meters(at, b.p)); }
   const free = (box) => box[0] > 0 && box[2] < size.x && !taken.some((t) => t[0] < box[2] && box[0] < t[2] && t[1] < box[3] && box[1] < t[3]);
@@ -281,6 +299,7 @@ function shownAreas() {
   const lines = [trip?.there?.path, trip?.back?.path, zoneWay?.route?.path].filter(Boolean);
   return [...areasNow(city.name), ...zonesToShow(policeZones(), at && [at.lat, at.lng], { graph: tripGraph(), lines })];
 }
+addEventListener("beacon-areas", () => redrawZones()); // new areas researched for this city
 function redrawZones() { if (!map || !window.L || !$("#map")) return; zoneLayer?.remove(); zoneLayer = drawAreas(map, shownAreas()); zonesAt = where(); }
 function keepZones() {
   const at = where();
@@ -347,7 +366,7 @@ function ask(question) {
     panel().innerHTML = `<div class="screen" style="gap:0;padding-top:12px">
       <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button><h2>Ask Beacon</h2></div>
       <div class="bubbles" id="bubbles">
-        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
+        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
         ${thinking ? '<div class="bubble beacon">…</div>' : ""}
         ${chat.length || thinking ? "" : `<div class="stack center">${["Where can I get help?", "Is a ticket seller in Battery Park legit?", "What's the emergency number?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
       </div>
@@ -391,14 +410,14 @@ function ask(question) {
       return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
     }
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
-    const reply = (await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer using ONLY the facts below. Copy names and numbers exactly.
+    const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer using ONLY the facts below. Copy names and numbers exactly.
 If the facts don't cover it, say "I don't have that saved. In an emergency, call ${police()}." At most 3 short steps, plain words.${pick ? `\nRecommend ${pick.name} first.` : ""}
 FACTS
 ${facts()}
 EARLIER
 ${earlier}
-QUESTION: ${text}`))?.text ?? plainAnswer(text);
-    said(reply, { place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
+QUESTION: ${text}`, { feature: "ask" });
+    said(ai?.text ?? plainAnswer(text), { source: ai?.source, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
   };
   draw();
   if (question) send(question);
@@ -430,7 +449,7 @@ function sos(note = "", draft = "") {
       const map = here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : "";
       const ai = await askAi(`Rewrite this emergency note into a clear SOS text message for family. Max 50 words. Third person about ${who}${inCity()}.
 Keep every fact; add none. End with: "Call ${who} now. If there is no answer, call ${police()}."
-Note: "${text}"`);
+Note: "${text}"`, { feature: "sos" });
       sos(text, (ai?.text ?? `${who} needs help${inCity()}: ${text}. Call ${who} now. If there is no answer, call ${police()}.`) + map);
     };
   } else {
@@ -464,6 +483,15 @@ function refreshScan() { if (app.querySelector("h1")?.textContent === "Is this l
 if (new URLSearchParams(location.search).has("reset")) store.reset();
 loadVectorMap(); // starts fetching the map library while the first screen shows
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// Chrome downloads its built-in model once, after the first tap on the page (Firebase AI Logic's
+// initializeDeviceModel). A small line at the bottom shows the progress; nothing waits for it.
+function showAiProgress(loaded) {
+  let note = document.getElementById("ai-status");
+  if (!note) { if (loaded >= 1) return; note = Object.assign(document.createElement("div"), { id: "ai-status" }); note.setAttribute("role", "status"); document.body.append(note); }
+  note.textContent = loaded >= 1 ? "AI is ready on this computer" : `Getting AI ready on this computer · ${Math.round(loaded * 100)}%`;
+  if (loaded >= 1) setTimeout(() => note.remove(), 2500);
+}
+document.addEventListener("click", () => warmUp(showAiProgress), { once: true });
 const devAt = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("at");
 if (devAt) { const [lat, lng] = devAt.split(",").map(Number); here.at = { lat, lng }; recordTrail(here.at); arriveAt(here.at, refreshScan).then(keepZones); placesAround(here.at).then((p) => { here.places = p; if ($(".sheet")) home(); }); }
 else if (store.setupDone) watchGps(); // new users are asked on the onboarding's location screen
@@ -471,12 +499,14 @@ research(refreshScan); // the city from your last visit, if there was one; a new
 // Until the phone says where you are, show places around the last saved spot (if any). Never a made-up city.
 if (!here.places.length && saved()?.center) placesAround(saved().center).then((p) => { if (here.places.length) return; here.places = p; if ($(".sheet")) home(); });
 // Answers "how is she?" while Beacon is open, once her people have their link.
-function answer() { if (store.trip) startAnswering(() => ({ city: city.name, areas: areasNow(city.name), wayBack: (at) => wayBack(at) })); }
+const herCtx = () => ({ city: city.name, areas: areasNow(city.name), wayBack: (at) => wayBack(at) });
+function answer() { if (store.trip) { startAnswering(herCtx); startSaving(herCtx); } }
 answer();
 const counts = () => {
   const k = (kind) => here.places.filter((p) => p.kind === kind && (kind !== "pharmacy" || p.open24h)).length;
   const h = where() && nearest(here.places, where(), ["hospital"]);
   return { hospitals: k("hospital"), police: k("police"), pharmacies: k("pharmacy"), scams: scamsHere().length, researching: city.researching,
+    areas: researchedAreas(city.name).length, areasResearching: areaState.researching,
     nearestHospital: h ? `${h.name}, ${dist(h.meters)}` : "", placesDone: !!here.places.length || (!!where() && !city.researching) };
 };
 const onPosition = async (pos) => {
@@ -484,4 +514,4 @@ const onPosition = async (pos) => {
   arriveAt(here.at, refreshScan); here.places = await placesAround(here.at); keepHospitalDrive();
 };
 if (store.setupDone && store.contacts.length) home();
-else onboarding(app, { city: () => ({ name: city.name, country: city.country }), counts, onPosition, done: () => { store.setupDone = true; watchGps(); answer(); home(); } });
+else onboarding(app, { city: () => ({ name: city.name, country: city.country }), numbers, counts, onPosition, done: () => { store.setupDone = true; watchGps(); answer(); home(); } });

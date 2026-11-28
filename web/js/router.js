@@ -1,5 +1,6 @@
 // PURE LOGIC: which part of Beacon web an address opens. Tested in tests/router.test.js.
-//   /             the traveler's app (story, setup, map, Ask Beacon, SOS)
+//   /             Beacon live, the real app (web/live/): the page sends you there
+//   /rio          the older Rio demo (story, setup, the drawn Lapa map, Ask Beacon, SOS); also ?rio
 //   /f/{shareId}  the family view a trusted contact opens from the text message
 //   /demo         the family view fed by a made-up, replayed incident
 // On Firebase Hosting every path is served index.html. The plain local server
@@ -9,9 +10,10 @@
 const ROUTES = [
   { name: "family", path: /^\/f\/([^/]+)\/?$/, query: "f" },
   { name: "demo", path: /^\/demo\/?$/, query: "demo" },
+  { name: "traveler", path: /^\/rio\/?$/, query: "rio" },
 ];
 
-// Returns { name, param }. name is "traveler" when nothing else matches; param is "" unless the page takes one.
+// Returns { name, param }. name is "live" when nothing else matches; param is "" unless the page takes one.
 export function route({ pathname = "/", search = "" } = {}) {
   const query = new URLSearchParams(search);
   for (const r of ROUTES) {
@@ -19,5 +21,5 @@ export function route({ pathname = "/", search = "" } = {}) {
     if (byPath) return { name: r.name, param: decodeURIComponent(byPath[1] ?? "") };
     if (query.has(r.query)) return { name: r.name, param: query.get(r.query) ?? "" };
   }
-  return { name: "traveler", param: "" };
+  return { name: "live", param: "" };
 }

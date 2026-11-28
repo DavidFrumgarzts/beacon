@@ -32,3 +32,19 @@ export function decide(q, { now, lastByViewer }) {
   if (last && now - last < 5 * 60_000) return "too-often";
   return "answer";
 }
+
+// The update her phone saves (locked) every few minutes, for when nobody can reach her phone: the plain answer
+// (no AI: it goes every few minutes and her location stays off the cloud), her last position, and the
+// last hour of her trail as [lat, lng, time]. Positions rounded to about 1 m.
+const r5 = (x) => Math.round(x * 1e5) / 1e5;
+export function savedUpdate(facts, trailPoints, now) {
+  const at = facts.at ? { lat: r5(facts.at.lat), lng: r5(facts.at.lng), t: facts.at.t } : null;
+  const trail = trailPoints.filter((p) => now - p.t < 3600_000).map((p) => [r5(p.lat), r5(p.lng), p.t]);
+  // No "just now" in the text: the page says when it's from (the time of her last position).
+  const text = answerText({ ...facts, minutesAgo: facts.minutesAgo == null ? null : 0 }).replace(/ just now\./, ".");
+  return { text, at, trail, savedAt: now };
+}
+
+// Save every 5 minutes, or 2 minutes after the last save when there's a new point on her trail.
+export const shouldSave = ({ now, lastSavedAt, lastPointAt }) =>
+  now - lastSavedAt >= 5 * 60_000 || (now - lastSavedAt >= 2 * 60_000 && lastPointAt != null && lastPointAt > lastSavedAt);

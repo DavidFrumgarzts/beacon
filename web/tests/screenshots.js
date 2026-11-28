@@ -13,7 +13,7 @@ const settle = (page, ms = 2500) => page.waitForTimeout(ms); // fonts and map ti
 // The traveler's app, phone-sized, with a GPS position inside Lapa.
 const phone = await browser.newContext({ viewport: { width: 430, height: 880 }, deviceScaleFactor: 2, serviceWorkers: "block", permissions: ["geolocation"], geolocation: { latitude: -22.9095, longitude: -43.18421 } });
 const t = await phone.newPage();
-await t.goto(`${BASE}/?emu&reset`);
+await t.goto(`${BASE}/?rio&emu&reset`);
 await t.getByRole("button", { name: "See the same night with Beacon" }).click();
 await settle(t, 3200); await shot(t, "1-story");
 await t.getByRole("button", { name: "Start with Beacon" }).click();

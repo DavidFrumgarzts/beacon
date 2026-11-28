@@ -16,7 +16,7 @@ export const PLACES = [
 
 export const APPS = [
   { id: "live", name: "Beacon live", path: "/live/" },
-  { id: "rio", name: "Rio Beacon", path: "/" },
+  { id: "rio", name: "Rio Beacon", path: "/rio" },
   { id: "family", name: "Family view", path: "/demo" },
 ];
 
