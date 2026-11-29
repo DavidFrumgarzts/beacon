@@ -11,3 +11,4 @@ Pure logic: no UIKit, no Firebase, no AI. Each file is a port of the Android fil
 - `AskBeaconPrompt.swift`: the facts handed to the model. `AskBeaconRules.swift`: answers with no AI at all.
 - `CheckInMessage.swift`, `PhoneNumber.swift` (also `Names.join`), `TrustedContact.swift`, `LapaMapProjection.swift` (also `Heading`).
 - `Incident/`: the contracts and the state machine.
+- `CityScams.swift`: scams in a city: the model prompt, reading its answer, once-a-day timing, merging, and the wording (port of `web/js/cityscams.js`).

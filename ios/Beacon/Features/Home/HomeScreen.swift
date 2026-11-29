@@ -6,6 +6,7 @@ import SwiftUI
 struct HomeScreen: View {
     var onAsk: (String) -> Void
     var onEditContacts: () -> Void
+    var onOpen: (Route) -> Void = { _ in }
 
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var packs: PackStore
@@ -48,6 +49,7 @@ struct HomeScreen: View {
                           onPolice: { if TestMode.isOn { popup = TestMode.wouldCall(pack.police) } else { AppServices.dial(pack.police) } },
                           onSos: { incident.startSos(method: .sosButton) },
                           onEditContacts: onEditContacts,
+                          onOpen: onOpen,
                           maxHeight: geo.size.height * 0.68)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { sheetHeight = $0 })
             }
