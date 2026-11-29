@@ -192,6 +192,7 @@ function drawMap(shown, way = null) {
   map?.remove();
   const at = where();
   map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 2, maxZoom: 19 });
+  map.attributionControl.setPrefix(false); // no "Leaflet" and flag before the map credit; the data credit stays
   L.control.zoom({ position: "bottomright" }).addTo(map); // shown on desktop only (live.css)
   new ResizeObserver(() => map?.invalidateSize()).observe($("#map")); // the layout changes size at 900 px
   if (!at) map.setView([25, 0], 2); // no position yet: the world, until the phone says where you are
