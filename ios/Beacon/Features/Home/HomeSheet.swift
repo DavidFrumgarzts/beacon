@@ -14,13 +14,17 @@ struct HomeSheet: View {
     var onEditContacts: () -> Void
     var maxHeight: CGFloat = .infinity   // with very large text the sheet scrolls instead of covering the whole map
 
+    @State private var contentHeight: CGFloat = 0
+
     var body: some View {
-        // Normally the sheet is exactly as tall as its content; only when that is too tall does it scroll.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+        // The sheet is exactly as tall as its content; only when that is taller than maxHeight does it scroll.
+        // (ViewThatFits picked the scrolling version on iOS 27 and stretched it, leaving an empty band on top.)
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { contentHeight = $0 })
         }
-        .frame(maxHeight: maxHeight)
+        .scrollIndicators(.hidden)
+        .scrollDisabled(contentHeight <= maxHeight)
+        .frame(height: contentHeight == 0 ? nil : min(contentHeight, maxHeight))
         .background(BeaconColors.background.clipShape(UnevenRoundedRectangle(topLeadingRadius: BeaconRadius.sheet, topTrailingRadius: BeaconRadius.sheet, style: .continuous)).ignoresSafeArea(edges: .bottom))
     }
 
