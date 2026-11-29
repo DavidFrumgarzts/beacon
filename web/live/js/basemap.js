@@ -13,6 +13,8 @@ const OFM_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noope
 const CARTO = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const CARTO_CREDIT = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+export const GLOBE_BELOW = 6; // Leaflet zoom under which the globe shows
+const GLOBE = { type: ["interpolate", ["linear"], ["zoom"], GLOBE_BELOW - 3, "vertical-perspective", GLOBE_BELOW - 1, "mercator"] }; // MapLibre zoom = Leaflet zoom - 1
 let library = null, broken = false; // broken: the vector map failed once; use the pictures from then on
 function webgl() {
   try { const c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch { return false; }
@@ -49,6 +51,20 @@ export function addBaseMap(map) {
     try {
       layer = L.maplibreGL({ style: STYLE, attributionControl: { customAttribution: OFM_CREDIT } }).addTo(map);
       const gl = layer.getMaplibreMap();
+      // Zoomed far out, the map turns into a globe (like Apple Maps); from zoom 6 in it is the flat map that
+      // Leaflet's drawings line up with. Beacon's own drawings are hidden on the globe (app.js, "globe-view").
+      gl.on("style.load", () => { try { gl.setProjection(GLOBE); } catch { /* an old MapLibre: stays flat */ } });
+      // MapLibre draws the globe bigger the nearer its center is to a pole (it keeps the flat map's scale there),
+      // and the bridge lets the center run past the poles. Every move comes from the bridge through jumpTo, so
+      // correct it there: on the globe the center stays within 75 degrees and the globe keeps one size as it turns.
+      const jump = gl.jumpTo.bind(gl);
+      gl.jumpTo = (to, data) => {
+        const c = to?.center && maplibregl.LngLat.convert(to.center);
+        const k = c && to.zoom != null ? Math.max(0, Math.min(1, (GLOBE_BELOW - 1 - to.zoom) / 2)) : 0; // 1 = full globe, 0 = flat
+        if (!k) return jump(to, data);
+        const lat = Math.max(-75, Math.min(75, c.lat));
+        return jump({ ...to, center: [c.lng, lat], zoom: to.zoom + k * (Math.log2(Math.cos((lat * Math.PI) / 180)) + 0.4) }, data);
+      };
       gl.once("load", () => { ready = true; clearTimeout(timer); map.getContainer().classList.add("vector-map"); });
       // Only the style itself failing is fatal; one slow or missing tile or font is not (it used to drop the whole map).
       gl.on("error", (e) => { if (!e?.sourceId && !e?.tile) fail(); });
