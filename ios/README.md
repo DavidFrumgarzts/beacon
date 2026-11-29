@@ -46,6 +46,7 @@ xcrun simctl launch booted app.homeward
 ```
 
 - Add `-resetBeacon YES` to the launch command to start again from the opening story, or `-demoSetup YES` to skip setup with a made-up traveler and three made-up contacts (debug builds only).
+- Add `-openScan YES` to open the scam photo check straight away, and `-scanSays "a man offering cambio, better rate than the banks"` to check those words at once (debug builds only).
 - To replay the recorded walk in Lapa (`docs/demo/lapa-walk.csv`) as the phone's position:
 
 ```bash

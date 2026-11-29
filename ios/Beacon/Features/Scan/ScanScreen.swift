@@ -29,6 +29,7 @@ struct ScanScreen: View {
                 HStack(spacing: 0) {
                     BackButton { dismiss() }
                     Text("Is this legit?").style(.title).accessibilityAddTraits(.isHeader)
+                        .padding(.leading, -8)   // the back button's tap area is wider than its arrow (Figma: 12 pt gap)
                 }
                 if let photo, step != .start {
                     Image(uiImage: photo).resizable().scaledToFill()
@@ -60,6 +61,10 @@ struct ScanScreen: View {
             .ignoresSafeArea()
         }
         .sensoryFeedback(.success, trigger: done)
+        #if DEBUG
+        // Debug builds: `-scanSays "…"` checks those words straight away (screenshots of the verdict card).
+        .task { if let words = UserDefaults.standard.string(forKey: "scanSays"), step == .start { typed = words; checkWords() } }
+        #endif
     }
 
     // MARK: Cards
