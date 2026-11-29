@@ -4,6 +4,7 @@ import SwiftUI
 enum Route: Hashable {
     case ask(String)   // Ask Beacon; the string is a question to ask straight away ("" = empty chat)
     case contacts
+    case scan          // "Is this legit?": the scam photo check
 }
 
 // Decides what is on screen: setup on first launch, then Home (the map). The SOS screens cover
@@ -25,15 +26,20 @@ struct RootView: View {
 
     private var main: some View {
         NavigationStack(path: $path) {
-            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) })
+            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onScan: { path.append(.scan) })
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .ask(let question): AskBeaconScreen(firstQuestion: question)
                     case .contacts: ContactsScreen()
+                    case .scan: ScanScreen()
                     }
                 }
         }
+        #if DEBUG
+        // Debug builds: `-openScan YES` opens the scam check straight away (screenshots, demos).
+        .task { if UserDefaults.standard.bool(forKey: "openScan") && path.isEmpty { path = [.scan] } }
+        #endif
         .fullScreenCover(isPresented: .constant(incident.view.phase == .sosActive || incident.view.phase == .resolved)) {
             SosFlow()
         }

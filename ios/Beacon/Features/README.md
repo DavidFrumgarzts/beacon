@@ -8,3 +8,4 @@ One folder per feature.
 | `Ask/` | Ask Beacon chat, answered from the saved pack | hybrid AI, rules as fallback |
 | `Sos/` | Write the SOS, open Messages, the active screen | hybrid AI + Messages + Firestore |
 | `CheckIn/` | "I'm OK" text to family, location optional | Messages |
+| `Scan/` | "Is this legit?": a photo checked against the scams saved for the city (camera or photo library, shrunk to 1024 px) | hybrid AI with the image, rules as fallback |

@@ -10,4 +10,5 @@ Pure logic: no UIKit, no Firebase, no AI. Each file is a port of the Android fil
 - `DeliveryWording.swift`: Android's "sent" wording (kept for the shared vectors). `SosPathWording.swift`: the iOS wording for its two paths, Messages and the live link.
 - `AskBeaconPrompt.swift`: the facts handed to the model. `AskBeaconRules.swift`: answers with no AI at all.
 - `CheckInMessage.swift`, `PhoneNumber.swift` (also `Names.join`), `TrustedContact.swift`, `LapaMapProjection.swift` (also `Heading`).
+- `ScamCheck.swift`: scams saved for a city, the photo-match prompt and reading its answer, and the no-AI word match (port of `web/js/scams.js` and `web/js/cityscams.js`).
 - `Incident/`: the contracts and the state machine.

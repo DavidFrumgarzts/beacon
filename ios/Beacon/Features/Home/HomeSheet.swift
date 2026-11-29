@@ -10,6 +10,7 @@ struct HomeSheet: View {
     var onPlace: () -> Void
     var onImOk: () -> Void
     var onPolice: () -> Void
+    var onScan: () -> Void = {}       // "Is this legit?": check a photo for scams
     var onSos: () -> Void
     var onEditContacts: () -> Void
     var maxHeight: CGFloat = .infinity   // with very large text the sheet scrolls instead of covering the whole map
@@ -54,6 +55,7 @@ struct HomeSheet: View {
 
             HStack(spacing: BeaconSpacing.cards) {
                 quick("I'm OK", "checkmark", BeaconColors.green, hint: "Texts your contacts that you're OK", onImOk)
+                quick("Scan", "camera", BeaconColors.primary, hint: "Checks a photo for scams", onScan)
                 quick("Police \(pack.police)", "phone", BeaconColors.red, hint: "Calls the police on \(pack.police)", onPolice)
             }
 

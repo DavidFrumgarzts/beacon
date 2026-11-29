@@ -6,6 +6,7 @@ import SwiftUI
 struct HomeScreen: View {
     var onAsk: (String) -> Void
     var onEditContacts: () -> Void
+    var onScan: () -> Void = {}
 
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var packs: PackStore
@@ -46,6 +47,7 @@ struct HomeScreen: View {
                           onPlace: { popup = place?.reason ?? "No open place to get help is saved nearby." },
                           onImOk: imOk,
                           onPolice: { if TestMode.isOn { popup = TestMode.wouldCall(pack.police) } else { AppServices.dial(pack.police) } },
+                          onScan: onScan,
                           onSos: { incident.startSos(method: .sosButton) },
                           onEditContacts: onEditContacts,
                           maxHeight: geo.size.height * 0.68)

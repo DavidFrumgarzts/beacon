@@ -11,6 +11,7 @@ Hybrid inference, through the Firebase Apple SDK (Swift Package Manager only):
 |---|---|---|
 | Write the SOS sentence from her words | On the iPhone (Apple's Foundation Models, with Apple Intelligence), Gemini in the cloud as fallback | `Beacon/Features/Sos/SosMessageWriter.swift` |
 | Ask Beacon: answer from the saved pack | On the iPhone, cloud as fallback; plain rules when no AI can answer | `Beacon/Features/Ask/AskBeacon.swift` |
+| Scam check from a photo | The photo goes to the hybrid model (on the iPhone first, cloud when Apple's model can't take it); she says what she sees when no AI answers | `Beacon/Features/Scan/ScanPhoto.swift` |
 | Research a city for a pack | Cloud only, with Google Search (wired, not used on a screen yet) | `Beacon/AI/AiModels.swift` |
 | Zones, place picker, messages, state machine | No AI: plain logic, offline | `Beacon/Logic/` |
 

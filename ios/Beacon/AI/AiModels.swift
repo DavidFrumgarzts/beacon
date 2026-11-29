@@ -44,6 +44,24 @@ enum AiModels {
         }
     }
 
+    // Asks about a photo (the scam check). `mode` is the feature's mode from AiMode.of (web/js/ai.js FEATURES):
+    // prefer on device = the hybrid model (if Apple's model can't take the image, the SDK falls back to the cloud),
+    // only on device = Apple's model alone, only in cloud = Gemini alone. `jpeg` should already be small (SmallJpeg).
+    // Throws when no model answers; callers use their plain rules.
+    static func askAboutImage(_ prompt: String, jpeg: Data, mode: AiMode, timeoutSeconds: Double = 30) async throws -> AiAnswer {
+        guard let freeAi = await freeAi else { throw FirebaseOff() }
+        return try await withTimeout(seconds: timeoutSeconds) {
+            let session = switch mode {
+            case .preferOnDevice: freeAi.generativeModelSession(model: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel)))
+            case .onlyOnDevice: freeAi.generativeModelSession(model: .systemModel())
+            case .onlyInCloud: freeAi.generativeModelSession(model: .geminiModel(name: cloudModel))
+            }
+            let response = try await session.respond(to: prompt, InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+            return AiAnswer(text: response.content.trimmingCharacters(in: .whitespacesAndNewlines),
+                            ranOnDevice: response.rawResponse.modelVersion == onDeviceModelVersion)
+        }
+    }
+
     // Cloud only, with Google Search, for researching a city (used when a pack is built on the phone).
     static func askCloudResearch(_ prompt: String) async throws -> String {
         guard await FirebaseSetup.started else { throw FirebaseOff() }
