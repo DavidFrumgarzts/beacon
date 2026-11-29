@@ -5,7 +5,7 @@ import { buildGraph, markDanger, route, pack, unpack, directionTo } from "../../
 import { boxFor } from "../../js/trip.js";
 import { areasFor, TEAM_AREAS } from "../../js/areas.js";
 import { researchedAreas } from "./areasearch.js";
-import { OVERPASS } from "./places.js";
+import { overpass } from "./places.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { ringsOf } from "../../js/unsafe.js";
 
@@ -35,13 +35,7 @@ export async function findPlace(name, near, city = "") {
 async function streets(box) {
   // Streets, plus parks and big lawns for the "quiet after dark" note (walkroute.js quietBits).
   const b = box.join(","), q = `[out:json][timeout:60];(way["highway"](${b});way["leisure"="park"](${b});way["landuse"="grass"](${b}););out geom tags;`;
-  for (const url of OVERPASS) {
-    try {
-      const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(70000) });
-      if (r.ok) return (await r.json()).elements;
-    } catch { /* busy: try the next server */ }
-  }
-  return null;
+  return (await overpass(q, 70000))?.elements ?? null;
 }
 
 // Saves a trip: home = her hotel if known, else where she is now. onStep(text) reports progress in plain words.
