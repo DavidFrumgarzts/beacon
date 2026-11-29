@@ -72,3 +72,39 @@ describe("UK (data.police.uk)", () => {
     expect(describeSrc("uk")).toMatchObject({ origin: "Police data", period: "last 3 months", night: false, licence: "Open Government Licence v3.0" });
   });
 });
+
+import { US_CITIES, cityUrl, cityLatestUrl, parseCity } from "../js/crimedata.js";
+describe("Chicago, San Francisco and Seattle (each city's police feed)", () => {
+  it("each city is found by position, and nowhere else gets a layer", () => {
+    expect(sourceFor([41.8781, -87.6298], "us")).toBe("chicago");
+    expect(sourceFor([37.7793, -122.4193], "us")).toBe("sf");
+    expect(sourceFor([47.6062, -122.3321], "us")).toBe("seattle");
+    expect(sourceFor([34.0522, -118.2437], "us")).toBe(null); // Los Angeles: its feed stopped in 2024
+    expect(sourceFor([41.3083, -72.9279], "us")).toBe(null); // New Haven
+  });
+  it("asks for street crime at night, in the box, since the date", () => {
+    const u = decodeURIComponent(cityUrl("chicago", [41.86, -87.66, 41.9, -87.61], new Date("2025-11-21T00:00:00Z")).replace(/\+/g, " "));
+    expect(u).toContain("https://data.cityofchicago.org/resource/ijzp-q8t2.json?");
+    expect(u).toContain("primary_type='ROBBERY'");
+    expect(u).toContain("domestic=false");
+    expect(u).toContain("date_extract_hh(date)>=18 OR date_extract_hh(date)<6");
+    expect(u).toContain("latitude between 41.86 and 41.9 AND longitude between -87.66 and -87.61");
+    expect(u).toContain("date>='2025-11-21'");
+    expect(u).not.toMatch(/sex|rape/i);
+  });
+  it("Seattle keeps positions as text: compared as text, west and east swapped", () => {
+    const u = decodeURIComponent(cityUrl("seattle", [47.59, -122.36, 47.63, -122.31], new Date("2025-11-28T00:00:00Z")).replace(/\+/g, " "));
+    expect(u).toContain("latitude between '47.59' and '47.63' AND longitude between '-122.31' and '-122.36'");
+  });
+  it("asks each feed for its newest report date", () => {
+    expect(decodeURIComponent(cityLatestUrl("sf")).replace(/\+/g, " ")).toBe("https://data.sf.gov/resource/wg3w-h783.json?$select=max(incident_datetime) as d");
+  });
+  it("reads rows into points and drops hidden positions", () => {
+    expect(parseCity([{ lat: "41.88", lng: "-87.63", k: "ROBBERY" }, { lat: "47.6", lng: "-122.33", k: "Aggravated Assault" }, { lat: "37.78", lng: "-122.41", k: "Larceny Theft - Pickpocket" }, { lat: "REDACTED", lng: "REDACTED", k: "Robbery" }, { lat: "41.9", lng: "-87.6", k: "BATTERY" }]))
+      .toEqual([{ lat: 41.88, lng: -87.63, kind: "robbery" }, { lat: 47.6, lng: -122.33, kind: "assault" }, { lat: 37.78, lng: -122.41, kind: "theft" }, { lat: 41.9, lng: -87.6, kind: "assault" }]);
+    expect(parseCity({ error: true })).toEqual([]);
+  });
+  it("is described as police data from the last 12 months, at night, with the city's page", () => {
+    expect(describeSrc("seattle")).toMatchObject({ origin: "Police data", period: "last 12 months", night: true, source: US_CITIES.seattle.page });
+  });
+});
