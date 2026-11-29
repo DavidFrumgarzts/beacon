@@ -11,6 +11,7 @@ struct HomeMap: View {
     var bottomCovered: CGFloat          // height hidden by the bottom sheet and home indicator, so "you" stay in view
     @State private var camera: MapCameraPosition = .automatic
     @State private var followed = false
+    @EnvironmentObject private var city: CityService   // Any city: researched areas, police data, the safe walk
 
     var body: some View {
         Map(position: $camera) {
@@ -20,8 +21,11 @@ struct HomeMap: View {
                     .stroke(color(zone.level), lineWidth: 2)
             }
             ForEach(Array(pack.zones.filter { $0.level != .safer }.enumerated()), id: \.offset) { _, zone in
-                Annotation("", coordinate: center(of: zone)) { ZonePill(zone: zone) }
+                Annotation("", coordinate: center(of: zone)) {
+                    Button { city.selected = AvoidArea(zone: zone) } label: { ZonePill(zone: zone) }.buttonStyle(.plain).accessibilityHint("Shows why")
+                }
             }
+            CityMapLayer(researched: city.researchedNow(hour: Clock.hour), police: city.policeShown(here: you), walk: city.walk) { city.selected = $0 }
             ForEach(Array(pack.safePlaces.enumerated()), id: \.offset) { _, place in
                 Annotation(place.name, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng)) {
                     PlaceBadge(kind: place.kind, size: 28)
@@ -34,10 +38,11 @@ struct HomeMap: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .safeAreaPadding(.top, topCovered)
+        .safeAreaPadding(.top, topCovered + (city.walk == nil ? 0 : city.routeCardHeight))   // the route card covers the top while walking
         .safeAreaPadding(.bottom, bottomCovered)
         .onAppear { recenter() }
         .onChange(of: you) { if !followed { recenter() } }
+        .onChange(of: city.walk) { if let walk = city.walk { show(walk.path) } }
     }
 
     // Starts on the pack's area; jumps to you once, the first time GPS answers. After that the map is hers to move.
@@ -47,6 +52,15 @@ struct HomeMap: View {
         var center = CLLocationCoordinate2D(latitude: ((lats.min() ?? 0) + (lats.max() ?? 0)) / 2, longitude: ((lngs.min() ?? 0) + (lngs.max() ?? 0)) / 2)
         if let you { center = CLLocationCoordinate2D(latitude: you.lat, longitude: you.lng); followed = true }
         camera = .region(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: 0.011, longitudeDelta: 0.011)))
+    }
+
+    // Fits the whole walk on screen.
+    private func show(_ path: [[Double]]) {
+        let lats = path.map { $0[0] }, lngs = path.map { $0[1] }
+        guard let s = lats.min(), let n = lats.max(), let w = lngs.min(), let e = lngs.max() else { return }
+        followed = true
+        camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (s + n) / 2, longitude: (w + e) / 2),
+                                            span: MKCoordinateSpan(latitudeDelta: max(0.003, (n - s) * 1.2), longitudeDelta: max(0.003, (e - w) * 1.2))))
     }
 
     private func center(of zone: SafetyZone) -> CLLocationCoordinate2D {

@@ -8,3 +8,4 @@ One folder per feature.
 | `Ask/` | Ask Beacon chat, answered from the saved pack | hybrid AI, rules as fallback |
 | `Sos/` | Write the SOS, open Messages, the active screen | hybrid AI + Messages + Firestore |
 | `CheckIn/` | "I'm OK" text to family, location optional | Messages |
+| `City/` | Any city: areas to avoid and police-data red zones on Home's map, the area sheet, the safe walk around them | offline logic + on-device AI note |

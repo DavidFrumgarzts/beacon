@@ -11,6 +11,7 @@ struct HomeScreen: View {
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var incident: IncidentEngine
+    @EnvironmentObject private var city: CityService
     @State private var detector = ApproachDetector()
     @State private var sheetHeight: CGFloat = 0
     @State private var popup: String?
@@ -22,7 +23,7 @@ struct HomeScreen: View {
         let pack = packs.pack
         let here = location.lastFix?.point
         let hour = Clock.hour
-        let redZone = here.flatMap { ZoneChecker.redZoneAhead($0, zones: pack.zones, hour: hour) }
+        let redZone = here.flatMap { ZoneChecker.redZoneAhead($0, zones: pack.zones + city.warningZones, hour: hour) }
         let place = here.flatMap { SafePlacePicker.pick(here: $0, places: pack.safePlaces, hour: hour) }
 
         // The map runs edge to edge (under the Dynamic Island and the home indicator); everything else
@@ -51,13 +52,14 @@ struct HomeScreen: View {
                           maxHeight: geo.size.height * 0.68)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { sheetHeight = $0 })
             }
+            .cityOverlay(here: here, bannerShown: redZone != nil, bottomInset: sheetHeight)
         }
         .onAppear { location.start(for: "home") }
         .onDisappear { location.stop(for: "home") }
         // Walking toward a red zone? Buzz once (ApproachDetector decides when) and the banner shows.
         .onChange(of: location.lastFix) {
             guard let fix = location.lastFix else { return }
-            if detector.update(here: fix.point, zones: pack.zones, hour: Clock.hour, nowMillis: Clock.nowMillis) != nil {
+            if detector.update(here: fix.point, zones: pack.zones + city.warningZones, hour: Clock.hour, nowMillis: Clock.nowMillis) != nil {
                 zoneBuzz += 1
             }
         }

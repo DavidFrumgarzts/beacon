@@ -12,6 +12,8 @@ Hybrid inference, through the Firebase Apple SDK (Swift Package Manager only):
 | Write the SOS sentence from her words | On the iPhone (Apple's Foundation Models, with Apple Intelligence), Gemini in the cloud as fallback | `Beacon/Features/Sos/SosMessageWriter.swift` |
 | Ask Beacon: answer from the saved pack | On the iPhone, cloud as fallback; plain rules when no AI can answer | `Beacon/Features/Ask/AskBeacon.swift` |
 | Research a city for a pack | Cloud only, with Google Search (wired, not used on a screen yet) | `Beacon/AI/AiModels.swift` |
+| The note on a safe walk ("Take Rua do Lavradio, then…") | Only on the iPhone (her route never goes to a cloud model); the plain street list when no model answers | `Beacon/Features/City/WalkNote.swift` |
+| Areas to avoid in any city | The `researchAreas` Cloud Function (server AI, quoted sources), saved per city for 14 days; police-data red zones are plain arithmetic, no AI | `Beacon/Services/City/` |
 | Zones, place picker, messages, state machine | No AI: plain logic, offline | `Beacon/Logic/` |
 
 Every AI answer shows where it was written: "On device", "Cloud", or "No AI: saved answer". All models are created in `Beacon/AI/AiModels.swift`.

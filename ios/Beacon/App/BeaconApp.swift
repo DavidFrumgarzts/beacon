@@ -15,6 +15,7 @@ struct BeaconApp: App {
                 .environmentObject(services.location)
                 .environmentObject(services.sync)
                 .environmentObject(services.incident)
+                .environmentObject(services.city)
                 .preferredColorScheme(.light) // Beacon's warm paper look is the same day and night
         }
     }

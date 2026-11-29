@@ -15,6 +15,7 @@
 		AA0000000000000000000052 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000000B3 /* FirebaseAppCheck */; };
 		AA0000000000000000000053 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000000B4 /* FirebaseAuth */; };
 		AA0000000000000000000054 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000000B5 /* FirebaseFirestore */; };
+		AA0000000000000000000055 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000000B6 /* FirebaseFunctions */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -96,6 +97,7 @@
 				AA0000000000000000000052 /* FirebaseAppCheck in Frameworks */,
 				AA0000000000000000000053 /* FirebaseAuth in Frameworks */,
 				AA0000000000000000000054 /* FirebaseFirestore in Frameworks */,
+				AA0000000000000000000055 /* FirebaseFunctions in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -163,6 +165,7 @@
 				AA00000000000000000000B3 /* FirebaseAppCheck */,
 				AA00000000000000000000B4 /* FirebaseAuth */,
 				AA00000000000000000000B5 /* FirebaseFirestore */,
+				AA00000000000000000000B6 /* FirebaseFunctions */,
 			);
 			productName = Beacon;
 			productReference = AA0000000000000000000020 /* Beacon.app */;
@@ -502,6 +505,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AA00000000000000000000B0 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFirestore;
+		};
+		AA00000000000000000000B6 /* FirebaseFunctions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA00000000000000000000B0 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFunctions;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

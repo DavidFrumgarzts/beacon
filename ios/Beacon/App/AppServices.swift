@@ -14,6 +14,7 @@ final class AppServices: ObservableObject {
     let location = LocationService()
     let network = NetworkMonitor()
     let sync = IncidentSync()
+    let city = CityService()
     let incident: IncidentEngine
 
     // Unit tests launch the app too; they must not sign in or write to Firebase.
