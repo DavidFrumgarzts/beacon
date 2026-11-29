@@ -18,7 +18,7 @@ import { areaLines } from "../../js/areas.js";
 import { holdButton } from "./holdbutton.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
-import { addBaseMap, loadVectorMap } from "./basemap.js";
+import { addBaseMap, loadVectorMap, GLOBE_BELOW } from "./basemap.js";
 import { recordTrail, startAnswering, startSaving, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
 import { sendAlert, alertsSent } from "./notify.js";
 import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
@@ -193,7 +193,9 @@ function drawMap(shown, way = null) {
   if (!window.L) { $("#map").innerHTML = '<p class="small" style="padding:16px">The map needs a connection. Everything else works offline.</p>'; return; }
   map?.remove();
   const at = where();
-  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 2, maxZoom: 19 });
+  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 2, maxZoom: 19, maxBounds: [[-85, -36000], [85, 36000]], maxBoundsViscosity: 1 }); // never past the poles: zooming in from there landed in the Arctic Ocean
+  // Zoomed far out the street map becomes a globe (basemap.js). Beacon's own drawings are flat, so they hide there.
+  map.on("zoomend", () => map.getContainer().classList.toggle("globe-view", map.getZoom() < GLOBE_BELOW));
   map.attributionControl.setPrefix(false); // no "Leaflet" and flag before the map credit; the data credit stays
   // The map credit waits behind a small "i" button (tap to show, tap again to hide), so the map stays clean.
   const credit = map.attributionControl.getContainer();
