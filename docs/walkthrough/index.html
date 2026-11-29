@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Homeward Onboarding Walkthrough</title>
+<title>Beacon Onboarding Walkthrough</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -64,7 +64,7 @@ footer { color: var(--muted); font-size: 14px; }
 <body>
 <div class="wrap">
   <header>
-    <h1>Homeward onboarding, step by step</h1>
+    <h1>Beacon onboarding, step by step</h1>
     <p>Recorded on a Pixel 8 emulator (Android 15), from a fresh install, placed in Lapa, Rio de Janeiro. Use the arrows or your keyboard's left and right keys.</p>
   </header>
 
@@ -74,7 +74,7 @@ footer { color: var(--muted); font-size: 14px; }
     <button id="prev" type="button">Previous</button>
     <button id="next" type="button" class="next">Next</button>
   </div>
-  <footer>App: github.com/DavidFrumgarzts/homeward · Design: Figma "Homeward – onboarding" · Map and places © OpenStreetMap contributors</footer>
+  <footer>App: github.com/DavidFrumgarzts/homeward · Design: Figma "Beacon – onboarding" · Map and places © OpenStreetMap contributors</footer>
 </div>
 
 <script>
@@ -83,13 +83,13 @@ const steps = [
     text: "The first thing a new user sees. One promise in one sentence, then three lines on what the app does.",
     notice: [["why","Calm blue everywhere: nothing here is an emergency yet, so nothing is red."],["","The three lines match the three features judges will see: red-zone warnings, SOS with no signal, family peace of mind."],["","Progress at the top: five steps, so people know it's short."]] },
   { img: "img/2-story.jpg", tag: "Story", title: "2 · How it helps, one night in Lapa",
-    text: "Before asking for anything, we show the moment Homeward is for, as a three-point timeline.",
+    text: "Before asking for anything, we show the moment Beacon is for, as a three-point timeline.",
     notice: [["","11:40 pm, yellow: the phone buzzes, a red zone is 200 m ahead."],["sos","11:44 pm, red: being followed, no signal. Tap SOS, type 3 words, the phone's AI writes the message."],["","11:45 pm, green: Mom in Tel Aviv gets it, with what to do."],["why","Based on the real Rio case. Check the news source before the pitch."]] },
   { img: "img/3-contacts-empty.jpg", tag: "Contacts", title: "3 · Who gets your SOS?",
     text: "The one setup that really matters. Continue stays grey until at least one person is added, because an SOS that goes to nobody is worse than no app.",
     notice: [["why","\"Choose from contacts\" is the fast path; typing is the backup."],["","The location switch is off by default. SOS always shares location; check-ins only if she says so."]] },
   { img: "img/4-picker.jpg", tag: "Picker", title: "3a · Choose from contacts",
-    text: "Android's own contact picker opens. Homeward never reads the address book, it only gets the one person tapped, so no contacts permission is needed.",
+    text: "Android's own contact picker opens. Beacon never reads the address book, it only gets the one person tapped, so no contacts permission is needed.",
     notice: [["","These four are test contacts placed on the emulator: Alwis Lim, Dad, Julia, Mom."]] },
   { img: "img/5-contacts-mom.jpg", tag: "Added", title: "3b · Mom is added",
     text: "Numbers that already have a country code go straight in. Ones without it drop into the form so the user can fix them, because a traveler's family is usually abroad.",
@@ -97,7 +97,7 @@ const steps = [
   { img: "img/6-contacts-done.jpg", tag: "Sharing", title: "3c · Three people, location sharing on",
     text: "Mom, Dad and Alwis are in. The switch \"Share my location when I say I'm OK\" is turned on here, so the new I'm OK button will include a map link.",
     notice: [["why","Still no live tracking: location goes out only when she taps I'm OK or SOS."]] },
-  { img: "img/7-permissions.jpg", tag: "Permissions", title: "4 · Two things Homeward needs",
+  { img: "img/7-permissions.jpg", tag: "Permissions", title: "4 · Two things Beacon needs",
     text: "Each permission gets one plain sentence about why, before Android asks. Nothing leaves the phone until an SOS.",
     notice: [["","Location: warnings and the SOS spot. GPS works with no signal."],["","Text messages: the SOS reaches family with no mobile data."]] },
   { img: "img/8-android-location.jpg", tag: "Location", title: "4a · Android asks for location",
@@ -107,7 +107,7 @@ const steps = [
     text: "Second system dialog. Allowing this lets Android send the SOS text automatically, with no extra tap, which iPhone can't do.",
     notice: [["sos","This is the permission that makes \"SOS with no signal\" real."]] },
   { img: "img/10-get-ready-start.jpg", tag: "Get ready", title: "5 · Getting you ready to go offline",
-    text: "While on wifi, Homeward gets everything it needs for later: the safety pack (cloud AI with Google Search), real safe places (OpenStreetMap) and the AI model for the phone.",
+    text: "While on wifi, Beacon gets everything it needs for later: the safety pack (cloud AI with Google Search), real safe places (OpenStreetMap) and the AI model for the phone.",
     notice: [["why","This is the cloud half of hybrid AI, done once, so the dangerous moment later can be fully offline."]] },
   { img: "img/11-get-ready-done.jpg", tag: "Ready", title: "5a · Ready",
     text: "All three are done: Rio safety pack (police 190, embassy, phrases, red zones), 74 real police stations, hospitals and pharmacies, and the AI.",
@@ -128,7 +128,7 @@ steps.forEach((s, i) => {
   el.className = "slide";
   el.id = "step-" + (i + 1);
   el.innerHTML = `
-    <div class="phone"><img src="${s.img}" alt="Homeward screen: ${s.tag}" loading="${i < 2 ? "eager" : "lazy"}" width="432" height="960"></div>
+    <div class="phone"><img src="${s.img}" alt="Beacon screen: ${s.tag}" loading="${i < 2 ? "eager" : "lazy"}" width="432" height="960"></div>
     <div>
       <div class="step-no">Step ${i + 1} of ${steps.length}</div>
       <h2>${s.title}</h2>

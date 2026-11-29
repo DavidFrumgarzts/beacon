@@ -1,6 +1,8 @@
 # Beacon
 
-**Beacon gets your phone ready while you have Wi-Fi, so it keeps you safe when you don't.** Built for #BuildHybridAI 2026 (Firebase AI Logic).
+**Safety help that still works when your signal doesn't.** Beacon gets your phone ready while you have Wi-Fi, so it keeps you safe when you don't. Built for #BuildHybridAI 2026 (Firebase AI Logic).
+
+**Try it:** https://homeward-6999c.web.app (desktop Chrome, no sign-up).
 
 **Who it's for:** travelers, and the people at home who worry about them.
 
@@ -57,7 +59,7 @@ How it's built (web, [`web/js/ai.js`](web/js/ai.js), about 180 lines):
 - **Private means private:** `ONLY_ON_DEVICE` features make no model call at all when Chrome has no model; they use plain rules.
 - **Every feature works with no AI.** When no model answers, `askAi` returns null and the caller uses its plain rules.
 - **The cloud model's name comes from Remote Config** (`cloud_model`, default `gemini-3.5-flash-lite`).
-- **Free:** the cloud side is the Gemini Developer API's free tier, in a Firebase project with no billing account, used only for AI.
+- **What the cloud costs:** the hybrid model's cloud side uses the Gemini Developer API's free tier, in a separate Firebase project used only for AI. One part is paid: researching the areas to avoid in a city uses Gemini with Google Search grounding, capped at 20 cities a day in the `researchAreas` Cloud Function.
 - **"AI in Beacon" screen** (Home > Edit > AI in Beacon): the on-device model's state, the last 20 answers with where each ran, and this mode map. Kept on the device; no question or answer is stored.
 
 Android (`android/.../ai/AiModels.kt`) uses the same API with `OnDeviceConfig(mode = PREFER_ON_DEVICE)` (Gemini Nano through AICore); iOS (`ios/Beacon/AI/AiModels.swift`) uses `hybridModel(primary: .systemModel(), secondary: .geminiModel(...))` (Apple Foundation Models). Both read where the answer ran from the SDK's response, and both use the same free AI project for the cloud side, as a second Firebase app. One thing is not free: on the phones, researching a new city uses Gemini with Google Search, which has no free quota, so that single call stays on the main project's Agent Platform backend.
