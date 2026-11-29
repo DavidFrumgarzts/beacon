@@ -91,7 +91,8 @@ const MODEL = "gemini-3.5-flash-lite", AI_PER_DAY = 300;
 async function gemini(parts) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(GEMINI.value())}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts }] }),
-  });
+    signal: AbortSignal.timeout(30000), // the whole function has 180 s; never wait on one answer that long
+  }).catch(() => { throw new HttpsError("unavailable", "The AI didn't answer."); });
   const d = await r.json().catch(() => ({}));
   if (r.status === 429) throw new HttpsError("resource-exhausted", "The free AI is busy. Try again in a minute.");
   if (!r.ok) throw new HttpsError("unavailable", "The AI didn't answer.");
@@ -197,25 +198,30 @@ export const researchAreas = onCall({ secrets: [GEMINI], enforceAppCheck: true, 
   if (!city || !country) throw new HttpsError("invalid-argument", "City and country, please.");
   const ref = getFirestore().doc(`cityAreas/${slugOf(city, country)}`), cached = (await ref.get()).data();
   // 14 days when Google Search ran for the city; 6 hours when it didn't (cap reached, or the model didn't search).
-  if (cached?.v === AREAS_VERSION && Date.now() - cached.savedAt < (cached.searched === false ? 6 * 3600e3 : 14 * 864e5)) return { areas: JSON.parse(cached.areasJson), cached: true };
+  if (cached?.v === AREAS_VERSION && Date.now() - cached.savedAt < (cached.searched === false ? 6 * 3600e3 : 14 * 864e5)) return { areas: JSON.parse(cached.areasJson), cached: true, partial: cached.searched === false };
   await countAi(req.auth.uid);
 
+  const deadline = Date.now() + 150_000; // stop shaping areas in time to save what was found (timeout is 180 s)
+  // The city must be on the map before anything paid runs: made-up names never use up the day's searches.
+  const c = (await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(`${city}, ${country}`)}`))?.[0];
+  if (!c) return { areas: [], cached: false, partial: true, info: { sources: [], found: [], kept: 0 } };
+  const center = [+c.lat, +c.lon];
   const sources = [...(await wikivoyage(city)), ...(await ukAdvice(city, country))].map((s, i) => ({ ...s, id: `S${i + 1}` }));
   // Areas with a checked quote from the free sources first, then what Google Search turns up.
   const checked = sources.length ? readAreas(await gemini([{ text: extractPrompt(city, country, sources) }]).catch(() => ""), sources) : [];
   const searched = await searchedAreas(city, country).catch((e) => { console.warn("search error", String(e).slice(0, 120)); return null; });
   const found = mergeAreas(checked, searched || []), areas = [];
   if (found.length) {
-    const c = (await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(`${city}, ${country}`)}`))?.[0];
-    const center = c ? [+c.lat, +c.lon] : null;
     for (const a of found) {
+      if (Date.now() > deadline) break; // keep what's shaped so far rather than lose it all to the timeout
       await pause(1100); // Nominatim: at most one request a second
       const ring = await shapeOf(a, city, center);
       if (ring) areas.push({ ...a, city, ring });
     }
   }
   console.log("areas", city, { sources: sources.length, checked: checked.length, searched: searched?.length ?? "not run", kept: areas.length });
-  if (!sources.length && !searched) return { areas: [], cached: false, info: { sources: [], found: [], kept: 0 } }; // nothing answered: don't cache
+  if (!sources.length && !searched) return { areas: [], cached: false, partial: true, info: { sources: [], found: [], kept: 0 } }; // nothing answered: don't cache
   await ref.set({ v: AREAS_VERSION, city, country, searched: searched !== null, savedAt: Date.now(), sources: sources.map((s) => s.url), areasJson: JSON.stringify(areas) });
-  return { areas, cached: false, info: { sources: sources.map((x) => x.url), found: found.map((x) => x.name), kept: areas.length } };
+  // partial: Google Search didn't run (cap reached or it failed), so the phone asks again in an hour, not 14 days.
+  return { areas, cached: false, partial: searched === null, info: { sources: sources.map((x) => x.url), found: found.map((x) => x.name), kept: areas.length } };
 });

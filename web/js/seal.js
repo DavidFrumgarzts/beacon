@@ -3,7 +3,7 @@
 // browser locks the answer with it (ECDH P-256 -> AES-GCM 256). The server only ever holds the locked text.
 const subtle = globalThis.crypto.subtle;
 const EC = { name: "ECDH", namedCurve: "P-256" };
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const b64 = (buf) => { let s = ""; for (const b of new Uint8Array(buf)) s += String.fromCharCode(b); return btoa(s); }; // no spread: large texts overflow the stack
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 // A new key pair, both halves as JWK (the private half stays in the asker's browser).

@@ -21,6 +21,8 @@ android/app/google-services.json
 # Beacon web: the Firebase web config is added locally, not committed
 web/firebase-config.js
 web/google-config.js
+web/ai-config.js
+web/appcheck-config.js
 
 # Firebase config files (download with the Firebase CLI; see the build prompt)
 ios/Beacon/GoogleService-Info.plist

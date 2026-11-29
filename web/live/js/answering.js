@@ -40,7 +40,9 @@ export async function checkinLink({ city, country }) {
     const { db, f } = fs, now = Date.now(), batch = f.writeBatch(db);
     batch.set(f.doc(db, "trips", trip.tripId), { ownerUid: uid, travelerName: store.name || "", city: city || "", country: country || "", packId: null, platform: "web", createdAtMillis: now });
     batch.set(f.doc(db, "shares", trip.shareId), { tripId: trip.tripId, ownerUid: uid, contactLabel: "Trusted people", travelerName: store.name || "", createdAtMillis: now, revoked: false });
-    try { await Promise.race([batch.commit(), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000))]); store.trip = { ...trip, created: true }; }
+    // A slow or offline commit still lands later (Firestore keeps it here): mark the trip created when it does.
+    const done = batch.commit().then(() => { store.trip = { ...store.trip, created: true }; });
+    try { await Promise.race([done, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000))]); }
     catch { /* kept on this phone; sent when online */ }
   }
   return familyLink(trip.shareId, location, trip.linkKey);
@@ -135,8 +137,8 @@ export async function saveLatest(getCtx, { force = false } = {}) {
 }
 export function startSaving(getCtx) {
   if (saveTimer) return;
-  saveLatest(getCtx, { force: true });
-  saveTimer = setInterval(() => saveLatest(getCtx), 30_000);
+  saveLatest(getCtx, { force: true }).catch(() => {});
+  saveTimer = setInterval(() => saveLatest(getCtx).catch(() => {}), 30_000);
 }
 
 // "Turn off their link": the old link stops working for everyone (the rules refuse it), and the next

@@ -81,3 +81,13 @@ describe("saved updates", async () => {
     expect(shouldSave({ now, lastSavedAt: now - 300_000, lastPointAt: now - 900_000 })).toBe(true);
   });
 });
+
+import { savedUpdate } from "../js/checkin.js";
+it("savedUpdate keeps the trail short enough for the 20,000-character limit, always with the last point", () => {
+  const now = 1_800_000_000_000;
+  const pts = Array.from({ length: 1200 }, (_, i) => ({ lat: 40.7 + i * 1e-4, lng: -74 + i * 1e-4, t: now - 3_500_000 + i * 2900 }));
+  const u = savedUpdate({ name: "Ana", near: null, minutesAgo: null }, pts, now);
+  expect(u.trail.length).toBeLessThanOrEqual(101);
+  expect(u.trail.at(-1)[2]).toBe(pts.at(-1).t);
+  expect(Math.ceil(JSON.stringify(u).length * 4 / 3) + 60).toBeLessThan(20000); // base64 of the locked text
+});

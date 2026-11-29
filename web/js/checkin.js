@@ -39,7 +39,11 @@ export function decide(q, { now, lastByViewer }) {
 const r5 = (x) => Math.round(x * 1e5) / 1e5;
 export function savedUpdate(facts, trailPoints, now) {
   const at = facts.at ? { lat: r5(facts.at.lat), lng: r5(facts.at.lng), t: facts.at.t } : null;
-  const trail = trailPoints.filter((p) => now - p.t < 3600_000).map((p) => [r5(p.lat), r5(p.lng), p.t]);
+  const hour = trailPoints.filter((p) => now - p.t < 3600_000);
+  // At most about 100 points (and always the last): a car makes a point every few seconds, and the locked
+  // update must stay under the 20,000-character limit in firestore.rules.
+  const step = Math.ceil(hour.length / 100);
+  const trail = hour.filter((_, i) => i % step === 0 || i === hour.length - 1).map((p) => [r5(p.lat), r5(p.lng), p.t]);
   // No "just now" in the text: the page says when it's from (the time of her last position).
   const text = answerText({ ...facts, minutesAgo: facts.minutesAgo == null ? null : 0 }).replace(/ just now\./, ".");
   return { text, at, trail, savedAt: now };

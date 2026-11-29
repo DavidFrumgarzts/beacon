@@ -30,8 +30,10 @@ export async function researchAreas(city, country, onChange = () => {}) {
   busy.add(k); areaState.researching = true; onChange();
   write(k, { savedAt: 0, areas: [], ...saved, v: V, triedAt: Date.now() });
   try {
-    const call = await callable();
+    const call = await callable().catch(() => null);
     const res = call && (await call({ city, country }).catch(() => null));
-    if (res?.data?.areas) write(k, { v: V, savedAt: Date.now(), areas: res.data.areas });
-  } finally { busy.delete(k); areaState.researching = busy.size > 0; onChange(); dispatchEvent(new Event("beacon-areas")); }
+    const d = res?.data;
+    // A partial answer (Google Search didn't run) is shown but not kept for 14 days: asked again in an hour.
+    if (Array.isArray(d?.areas)) write(k, { v: V, savedAt: d.partial ? saved?.savedAt || 0 : Date.now(), areas: d.areas.length || !d.partial ? d.areas : saved?.areas || [], triedAt: Date.now() });
+  } catch { /* offline or Firebase off: tried again in an hour */ } finally { busy.delete(k); areaState.researching = busy.size > 0; onChange(); dispatchEvent(new Event("beacon-areas")); }
 }
