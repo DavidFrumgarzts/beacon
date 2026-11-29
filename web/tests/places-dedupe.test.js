@@ -25,3 +25,13 @@ describe("nearestPerKind: zoomed out, only the closest few of each kind", () => 
     expect(nearestPerKind([p("A", "hospital", 1, 1)], null, 1)).toHaveLength(1);
   });
 });
+
+import { nearest } from "../live/js/places.js";
+describe("nearest: only places near you", () => {
+  const rio = { lat: -22.9105, lng: -43.1825 };
+  const ashkelonHospital = p("Barzilai Medical Center", "hospital", 31.6630, 34.5570), rioPolice = p("5º DP", "police", -22.9120, -43.1830);
+  it("never returns a place from the city she left", () => {
+    expect(nearest([ashkelonHospital], rio)).toBe(null);
+    expect(nearest([ashkelonHospital, rioPolice], rio).name).toBe("5º DP");
+  });
+});

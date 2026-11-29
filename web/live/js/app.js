@@ -9,7 +9,7 @@ import { aiBadge } from "../../js/html.js";
 import { scanScreen } from "./scan.js";
 import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
-import { placesAround, nearest, saved, meters, oneEach, nearestPerKind } from "./places.js";
+import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
 import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
@@ -503,11 +503,12 @@ const herCtx = () => ({ city: city.name, areas: areasNow(city.name), wayBack: (a
 function answer() { if (store.trip) { startAnswering(herCtx); startSaving(herCtx); } }
 answer();
 const counts = () => {
-  const k = (kind) => here.places.filter((p) => p.kind === kind && (kind !== "pharmacy" || p.open24h)).length;
+  const near = where() ? here.places.filter((p) => meters(where(), p) < FAR) : here.places; // not the last city's
+  const k = (kind) => near.filter((p) => p.kind === kind && (kind !== "pharmacy" || p.open24h)).length;
   const h = where() && nearest(here.places, where(), ["hospital"]);
   return { hospitals: k("hospital"), police: k("police"), pharmacies: k("pharmacy"), scams: scamsHere().length, researching: city.researching,
     areas: researchedAreas(city.name).length, areasResearching: areaState.researching,
-    nearestHospital: h ? `${h.name}, ${dist(h.meters)}` : "", placesDone: !!here.places.length || (!!where() && !city.researching) };
+    nearestHospital: h ? `${h.name}, ${dist(h.meters)}` : "", placesDone: !!near.length || (!!where() && !city.researching) };
 };
 const onPosition = async (pos) => {
   here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude }; recordTrail(here.at);
