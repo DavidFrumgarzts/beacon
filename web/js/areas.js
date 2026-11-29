@@ -5,6 +5,7 @@
 //   - Researched for her city from the web (js/arearesearch.js: official advice, news, police, travelers' posts),
 //     each with at least 2 sources, passed in as `researched` ("Reported online").
 // Rings are [[lat, lng], ...].
+import { meters, inside } from "./walkroute.js";
 
 export const TEAM_AREAS = [
   {
@@ -44,3 +45,15 @@ export function areasFor(city, hour, mine = [], list = TEAM_AREAS, researched = 
     .map((a) => ({ name: a.name, ring: a.ring, why: a.why, sources: a.sources, official: !!a.official, origin: "Reported online" }));
   return [...team, ...web, ...mine.map((m) => ({ name: m.name || "Marked by you", ring: m.ring, origin: "Marked by you" }))];
 }
+
+// The areas as plain lines for Ask Beacon, nearest first: "Name: you are inside it now" or how far it is.
+// at = [lat, lng] or null (then no distances). The distance is to the area's nearest corner.
+export function areaLines(areas, at, max = 6) {
+  const far = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+  return areas
+    .map((a) => ({ name: a.name, in: !!at && inside(at, a.ring), m: at ? Math.min(...a.ring.map((p) => meters(at, p))) : 0 }))
+    .sort((a, b) => b.in - a.in || a.m - b.m)
+    .slice(0, max)
+    .map((a) => (a.in ? `${a.name}: you are inside it now` : at ? `${a.name}: ${far(a.m)} away` : a.name));
+}
+
