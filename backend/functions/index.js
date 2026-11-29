@@ -113,7 +113,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const getJson = (url) => fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) })
   .then((r) => { if (!r.ok) console.warn("fetch", r.status, url.slice(0, 90)); return r.ok ? r.json() : null; })
   .catch((e) => { console.warn("fetch failed", String(e).slice(0, 80), url.slice(0, 90)); return null; });
-const AREAS_VERSION = 11; // bump to research every city again after the rules change
+const AREAS_VERSION = 12; // bump to research every city again after the rules change
 
 async function wikivoyage(city) {
   const out = [], titles = [city];

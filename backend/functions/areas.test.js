@@ -100,3 +100,9 @@ test("merging keeps the checked areas first and adds only new names", () => {
   const checked = [{ id: "lapa-arches", name: "Lapa arches" }], searched = [{ id: "lapa-arches", name: "Lapa arches" }, { id: "saara", name: "Saara" }];
   assert.deepEqual(mergeAreas(checked, searched).map((a) => a.id), ["lapa-arches", "saara"]);
 });
+
+test("a neighbourhood of a few square kilometres is kept; a district of dozens is not", () => {
+  const box = (w, s, e, n) => ({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
+  assert.ok(ringFrom(box(34.55, 31.66, 34.57, 31.678))); // about 1.9 km x 2 km
+  assert.equal(ringFrom(box(34.5, 31.6, 34.6, 31.7)), null); // about 9.5 km x 11 km
+});

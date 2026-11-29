@@ -4,7 +4,8 @@
 // The free Gemini key only picks places out of these texts. Safeguards, because this names real places:
 //   - every area needs an exact quote that really appears in a fetched source (checked here, word for word);
 //   - never an area described by who lives there (religion, ethnicity, caste, migrants, poverty);
-//   - no whole districts (more than 1.5 km² on the map);
+//   - a named neighbourhood may show, but no whole districts (more than 6 km² on the map; it was 1.5 km² until
+//     2026-11-29, which dropped ordinary neighbourhoods; David asked for them to show);
 //   - only areas an official source names may alert her people by themselves ("official"); a travel guide alone
 //     colours the map and steers the route.
 // Since 2026-11-28 a second step asks Gemini with Google Search (paid per search, David's choice) what is reported
@@ -14,7 +15,7 @@
 // Pure logic; index.js (researchAreas) fetches, asks, finds the places on OpenStreetMap and caches per city.
 
 export const MAX_AREAS = 8;
-const MAX_KM2 = 1.5;
+const MAX_KM2 = 6;
 const IDENTITY = /\b(muslim|hindu|jewish|christian|sikh|buddhist|islamic|ethnic|caste|dalit|immigrants?|migrants?|refugees?|roma|gypsy|gypsies|tribal|poor|poverty|slums?)\b/i;
 
 export const slugOf = (city, country) => `${city}--${country}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 100);
@@ -37,7 +38,7 @@ export function plainText(s) {
 // sources: [{id, site, url, type: "official"|"traveler", text}]
 export function extractPrompt(city, country, sources) {
   const blocks = sources.map((s) => `[${s.id}] ${s.site} (${s.type === "official" ? "official government advice" : "travel guide written by travelers"})\n${s.text.slice(0, 9000)}`).join("\n\n");
-  return `Below are safety texts about ${city}, ${country}. Find SPECIFIC places in ${city} that these texts warn travelers about, especially at night: a street, a square, a station or bus stand area, a park, a beach, a bridge, a road, or a small named neighbourhood. Not the whole city and not large regions.
+  return `Below are safety texts about ${city}, ${country}. Find SPECIFIC places in ${city} that these texts warn travelers about, especially at night: a street, a square, a station or bus stand area, a park, a beach, a bridge, a road, or a named neighbourhood. Not the whole city and not large regions.
 Use ONLY these texts. For each place, copy one or two short exact quotes (3 to 25 words, copied character for character) from the text that names the place and the problem. Never choose or describe a place by who lives there (religion, ethnicity, caste, migrants, poverty); only by the reported problem (robbery, pickpocketing, assault, scams, armed violence, an isolated road).
 Give a search string that finds the place on a map, what happens there in one short sentence, and the hours it applies (0-23; 21 to 5 if the text only says "at night"; 0 to 24 if always).
 Return ONLY JSON, at most ${MAX_AREAS} places, or {"areas":[]} if the texts name no specific place:
@@ -121,7 +122,7 @@ export function searchQuestion(city, country, today = "") {
 }
 // Step 2, no search: the report from step 1 -> a list.
 export function listPrompt(city, country, report) {
-  return `Below is a report about places in ${city}, ${country} that news and police reports describe as dangerous. List the SPECIFIC places it names: a street, a square, a station or bus stand area, a park, a beach, or a small named neighbourhood. Not the whole city and not large districts.
+  return `Below is a report about places in ${city}, ${country} that news and police reports describe as dangerous. List the SPECIFIC places it names: a street, a square, a station or bus stand area, a park, a beach, or a named neighbourhood. Not the whole city and not large districts.
 Use ONLY this report; add nothing. Skip any place the report describes by who lives there (religion, ethnicity, caste, migrants, poverty) rather than by a reported problem.
 For each place give: its name in English exactly as the report writes it, a search string that finds it on OpenStreetMap (the local name in the local script if the report gives one), what is reported there in one short plain sentence, and the hours it applies (0-23; 21 to 5 if the report only says "at night"; 0 to 24 if always).
 Return ONLY JSON, at most ${MAX_AREAS} places, or {"areas":[]}:

@@ -2,7 +2,7 @@
 // Fetched while online, once per ~2 km square, and saved on the phone with the time (refreshed after 7 days)
 // so they still show and still shape routes with no signal. Only the zones are saved, never the reports.
 // No crime layer where there's no official adapter. These zones never text anyone (alerts.js textableAreas).
-import { sourceFor, boxAround, nycUrls, parseNyc, ukUrls, lastMonths, parseUk, describe } from "../../js/crimedata.js";
+import { sourceFor, boxAround, nycUrls, parseNyc, ukUrls, lastMonths, parseUk, describe, US_CITIES, cityLatestUrl, cityUrl, parseCity } from "../../js/crimedata.js";
 import { hotspots, metresTo } from "../../js/unsafe.js";
 
 const KEY = "beacon.redzones", WEEK = 7 * 86400000, MAX_SQUARES = 20;
@@ -39,6 +39,12 @@ async function fetchZones(src, sq) {
     const since = new Date(latest || Date.now()); since.setFullYear(since.getFullYear() - 1);
     const rows = (await Promise.all(nycUrls(boxAround(sq, 3.5), since).map(getJson))).flat();
     return hotspots(parseNyc(rows), describe("nyc"));
+  }
+  if (US_CITIES[src]) {
+    // The 12 months up to the newest report the city has published.
+    const latest = (await getJson(cityLatestUrl(src)))[0]?.d;
+    const since = new Date(latest || Date.now()); since.setFullYear(since.getFullYear() - 1);
+    return hotspots(parseCity(await getJson(cityUrl(src, boxAround(sq, 3.5), since))), describe(src));
   }
   const latest = (await getJson("https://data.police.uk/api/crimes-street-dates"))[0]?.date;
   if (!latest) return null;
