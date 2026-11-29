@@ -89,6 +89,13 @@ export function addBaseMap(map) {
         const lat = Math.max(-75, Math.min(75, c.lat));
         return jump({ ...to, center: [c.lng, lat], zoom: to.zoom + k * (Math.log2(Math.cos((lat * Math.PI) / 180)) + 0.4) }, data);
       };
+      // Moving the globe: between its redraws the bridge only slides the old picture sideways (right for a flat
+      // map, wrong for a globe: it slid, then jumped back turned). On the globe, redraw on every move, at once.
+      map.on("move", () => { if (!gone && map.getZoom() < GLOBE_BELOW) { layer._update(); gl.redraw?.(); } });
+      // Leaflet's zoom animation stretches the old picture toward the new place, which a globe can't follow:
+      // in the globe's zoom range the map steps to the new zoom instead.
+      const animated = map._zoomAnimated;
+      map.on("zoomend", () => { map._zoomAnimated = animated && map.getZoom() > GLOBE_BELOW; });
       gl.once("load", () => { ready = true; clearTimeout(timer); map.getContainer().classList.add("vector-map"); });
       // Only the style itself failing is fatal; one slow or missing tile or font is not (it used to drop the whole map).
       gl.on("error", (e) => { if (!e?.sourceId && !e?.tile) fail(); });
