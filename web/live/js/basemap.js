@@ -53,7 +53,8 @@ export function addBaseMap(map) {
       const gl = layer.getMaplibreMap();
       // Zoomed far out, the map turns into a globe (like Apple Maps); from zoom 6 in it is the flat map that
       // Leaflet's drawings line up with. Beacon's own drawings are hidden on the globe (app.js, "globe-view").
-      gl.on("style.load", () => { try { gl.setProjection(GLOBE); } catch { /* an old MapLibre: stays flat */ } });
+      // Around the globe: a soft blue edge (MapLibre's atmosphere), on the dark starry sky drawn in live.css.
+      gl.on("style.load", () => { try { gl.setProjection(GLOBE); gl.setSky({ "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 2.5, 1, 4, 0] }); } catch { /* an old MapLibre: stays flat */ } });
       // MapLibre draws the globe bigger the nearer its center is to a pole (it keeps the flat map's scale there),
       // and the bridge lets the center run past the poles. Every move comes from the bridge through jumpTo, so
       // correct it there: on the globe the center stays within 75 degrees and the globe keeps one size as it turns.
@@ -61,6 +62,10 @@ export function addBaseMap(map) {
       gl.jumpTo = (to, data) => {
         const c = to?.center && maplibregl.LngLat.convert(to.center);
         const k = c && to.zoom != null ? Math.max(0, Math.min(1, (GLOBE_BELOW - 1 - to.zoom) / 2)) : 0; // 1 = full globe, 0 = flat
+        // Names of countries just past the globe's edge are drawn hanging in the sky: cut the picture to a circle a
+        // little wider than the globe (165 px across half of it at MapLibre zoom 1, doubling per zoom level).
+        const r = k === 1 && to.zoom <= 2 ? 165 * 2 ** (to.zoom - 1) * 1.04 : 0, canvas = gl.getCanvas();
+        canvas.style.maskImage = canvas.style.webkitMaskImage = r ? `radial-gradient(circle at 50% 50%, #000 ${r}px, transparent ${r + 1}px)` : "";
         if (!k) return jump(to, data);
         const lat = Math.max(-75, Math.min(75, c.lat));
         return jump({ ...to, center: [c.lng, lat], zoom: to.zoom + k * (Math.log2(Math.cos((lat * Math.PI) / 180)) + 0.4) }, data);
