@@ -44,6 +44,20 @@ enum AiModels {
         }
     }
 
+    // ONLY ON THE IPHONE (web/js/ai.js ONLY_ON_DEVICE): private things, like her location for "How is she?".
+    // Apple's model through Firebase AI Logic, never the cloud. Throws when this iPhone has no model
+    // (or on the simulator): callers then use their plain rules.
+    static func askOnlyOnDevice(_ prompt: String, timeoutSeconds: Double = 20) async throws -> AiAnswer {
+        guard let freeAi = await freeAi else {
+            return try await withTimeout(seconds: timeoutSeconds) { try await askOnDeviceOnly(prompt) }
+        }
+        return try await withTimeout(seconds: timeoutSeconds) {
+            let response = try await freeAi.generativeModelSession(model: .systemModel()).respond(to: prompt)
+            return AiAnswer(text: response.content.trimmingCharacters(in: .whitespacesAndNewlines),
+                            ranOnDevice: response.rawResponse.modelVersion == onDeviceModelVersion)
+        }
+    }
+
     // Cloud only, with Google Search, for researching a city (used when a pack is built on the phone).
     static func askCloudResearch(_ prompt: String) async throws -> String {
         guard await FirebaseSetup.started else { throw FirebaseOff() }

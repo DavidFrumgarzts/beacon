@@ -12,6 +12,7 @@ struct HomeSheet: View {
     var onPolice: () -> Void
     var onSos: () -> Void
     var onEditContacts: () -> Void
+    var onFamily: (() -> Void)? = nil
     var maxHeight: CGFloat = .infinity   // with very large text the sheet scrolls instead of covering the whole map
 
     var body: some View {
@@ -72,6 +73,23 @@ struct HomeSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(contactNames.isEmpty ? "Add who gets your SOS" : "Change who gets your SOS")
+
+            // Family link, answers and alerts (Features/Family; Figma "Home with Family row").
+            if let onFamily {
+                Button(action: onFamily) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.2").font(.system(size: 13, weight: .semibold)).foregroundStyle(BeaconColors.primary).accessibilityHidden(true)
+                        Text("Family can ask how you are").style(.small).lineLimit(1)
+                        Spacer()
+                        Text("Open").style(.small, color: BeaconColors.primary)
+                    }
+                    .frame(minHeight: BeaconSize.minTap)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, -BeaconSpacing.stack)
+                .accessibilityHint("Send the family link, see answers and alerts")
+            }
         }
         .padding(.horizontal, BeaconSpacing.sheet).padding(.top, 12).padding(.bottom, 8)
     }
