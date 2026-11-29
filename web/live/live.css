@@ -131,3 +131,6 @@ button.card { width: 100%; text-align: left; }
 .btn.hold::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.25); transform: scaleX(0); transform-origin: left; }
 .btn.hold.holding::before { transform: scaleX(1); transition: transform var(--hold, 1500ms) linear; }
 .btn.hold span { position: relative; }
+/* The globe (zoomed far out): Leaflet's flat drawings would not sit on it, so they fade out until she zooms back in. */
+.vector-map .leaflet-map-pane > .leaflet-pane:not(.leaflet-tile-pane) { transition: opacity .2s; }
+.vector-map.globe-view .leaflet-map-pane > .leaflet-pane:not(.leaflet-tile-pane) { opacity: 0; pointer-events: none; }
