@@ -13,3 +13,4 @@ Pure logic: no UIKit, no Firebase, no AI. Each file is a port of the Android fil
 - `Incident/`: the contracts and the state machine.
 - `FamilyAnswers.swift`: "How is she?" wording, who gets an answer, the trail and saved updates (`web/js/checkin.js`), and when family is alerted by itself (`web/js/alerts.js`).
 - `Seal.swift`: the locks family pages open (`web/js/seal.js`, with CryptoKit): ECDH P-256 + AES-GCM 256 for answers, the link key for saved updates. Same JSON and base64 as the web.
+- `CityScams.swift`: scams in a city: the model prompt, reading its answer, once-a-day timing, merging, and the wording (port of `web/js/cityscams.js`).

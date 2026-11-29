@@ -5,6 +5,9 @@ enum Route: Hashable {
     case ask(String)   // Ask Beacon; the string is a question to ask straight away ("" = empty chat)
     case contacts
     case family        // family link, answers and alerts (Features/Family)
+    case aiInBeacon    // "AI in Beacon": where the AI runs and its last answers
+    case cityScams     // scams reported in the city you're in
+    case scam(Scam)    // one of them
 }
 
 // Decides what is on screen: setup on first launch, then Home (the map). The SOS screens cover
@@ -26,13 +29,16 @@ struct RootView: View {
 
     private var main: some View {
         NavigationStack(path: $path) {
-            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onFamily: { path.append(.family) })
+            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onFamily: { path.append(.family) }, onOpen: { path.append($0) })
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .ask(let question): AskBeaconScreen(firstQuestion: question)
                     case .contacts: ContactsScreen()
                     case .family: FamilyScreen()
+                    case .aiInBeacon: AiInBeaconScreen()
+                    case .cityScams: CityScamsScreen()
+                    case .scam(let scam): ScamDetailScreen(scam: scam)
                     }
                 }
         }

@@ -13,6 +13,7 @@ struct HomeSheet: View {
     var onSos: () -> Void
     var onEditContacts: () -> Void
     var onFamily: (() -> Void)? = nil
+    var onOpen: (Route) -> Void = { _ in }
     var maxHeight: CGFloat = .infinity   // with very large text the sheet scrolls instead of covering the whole map
 
     @State private var contentHeight: CGFloat = 0
@@ -61,6 +62,7 @@ struct HomeSheet: View {
                 quick("I'm OK", "checkmark", BeaconColors.green, hint: "Texts your contacts that you're OK", onImOk)
                 quick("Police \(pack.police)", "phone", BeaconColors.red, hint: "Calls the police on \(pack.police)", onPolice)
             }
+            HomeExtrasRow(onOpen: onOpen)
 
             // SOS: the biggest thing on the sheet, and the only red one.
             HoldButton(label: "Hold for SOS · works with no signal", voiceOverLabel: "Hold for SOS. Works with no signal", action: onSos)

@@ -11,8 +11,11 @@ Hybrid inference, through the Firebase Apple SDK (Swift Package Manager only):
 |---|---|---|
 | Write the SOS sentence from her words | On the iPhone (Apple's Foundation Models, with Apple Intelligence), Gemini in the cloud as fallback | `Beacon/Features/Sos/SosMessageWriter.swift` |
 | Ask Beacon: answer from the saved pack | On the iPhone, cloud as fallback; plain rules when no AI can answer | `Beacon/Features/Ask/AskBeacon.swift` |
+| Scams travelers report in this city | Cloud only (`AiFeatures.cityScams`), once a day while online, saved for offline; marked "not checked" | `Beacon/Services/CityScamStore.swift` |
 | Research a city for a pack | Cloud only, with Google Search (wired, not used on a screen yet) | `Beacon/AI/AiModels.swift` |
 | Zones, place picker, messages, state machine | No AI: plain logic, offline | `Beacon/Logic/` |
+
+Each feature has a fixed mode (`Beacon/AI/AiFeatures.swift`, the same map as the web app): on the iPhone first, on the iPhone only, or cloud only. The "AI in Beacon" screen (Home > AI in Beacon) lists them with the reason, says whether Apple Intelligence can run on this iPhone, and shows the last 20 answers and where each ran (no question or answer text is kept).
 
 Every AI answer shows where it was written: "On device", "Cloud", or "No AI: saved answer". All models are created in `Beacon/AI/AiModels.swift`.
 
