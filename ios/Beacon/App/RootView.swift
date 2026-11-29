@@ -4,6 +4,7 @@ import SwiftUI
 enum Route: Hashable {
     case ask(String)   // Ask Beacon; the string is a question to ask straight away ("" = empty chat)
     case contacts
+    case family        // family link, answers and alerts (Features/Family)
 }
 
 // Decides what is on screen: setup on first launch, then Home (the map). The SOS screens cover
@@ -25,12 +26,13 @@ struct RootView: View {
 
     private var main: some View {
         NavigationStack(path: $path) {
-            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) })
+            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onFamily: { path.append(.family) })
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .ask(let question): AskBeaconScreen(firstQuestion: question)
                     case .contacts: ContactsScreen()
+                    case .family: FamilyScreen()
                     }
                 }
         }
