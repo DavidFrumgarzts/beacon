@@ -102,7 +102,7 @@ button.card { width: 100%; text-align: left; }
   .mapwrap .leaflet-bottom.leaflet-right .leaflet-control { float: none; clear: none; }
   .mapwrap .leaflet-control-attribution { order: -1; margin: 0 0 8px 56px; }
   .leaflet-container .creditbtn { margin: 0 0 6px 24px; }
-  .mapwrap .leaflet-control-zoom { display: block; margin: 0 24px 24px 0; border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(16,26,51,.15); }
+  .mapwrap .leaflet-control-zoom { display: block; margin: 0 24px 24px auto; border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(16,26,51,.15); }
   .mapwrap .leaflet-control-zoom a { width: 38px; height: 37px; font: 500 20px/37px var(--body); color: var(--ink); border-bottom-color: var(--line); }
   .side .chat-top:has(h2) { place-items: center start; min-height: 40px; padding-left: 40px; }
 
