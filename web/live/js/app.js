@@ -11,9 +11,10 @@ import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
 import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
-import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, tripGraph, rerouteTrip } from "./trips.js";
+import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
 import { researchedAreas, areaState } from "./areasearch.js";
+import { areaLines } from "../../js/areas.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
 import { addBaseMap, loadVectorMap } from "./basemap.js";
@@ -354,14 +355,19 @@ function facts() {
 Emergency: police ${n.police}, ambulance ${n.ambulance}.${n.known ? "" : " (112 works from most mobile phones; this country's own numbers aren't saved.)"}
 ${hospitalLine() ? `Drive to the nearest hospital: ${hospitalLine()}\n` : ""}Closest places to get help:
 ${near.map((p) => `- ${p.name} (${KIND_LABEL[p.kind]}), ${dist(p.meters)} away, open 24 hours`).join("\n") || "- (none saved yet)"}
+Areas to avoid at night here:
+${areasToAvoid().map((l) => `- ${l}`).join("\n") || "- (none saved for this city)"}
 Scams travelers report here:
 ${scamsHere().map((s) => `- ${s.title} (${s.where}): ${s.whatHappens || ""} ${s.whatToDo}`).join("\n")}`;
 }
+const areasToAvoid = () => areaLines(areasAllNight(city.name), where() && [where().lat, where().lng]);
 
 function plainAnswer(question) {
   const q = question.toLowerCase(), place = helpPlace();
   const pharmacy = where() && nearest(here.places, where(), ["pharmacy"]), hospital = where() && nearest(here.places, where(), ["hospital"]);
   const n = numbers();
+  // "Which areas should I avoid?" (a question about areas, not "I'm scared"): the saved list.
+  if (/\barea|neighbou?rhood|avoid|where not|safe (here|around|to walk)/.test(q) && !/follow|scared|\bi'?m\b|\bi am\b/.test(q)) return areasToAvoid().length ? `Areas to avoid at night: ${areasToAvoid().join("; ")}. They are marked on the map, and Beacon's routes go around them.` : "I have no areas to avoid saved for this city. Stay on busy, lit streets at night.";
   if (/follow|unsafe|scared|danger/.test(q)) return `Go into a busy shop, hotel lobby or restaurant now and stay where people are.${place ? ` ${place.name} is ${dist(place.meters)} away.` : ""} If you're in danger, call ${n.police}.`;
   if (/hurt|hospital|doctor|bleed|sick/.test(q)) return `If it's serious, call ${n.ambulance} for an ambulance now.${driveHere() ? ` ${hospitalLine()}` : hospital ? ` The nearest hospital is ${hospital.name}, ${dist(hospital.meters)} away.` : ""}`;
   if (/pharmac|medicine|drug ?store/.test(q)) return pharmacy ? `${pharmacy.name} is ${dist(pharmacy.meters)} away and open 24 hours.` : "I don't have a 24-hour pharmacy saved near you.";
@@ -423,8 +429,10 @@ function ask(question) {
       return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
     }
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
-    const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer using ONLY the facts below. Copy names and numbers exactly.
-If the facts don't cover it, say "I don't have that saved. In an emergency, call ${police()}." At most 3 short steps, plain words.${pick ? `\nRecommend ${pick.name} first.` : ""}
+    const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer from the FACTS below.
+Place names, phone numbers, distances and areas must come from the FACTS only: copy them exactly and never make one up.
+If the question is about staying safe while traveling and the FACTS don't cover it, give short general advice and begin with "In general:".
+Only if it has nothing to do with her safety or trip, say "I don't have that saved. In an emergency, call ${police()}." At most 3 short steps, plain words. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
 FACTS
 ${facts()}
 EARLIER

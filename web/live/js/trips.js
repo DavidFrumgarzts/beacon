@@ -89,4 +89,6 @@ export function rerouteTrip() {
 }
 // The areas that can text her people (Beacon's list + hers). Police-data zones are separate: zonesAround().
 export const areasNow = (city) => ringsNow(city);
+// Every area of the night, whatever the hour now: what Ask Beacon lists when she asks which areas to avoid.
+export const areasAllNight = (city) => areasFor(city, null, myAreas(), TEAM_AREAS, researchedAreas(city));
 export const tripGraph = () => savedGraph();
