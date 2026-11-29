@@ -40,7 +40,9 @@ export function addBaseMap(map) {
     if (layer) { try { map.removeLayer(layer); } catch { /* already gone */ } }
     layer = L.tileLayer(CARTO, { maxZoom: 19, attribution: CARTO_CREDIT, className: "carto", carto: true }).addTo(map);
   };
-  const fail = () => { if (!ready) { broken = true; pictures(); } };
+  // A map that was already taken down (every screen change makes a new one) must not count as a failure:
+  // closing it loses its WebGL context on purpose, and that used to switch every later map to the pictures.
+  const fail = () => { if (!gone && !ready) { broken = true; pictures(); } };
   loadVectorMap().then((ok) => {
     if (gone) return;
     if (!ok || broken) return pictures();
@@ -50,7 +52,7 @@ export function addBaseMap(map) {
       gl.once("load", () => { ready = true; clearTimeout(timer); map.getContainer().classList.add("vector-map"); });
       // Only the style itself failing is fatal; one slow or missing tile or font is not (it used to drop the whole map).
       gl.on("error", (e) => { if (!e?.sourceId && !e?.tile) fail(); });
-      gl.getCanvas().addEventListener("webglcontextlost", () => { ready = false; fail(); });
+      gl.getCanvas().addEventListener("webglcontextlost", () => { if (gone) return; ready = false; fail(); });
       timer = setTimeout(fail, 20000); // nothing after 20 s: the pictures instead
     } catch { fail(); }
   });
