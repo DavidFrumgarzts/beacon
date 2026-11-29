@@ -193,6 +193,18 @@ function drawMap(shown, way = null) {
   const at = where();
   map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 2, maxZoom: 19 });
   map.attributionControl.setPrefix(false); // no "Leaflet" and flag before the map credit; the data credit stays
+  // The map credit waits behind a small "i" button (tap to show, tap again to hide), so the map stays clean.
+  const credit = map.attributionControl.getContainer();
+  credit.hidden = true;
+  const CreditButton = L.Control.extend({ onAdd() {
+    const b = L.DomUtil.create("button", "creditbtn");
+    Object.assign(b, { type: "button", textContent: "i" });
+    b.setAttribute("aria-label", "Map credits"); b.setAttribute("aria-expanded", "false");
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick = () => { credit.hidden = !credit.hidden; b.setAttribute("aria-expanded", String(!credit.hidden)); };
+    return b;
+  } });
+  new CreditButton({ position: "bottomleft" }).addTo(map);
   L.control.zoom({ position: "bottomright" }).addTo(map); // shown on desktop only (live.css)
   new ResizeObserver(() => map?.invalidateSize()).observe($("#map")); // the layout changes size at 900 px
   if (!at) map.setView([25, 0], 2); // no position yet: the world, until the phone says where you are
