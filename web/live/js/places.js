@@ -69,15 +69,20 @@ export async function placesAround(at) {
     try { localStorage.setItem(KEY, JSON.stringify({ center: at, savedAt: Date.now(), places })); } catch { /* storage full: keep going */ }
     return places;
   } catch {
-    if (cached?.places?.length) return cached.places; // offline or servers busy: the last saved list
+    // Offline or servers busy: the last saved list, unless it's from another city.
+    if (cached?.places?.length && meters(cached.center, at) < FAR) return cached.places;
     return meters(at, MANHATTAN) < 15000 ? STARTER : []; // the hand-made list only covers Manhattan
   }
 }
 
+// Saved places further than this aren't "near you": they are from the last city, kept on the device until the
+// new city's places arrive. Beacon never sends her to a hospital in the city she left.
+export const FAR = 50000;
 // The nearest open place to get help: police or hospital first (always open), else a 24-hour pharmacy.
 export function nearest(places, at, kinds = ["police", "hospital", "pharmacy"]) {
   return places
     .filter((p) => kinds.includes(p.kind) && p.open24h)
     .map((p) => ({ ...p, meters: meters(at, p) }))
+    .filter((p) => p.meters < FAR)
     .sort((a, b) => a.meters - b.meters)[0] || null;
 }
