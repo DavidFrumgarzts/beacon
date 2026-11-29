@@ -27,6 +27,7 @@ web/appcheck-config.js
 # Firebase config files (download with the Firebase CLI; see the build prompt)
 ios/Beacon/GoogleService-Info.plist
 ios/Beacon/BeaconAI-Info.plist
+ios/Beacon/GoogleMaps-Info.plist
 web/firebase-config.json
 
 # Firebase emulator logs
