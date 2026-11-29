@@ -11,3 +11,4 @@ Pure logic: no UIKit, no Firebase, no AI. Each file is a port of the Android fil
 - `AskBeaconPrompt.swift`: the facts handed to the model. `AskBeaconRules.swift`: answers with no AI at all.
 - `CheckInMessage.swift`, `PhoneNumber.swift` (also `Names.join`), `TrustedContact.swift`, `LapaMapProjection.swift` (also `Heading`).
 - `Incident/`: the contracts and the state machine.
+- `Booking.swift`: "Check your hotel": the AI prompt, reading its answer, a plain reading without AI, the hospital warning, and whether the hotel is in an area to avoid. `EmergencyNumbers.swift`: police and ambulance numbers by country (the phone's country first, then the booking's).

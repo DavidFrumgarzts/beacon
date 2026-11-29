@@ -8,3 +8,4 @@ One folder per feature.
 | `Ask/` | Ask Beacon chat, answered from the saved pack | hybrid AI, rules as fallback |
 | `Sos/` | Write the SOS, open Messages, the active screen | hybrid AI + Messages + Firestore |
 | `CheckIn/` | "I'm OK" text to family, location optional | Messages |
+| `Booking/` | Check your hotel: paste a booking or try the sample; the nearest hospital and the drive, the area check, the numbers. Also the trip step in setup | on-device AI (cloud only for the sample), rules as fallback, MapKit |

@@ -12,6 +12,8 @@ struct HomeSheet: View {
     var onPolice: () -> Void
     var onSos: () -> Void
     var onEditContacts: () -> Void
+    var hotel: HotelCardText? = nil    // "Traveling? Check your hotel", or her saved hotel (Features/Booking)
+    var onHotel: () -> Void = {}
     var maxHeight: CGFloat = .infinity   // with very large text the sheet scrolls instead of covering the whole map
 
     var body: some View {
@@ -51,6 +53,8 @@ struct HomeSheet: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Shows why this place")
             }
+
+            if let hotel { HotelCard(text: hotel, action: onHotel) }
 
             HStack(spacing: BeaconSpacing.cards) {
                 quick("I'm OK", "checkmark", BeaconColors.green, hint: "Texts your contacts that you're OK", onImOk)

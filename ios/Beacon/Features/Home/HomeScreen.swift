@@ -17,6 +17,8 @@ struct HomeScreen: View {
     @State private var checkIn: ComposeRequest?
     @State private var zoneBuzz = 0      // haptic triggers
     @State private var okTaps = 0
+    @State private var showBooking = false
+    @State private var hotel = HotelCardText.now()
 
     var body: some View {
         let pack = packs.pack
@@ -48,11 +50,13 @@ struct HomeScreen: View {
                           onPolice: { if TestMode.isOn { popup = TestMode.wouldCall(pack.police) } else { AppServices.dial(pack.police) } },
                           onSos: { incident.startSos(method: .sosButton) },
                           onEditContacts: onEditContacts,
+                          hotel: hotel, onHotel: { showBooking = true },
                           maxHeight: geo.size.height * 0.68)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { sheetHeight = $0 })
             }
         }
-        .onAppear { location.start(for: "home") }
+        .onAppear { location.start(for: "home"); hotel = HotelCardText.now() }
+        .navigationDestination(isPresented: $showBooking) { BookingScreen(onBack: { showBooking = false }) }
         .onDisappear { location.stop(for: "home") }
         // Walking toward a red zone? Buzz once (ApproachDetector decides when) and the banner shows.
         .onChange(of: location.lastFix) {
