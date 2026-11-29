@@ -503,7 +503,7 @@ function sent({ status, count } = {}, fallback = "", addWords = false) {
   app.innerHTML = `<div class="screen center focus" style="text-align:center">
     <h1>${reached ? `Your SOS reached ${count === 1 ? "1 person" : `${count} people`}` : status === "waiting" ? "Your SOS is waiting for signal" : "Send your SOS as a text"}</h1>
     <p class="small">${reached ? "Their phones showed your message and where you are." : status === "waiting" ? "Beacon sends the alert by itself as soon as there's a connection. A text may get through sooner:" : "Nobody has turned on Beacon alerts yet, so send it as a text:"}</p>
-    <a class="btn ${reached ? "quiet" : ""}" href="${esc(fallback)}" style="display:grid;place-items:center;text-decoration:none">${reached ? "Also send as a text" : "Send as a text"}</a>
+    ${reached ? "" : `<a class="btn" href="${esc(fallback)}" style="display:grid;place-items:center;text-decoration:none">Send as a text</a>`}
     <a class="btn red" href="tel:${police()}" style="display:grid;place-items:center;text-decoration:none">Call ${police()}</a>
     ${addWords ? '<button class="btn quiet" id="words">Add what\'s happening</button>' : ""}
     ${place ? `<button class="outline" id="go" style="width:100%;text-align:left"><i class="dot big" style="background:${KIND_COLOR[place.kind]}"></i><div><div class="label">Walk to ${esc(place.name)}</div><p class="small">${dist(place.meters)}, open 24 hours</p></div></button>` : ""}
