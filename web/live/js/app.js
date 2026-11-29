@@ -15,6 +15,7 @@ import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, areasAllN
 import { drawExtras, drawAreas } from "./routemap.js";
 import { researchedAreas, areaState } from "./areasearch.js";
 import { areaLines } from "../../js/areas.js";
+import { holdButton } from "./holdbutton.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
 import { addBaseMap, loadVectorMap } from "./basemap.js";
@@ -152,7 +153,7 @@ function home(highlight = null, way = null) {
              : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`}
       ${hotelCard()}
       <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><button id="scan">${icon.camera}Scan</button><a href="tel:${police()}">${icon.phone}${police()}</a></div>
-      <button class="btn red" id="sos">SOS</button>
+      <button class="btn red hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself."><span>Hold for SOS</span></button>
       <div class="foot small"><span>Goes to ${esc(joinNames(store.contacts.map((c) => c.name)))}</span><button class="link small" id="edit">Edit</button></div>
     </div>`;
   drawMap(shown, way);
@@ -163,7 +164,7 @@ function home(highlight = null, way = null) {
   const okText = `${store.name || "I"} ${store.name ? "is" : "am"} OK · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : ""}`;
   $("#ok").href = smsLink(store.contacts.map((c) => c.phone), okText);
   $("#scan").onclick = openScan;
-  $("#sos").onclick = () => sos();
+  holdButton($("#sos"), sosNow);
   $("#edit").onclick = setup;
   $("#hotel").onclick = () => bookingScreen(app, { back: () => home(), backIcon: icon.back });
 }
@@ -484,16 +485,29 @@ Note: "${text}"`, { feature: "sos" });
   }
 }
 
-function sent({ status, count } = {}, fallback = "") {
+// Hold for SOS: the alert goes by itself, with where she is, the moment the hold completes. No typing first:
+// she can add what's happening afterwards (a second alert with her words).
+async function sosNow() {
+  const who = store.name || "Your contact", people = store.contacts;
+  const message = `${who} needs help${inCity()}. Call ${who} now. If there is no answer, call ${police()}.`;
+  const map = here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : "";
+  app.innerHTML = `<div class="screen center focus" style="text-align:center"><h1>Sending your SOS…</h1><a class="btn red" href="tel:${police()}" style="display:grid;place-items:center;text-decoration:none">Call ${police()}</a></div>`;
+  const r = await sendAlert("sos", { message, lat: here.at?.lat, lng: here.at?.lng });
+  sent(r, smsLink(people.map((c) => c.phone), message + map), true);
+}
+
+function sent({ status, count } = {}, fallback = "", addWords = false) {
   const place = helpPlace(), reached = status === "sent" && count > 0;
   app.innerHTML = `<div class="screen center focus" style="text-align:center">
     <h1>${reached ? `Your SOS reached ${count === 1 ? "1 person" : `${count} people`}` : status === "waiting" ? "Your SOS is waiting for signal" : "Send your SOS as a text"}</h1>
     <p class="small">${reached ? "Their phones showed your message and where you are." : status === "waiting" ? "Beacon sends the alert by itself as soon as there's a connection. A text may get through sooner:" : "Nobody has turned on Beacon alerts yet, so send it as a text:"}</p>
     <a class="btn ${reached ? "quiet" : ""}" href="${esc(fallback)}" style="display:grid;place-items:center;text-decoration:none">${reached ? "Also send as a text" : "Send as a text"}</a>
     <a class="btn red" href="tel:${police()}" style="display:grid;place-items:center;text-decoration:none">Call ${police()}</a>
+    ${addWords ? '<button class="btn quiet" id="words">Add what\'s happening</button>' : ""}
     ${place ? `<button class="outline" id="go" style="width:100%;text-align:left"><i class="dot big" style="background:${KIND_COLOR[place.kind]}"></i><div><div class="label">Walk to ${esc(place.name)}</div><p class="small">${dist(place.meters)}, open 24 hours</p></div></button>` : ""}
     <div class="grow"></div><button class="link" id="back">Back to the map</button></div>`;
   $("#go")?.addEventListener("click", () => home(place.name));
+  $("#words")?.addEventListener("click", () => sos());
   $("#back").onclick = () => home();
 }
 

@@ -126,3 +126,8 @@ button.card { width: 100%; text-align: left; }
 }
 .onb .btn.red.onb-demo { font-size: 17px; }
 .onb-answer p:not(.small) { font-size: 14px; line-height: 20px; }
+/* Hold for SOS: a darker fill grows from the left while she holds (holdbutton.js). */
+.btn.hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn.hold::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.25); transform: scaleX(0); transform-origin: left; }
+.btn.hold.holding::before { transform: scaleX(1); transition: transform var(--hold, 1500ms) linear; }
+.btn.hold span { position: relative; }
