@@ -8,7 +8,7 @@ const FILES = ["/", "/index.html", "/styles.css",
   "/js/firebase.js", "/js/messages.js", "/js/situation.js", "/js/incident.js", "/js/html.js", "/js/router.js", "/js/walkroute.js", "/js/areas.js", "/js/arearesearch.js", "/js/alerts.js", "/js/unsafe.js", "/js/crimedata.js",
   "/js/trip.js", "/js/booking.js", "/js/seal.js", "/js/checkin.js", "/js/familyask.js", "/js/onboarding.js", "/js/prompts.js", "/js/family.js", "/js/familydata.js", "/js/familyalerts.js",
   "/js/familymap.js", "/js/summary.js", "/js/timeline.js", "/js/demo.js", "/js/scan.js", "/js/scams.js", "/js/cityscams.js", "/js/emergency.js",
-  "/icons/mark.svg", "/icons/icon.svg", "/manifest.webmanifest", "/fixtures/demo-incident.json", "/fixtures/rio-lapa-pack.json"];
+  "/icons/mark.svg", "/icons/icon.svg", "/manifest.webmanifest", "/family.webmanifest", "/fixtures/demo-incident.json", "/fixtures/rio-lapa-pack.json"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(
