@@ -23,9 +23,10 @@ let graph = null;
 const savedGraph = () => (graph ??= (() => { const s = localStorage.getItem(GRAPH); try { return s ? unpack(s) : null; } catch { return null; } })());
 
 // Finds a named place near `near` ([lat,lng]) with OpenStreetMap's Nominatim. Returns {name, at} or null.
-export async function findPlace(name, near, city = "") {
+// nearOnly: only places inside the box around her (for text that only might be a place).
+export async function findPlace(name, near, city = "", nearOnly = false) {
   const d = 0.25, vb = `${near[1] - d},${near[0] + d},${near[1] + d},${near[0] - d}`;
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&viewbox=${vb}&q=${encodeURIComponent(city ? `${name}, ${city}` : name)}`;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&viewbox=${vb}${nearOnly ? "&bounded=1" : ""}&q=${encodeURIComponent(nearOnly || !city ? name : `${name}, ${city}`)}`;
   try {
     const hit = (await (await fetch(url, { signal: AbortSignal.timeout(10000) })).json())[0];
     return hit ? { name: hit.name || name, at: [+hit.lat, +hit.lon] } : null;

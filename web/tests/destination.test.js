@@ -18,3 +18,16 @@ describe("destinationFrom: an address typed into Ask Beacon", () => {
     expect(destinationFrom("I think I'm being followed")).toBeNull();
   });
 });
+
+describe("destinationFrom: more ways people ask for a route", () => {
+  it("understands everyday wording", () => {
+    expect(destinationFrom("how to get to Navy Pier")).toBe("Navy Pier");
+    expect(destinationFrom("I want to go to Willis Tower")).toBe("Willis Tower");
+    expect(destinationFrom("where is the Art Institute?")).toBe("Art Institute");
+    expect(destinationFrom("walk me to Union Station")).toBe("Union Station");
+  });
+  it("still leaves help questions alone", () => {
+    expect(destinationFrom("where is the nearest hospital")).toBeNull();
+    expect(destinationFrom("show me the areas to avoid")).toBeNull();
+  });
+});
