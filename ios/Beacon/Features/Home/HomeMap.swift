@@ -4,18 +4,22 @@ import SwiftUI
 // The real street map on Home (Apple Maps), with the pack's zones drawn on it (green / yellow / red),
 // the places to get help as badges, and a green dot where you are. Zones and places are drawn by
 // Beacon from the saved pack, so they still show when the street tiles are not loaded.
+// Apple's own places (shops, restaurants, hotels, sights, stations) show with their names; tapping one, or one
+// of Beacon's badges, asks for the walk there (`onPlace`).
 struct HomeMap: View {
     var pack: SafetyPack
     var you: GeoPoint?
     var topCovered: CGFloat = 0         // the Ask bar (and anything under it) and the Dynamic Island: the map runs under them
     var bottomCovered: CGFloat          // height hidden by the bar, the card over it and the home indicator, so "you" stay in view
     var shown: SafePlace? = nil         // a place to get help she asked to see: ringed in yellow, in view together with her
+    var onPlace: (String, GeoPoint) -> Void = { _, _ in }   // she tapped a named place on the map
     @State private var camera: MapCameraPosition = .automatic
+    @State private var tapped: MapFeature?   // Apple's place under her finger; handled and cleared at once
     @State private var followed = false
     @EnvironmentObject private var city: CityService   // Any city: researched areas, police data, the safe walk
 
     var body: some View {
-        Map(position: $camera) {
+        Map(position: $camera, selection: $tapped) {
             ForEach(Array(pack.zones.enumerated()), id: \.offset) { _, zone in
                 MapPolygon(coordinates: zone.polygon.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) })
                     .foregroundStyle(color(zone.level).opacity(0.18))
@@ -29,9 +33,10 @@ struct HomeMap: View {
             CityMapLayer(researched: city.researchedNow(hour: Clock.hour), police: city.policeShown(here: you), walk: city.walk) { city.selected = $0 }
             ForEach(Array(helpPlaces.enumerated()), id: \.offset) { _, place in
                 Annotation(place.name, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng)) {
-                    PlaceBadge(kind: place.kind, size: 28)
+                    Button { onPlace(place.name, place.point) } label: { PlaceBadge(kind: place.kind, size: 28) }
+                        .buttonStyle(.plain)
                         .accessibilityLabel("\(place.name), \(place.kind)")
-                        .accessibilityAddTraits(.isImage)
+                        .accessibilityHint("Shows the walk there")
                 }
             }
             if let shown {
@@ -43,7 +48,13 @@ struct HomeMap: View {
                 Annotation("You", coordinate: CLLocationCoordinate2D(latitude: you.lat, longitude: you.lng)) { YouDot().accessibilityLabel("Your location") }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(pointsOfInterest: .all))
+        .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }   // not cities, rivers or hills
+        .onChange(of: tapped) {
+            guard let place = tapped else { return }
+            tapped = nil
+            if let name = Destination.tappedName(place.title) { onPlace(name, GeoPoint(lat: place.coordinate.latitude, lng: place.coordinate.longitude)) }
+        }
         .safeAreaPadding(.top, topCovered)
         .safeAreaPadding(.bottom, bottomCovered)
         .onAppear { if let walk = city.walk { show(walk.path + walk.shortest) } else { recenter() } }

@@ -9,7 +9,7 @@ import app.homeward.features.safetypack.ZoneLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// NO AI, needs a connection: finds the place she typed into Ask Beacon and works out the walk there.
+// NO AI, needs a connection: finds the place she typed into Ask Beacon (or tapped on Home's map) and works out the walk there.
 // 1. The place: OpenStreetMap's search (Nominatim, device/MapSearch.kt), near where she is. The words she typed and
 //    the box around her are sent.
 // 2. The streets between her and the place: OpenStreetMap (Overpass, osmplaces/OsmPlacesFetcher.kt). Only the box is sent.
@@ -27,6 +27,20 @@ object WalkToFinder {
         fun search(words: String, nearOnly: Boolean) =
             runCatching { WalkTo.parsePlace(MapSearch.search(words, near = here, nearOnly = nearOnly), typed) }.onFailure { Log.w(TAG, "Place search failed: ${it.message}") }.getOrNull()
         search(typed, nearOnly = true) ?: if (quiet) null else search(if (city.isBlank()) typed else "$typed, $city", nearOnly = false)
+    }
+
+    // The named place under a tap on Home's map (TapPlace: Overpass, only the tapped point is sent), or null when
+    // there is none there or the map servers didn't answer.
+    suspend fun placeAt(tap: GeoPoint): FoundPlace? = withContext(Dispatchers.IO) {
+        OsmPlacesFetcher.ask(TapPlace.query(tap)) { TapPlace.read(it) }?.let { TapPlace.nearest(it, tap) }
+    }
+
+    // The walk to a place whose name and spot are already known (tapped on Home's map, or a place to get help):
+    // no name lookup. Returns null when it worked (the walk is in `last`), or the sentence to say when it didn't.
+    suspend fun walkTo(from: GeoPoint, place: FoundPlace, pack: SafetyPack): String? {
+        val far = from.metersTo(place.at).toInt()
+        if (far > WalkTo.MAX_WALK_M) return WalkTo.tooFar(place, far)
+        return route(from, place, pack)
     }
 
     // Works out the walk and keeps it for the map. Returns null when it worked, or the sentence to say when it didn't.
