@@ -65,10 +65,9 @@ final class DestinationTests: XCTestCase {
         XCTAssertNil(Destination.tappedName(nil))
         XCTAssertNil(Destination.tappedName("  "))
         let here = GeoPoint(lat: 41.896, lng: -87.635), near = GeoPoint(lat: 41.8917, lng: -87.6086), far = GeoPoint(lat: 41.9742, lng: -87.9073)
-        XCTAssertNil(Destination.tapProblem(name: "Navy Pier", from: here, to: near, online: true))
-        XCTAssertEqual(Destination.tapProblem(name: "Navy Pier", from: nil, to: near, online: true), Destination.noLocation)
-        XCTAssertEqual(Destination.tapProblem(name: "Navy Pier", from: here, to: near, online: false), Destination.offline)
-        XCTAssertEqual(Destination.tapProblem(name: "O'Hare", from: here, to: far, online: true),
+        XCTAssertNil(Destination.tapProblem(name: "Navy Pier", from: here, to: near))
+        XCTAssertEqual(Destination.tapProblem(name: "Navy Pier", from: nil, to: near), Destination.noLocation)
+        XCTAssertEqual(Destination.tapProblem(name: "O'Hare", from: here, to: far),
                        Destination.tooFar("O'Hare", metres: Int(here.meters(to: far))))
     }
 
