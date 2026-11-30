@@ -59,9 +59,9 @@ On a wide screen the same pages are laid out for a computer (Figma "Beacon live 
 
 ## How it uses Firebase AI Logic (hybrid)
 
-`js/ai.js` makes every model with Firebase AI Logic's hybrid API, with a mode per feature: `PREFER_ON_DEVICE` for everyday answers, `ONLY_ON_DEVICE` for private things, `ONLY_IN_CLOUD` for city research. The full map, the reasons and the judges' steps are in the [main README](../README.md#how-beacon-uses-hybrid-ai). Every AI answer carries a badge, **On this computer** or **Cloud**, taken from the answer's `inferenceSource`. No badge means no AI was used.
+`js/ai.js` makes every model with Firebase AI Logic's hybrid API, with a mode per feature: `PREFER_ON_DEVICE` for everyday answers, `ONLY_ON_DEVICE` for private things, `ONLY_IN_CLOUD` for city research. The modes are in the [main README](../README.md#hybrid-ai-on-web-and-android), along with the [judges' steps](../README.md#for-judges-see-hybrid-ai-in-action). The **On this computer** or **Cloud** badge on hybrid answers comes from `inferenceSource`. Online, Ask Beacon tries live search (the `askBeacon` Cloud Function) before hybrid inference. Those answers have their own **Cloud** badge. Plain rules don't get an AI badge.
 
-The cloud side is a second Firebase project with no billing account (Gemini Developer API, free tier). Copy `ai-config.example.js` to `ai-config.js` and paste that project's web app config; it is git-ignored and uploaded with the site. Without it every AI feature uses its plain rules.
+The cloud side uses a second Firebase project with the Gemini Developer API. Copy `ai-config.example.js` to `ai-config.js` and paste that project's web app config; it is git-ignored and uploaded with the site. Without it, hybrid AI features use plain rules. Live search and area research can still work online.
 
 AI is called on events only (a question, a new update), never on a timer.
 

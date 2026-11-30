@@ -1,87 +1,171 @@
 # Beacon
 
-**Safety help that still works when your signal doesn't.** Beacon gets your phone ready while you have Wi-Fi, so it keeps you safe when you don't. Built for #BuildHybridAI 2026 (Firebase AI Logic).
+**Cloud AI prepares you while you have Wi-Fi. On-device AI helps when your signal is gone.**
 
-**Try it:** https://homeward-6999c.web.app (desktop Chrome, no sign-up).
+Beacon is a travel safety app built around **Firebase AI Logic hybrid inference**. It helps a frightened traveler know what to do, tell family what's happening and ask someone nearby for help, with as few decisions as possible. **iPhone is our lead app and has the most features. Beacon also has web and Android apps.** Built for #BuildHybridAI 2026.
+
+**iPhone, our lead app:** [build guide](ios/README.md) · **Web:** [try it now](https://homeward-6999c.web.app) (desktop Chrome, no sign-up) · **Android:** [build steps](#android)
+
+![Beacon's eight AI jobs across all its apps, grouped by AI mode (device first, device only or cloud only), with a backup for each](docs/devpost/0-iphone-night.png)
+
+## Why Beacon needs hybrid AI
+
+A traveler may need help most when there's no signal. Cloud AI can research a new city, but it can't help offline. On-device AI can help offline, but it can't look up what's happening in that city. **Safety needs both, in the right order.**
+
+![Cloud AI prepares on Wi-Fi, the device saves the facts, and on-device AI helps with no signal](docs/devpost/1-hybrid-over-time.png)
+
+- **At 2 PM, on hotel Wi-Fi, the cloud prepares.** Firebase AI Logic finds scams to watch for, and a Cloud Function with Google Search finds areas to avoid. On iPhone and web, Beacon saves both on the device.
+- **At 2 AM, with no signal, the device helps.** With Firebase AI Logic hybrid inference, a supported iPhone can answer questions using those saved areas. It can also make the SOS message clearer. Saved scams power the iPhone's offline scam check, which uses rules. If there's no model, plain rules and messages take over.
+- **Private AI jobs never use a cloud model.** Check-in answers, real booking emails, the family's SOS summary and the iPhone's Safe Walk note run only on a device. If there's no model, plain rules or templates take over. ([What this does and doesn't cover](#what-privacy-means-here))
+- **You can see where AI ran.** When the app shows an "On device" or "Cloud" badge for a Firebase AI Logic answer, it comes from the SDK's response.
 
 **Who it's for:** travelers, and the people at home who worry about them.
 
-**Prepare online, rely on it offline:** while there's Wi-Fi, the cloud model fills the phone with what a city needs (scams, areas to avoid, the way to help). With no signal, the on-device model answers from that. Private things, like her location, never go to a cloud model.
+After the army, our teammate David's sister went to India with no plan, no local numbers and often no signal. Nothing happened, but if it had, she couldn't have reached anyone. Beacon is for that moment, for her and for her family at home.
 
-![What the cloud prepares, what the device answers, what never leaves the device](docs/hybrid-split.svg)
+> Find My shows your mom where you are. Beacon helps her understand what's happening and what to do.
 
-In one year the UK Foreign Office gave serious consular help to 17,058 British travelers abroad ([gov.uk, 2014/15](https://www.gov.uk/government/news/17000-british-nationals-abroad-supported-by-foreign-office-last-year), the latest year it states as one total).
+From April 2014 to March 2015, the UK Foreign Office gave serious consular help to 17,058 people ([gov.uk](https://www.gov.uk/government/news/17000-british-nationals-abroad-supported-by-foreign-office-last-year)). That covers many kinds of problems. It shows how many people need help abroad, not how many Beacon could have helped.
 
-After the army, my sister went to India with no plan, no local numbers and often no signal. Nothing happened,
-but if it had, she couldn't have reached anyone. Beacon is for that moment, for her and for the family at home.
+## Hybrid AI on iPhone
 
-> Find My tells your mom where you are. Beacon tells her what's happening and what to do.
+On iPhone, Firebase AI Logic connects **Apple's Foundation Models** on the device with **Gemini 3.5 Flash-Lite** in the cloud. The iPhone SDK has no `InferenceMode`. Beacon uses its hybrid, on-device and cloud models to offer the same three choices, and sets one for each job in [`AiModels.swift`](ios/Beacon/AI/AiModels.swift):
 
-Beacon is three native apps on one Firebase project: **Android**, **iOS** and **Web** (desktop Chrome). The code package (`app.homeward`) and the Firebase project id still carry the project's first name, `homeward`.
+```swift
+switch mode {
+case .preferOnDevice: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel))
+case .onlyOnDevice:   .systemModel()
+case .onlyInCloud:    .geminiModel(name: cloudModel)
+}
+```
 
-## What it does
+That's a shortened version. [`AiFeatures.swift`](ios/Beacon/AI/AiFeatures.swift) lists each job's mode and reason. "How is she?" uses its own on-device-only function.
 
-- **Red-zone warnings on the walk home (offline):** the map buzzes when you head toward a red area at night, says why, and shows the nearest open place to get help. In Lapa, Rio, the map is an illustrated one; everywhere else it is a real street map.
-- **Ask Beacon (on-device AI, cloud fallback):** a chat that answers from the city's safety pack: "What's the police number?", "Is this area OK now?". It only uses saved facts and never guesses a phone number. With no AI at all, plain rules answer from the same facts.
-- **Hold for SOS:** hold the red button, say what's happening in a few words. The phone's AI rewrites them into one clear sentence; the app adds your location, the time, a map link and what to do. You check it, then it goes to your trusted contacts.
-- **Honest delivery:** the app says "Saved on your phone", "Sent to Mom" or "Mom knows", and only says "knows" when the message was reported delivered. With no signal the message waits on the phone and goes out when signal returns.
-- **While the SOS is on:** a checklist for your situation, one tap to call the local emergency number, the nearest open place, a phrase in the local language to show someone nearby, and location updates to your contacts (after 200 m or 5 minutes). "I'm safe now" ends it and tells them.
-- **Family view (web):** the SOS text carries a link. A contact opens it in a browser and follows the incident live: a map, how old the last position is, what happened, the local emergency numbers, and a short "what should I do?" written on their own computer.
-- **Safety pack (cloud):** Gemini with Google Search researches the city: police and ambulance numbers, your embassy, emergency phrases, and areas by time of night. Places to get help (police, hospitals, pharmacies, 24h gas stations) come from **OpenStreetMap**, so they're real, not AI guesses.
-- **Safety photos (on-device AI):** snap a taxi plate; the phone reads it offline and sends it to family when you're back online.
-
-## How Beacon uses hybrid AI
-
-Every AI answer in Beacon goes through **Firebase AI Logic's hybrid inference**: one call, and the SDK runs it on the device or in the cloud. Beacon picks the mode for each feature on purpose, and shows where each answer really ran.
-
-**The rule:** on the device by default, on the device only when it's private, in the cloud only when the task needs a big model.
-
-| Feature | Where in code (web) | Mode | Why |
+| On iPhone | Where the AI can run | Why | If AI can't answer |
 |---|---|---|---|
-| Ask Beacon | `web/live/js/app.js` | `PREFER_ON_DEVICE` | Must work with no signal; the cloud helps when the device has no model |
-| SOS message rewrite | `web/live/js/app.js` | `PREFER_ON_DEVICE` | Seconds matter and the signal may be gone |
-| Scam photo check | `web/live/js/scan.js` | `PREFER_ON_DEVICE`, with the photo | Works at the ATM with no data; the photo stays on the device when it can |
-| Check-in answer ("How is she?") | `web/live/js/answering.js` | `ONLY_ON_DEVICE` | Her location never goes to a cloud model |
-| Booking reader (real emails) | `web/live/js/bookingflow.js` | `ONLY_ON_DEVICE`, JSON schema | Emails stay on the device |
-| Booking reader (sample) | `web/live/js/bookingflow.js` | `PREFER_ON_DEVICE`, JSON schema | Made-up text, so the cloud may help |
-| Family summary | `web/js/summary.js` | `ONLY_ON_DEVICE` | Her location and updates stay on the family's computer |
-| Scams reported in a city | `web/live/js/city.js` | `ONLY_IN_CLOUD` | Needs a big model's knowledge; done once online, saved for offline |
-| Areas to avoid | `researchAreas` Cloud Function | Server, cloud | Reads several web sources; saved for offline |
+| **Ask Beacon:** safety questions | **iPhone first, then cloud** | It needs to work offline | Rules use saved facts |
+| **SOS message** | **iPhone first, then cloud** | There may be no signal. A plain message is ready before AI responds | Plain message |
+| **"How is she?"** | **iPhone only** | The answer includes her location | Plain facts |
+| **Real booking email** | **iPhone only**, with structured output | It shows where she's staying | Plain text parser |
+| **Safe Walk note** (when **More > Safe walk** uses Beacon's own router) | **iPhone only** | It describes her route | List of streets |
+| **Sample booking** | **iPhone first, then cloud** | The booking is made up | Plain text parser |
+| **City scams** | **Cloud only**, then saved for offline use | It needs a larger model's knowledge. Marked "not checked" | Scams already saved |
+| **Photo scam check** | **Cloud only** | The iPhone SDK can't give photos to Apple's on-device model | Describe it, and saved rules check it |
 
-The last two are the "prepare online, rely on it offline" half: the cloud fills the phone while there's Wi-Fi, and the on-device model answers from it later.
+- **Hybrid comes first, even online.** When a safety question needs AI, Ask Beacon on iPhone goes straight to Firebase AI Logic. Questions about areas to avoid in another named city try our search function first.
+- **The response says where it ran.** Beacon checks `rawResponse.modelVersion` to show "On device" or "Cloud". Results from rules say "No AI" or "Saved rules" when they have a badge.
+- **AI in Beacon** (More > AI in Beacon) lists every feature's mode and reason, whether Apple Intelligence is ready, and where the last 20 logged results came from. It doesn't save questions or answers.
+- **Code handles the facts.** On iPhone, the SOS prompt doesn't include her location, the emergency number or the family link. Code adds those afterwards. Code also picks from pre-written steps and chooses the nearest open place to get help. Place searches and walking routes don't use AI.
+- **More than chat.** The iPhone app also has Live Activities for SOS and Safe Walk, with the Dynamic Island, plus widgets, a Control Center control and app shortcuts. Opening SOS this way only takes you to the button. It doesn't send anything.
 
-How it's built (web, [`web/js/ai.js`](web/js/ai.js), about 180 lines):
+![A few words become a message for family, steps for the traveler and a phrase for someone nearby](docs/devpost/2-sos-three-outputs.png)
 
-- **One way to make a model:** `getGenerativeModel(getAI(app, { backend }), { mode, inCloudParams, onDeviceParams })`. There is no hand-made switch between device and cloud. The mode map is the `FEATURES` table at the top of the file.
-- **The badge is never guessed.** "On this computer" or "Cloud" under an answer comes from `result.response.inferenceSource`. No badge means Beacon's plain rules answered.
-- **The on-device model starts from a tap:** `initializeDeviceModel()` on the first tap, with a small progress line while Chrome downloads it. Nothing waits for it.
-- **More than text on the device:** the scam check sends the photo (`inlineData`, shrunk to a JPEG); the booking reader asks for JSON with a schema (`responseConstraint` on the device, `responseJsonSchema` in the cloud).
-- **Private means private:** `ONLY_ON_DEVICE` features make no model call at all when Chrome has no model; they use plain rules.
-- **Every feature works with no AI.** When no model answers, `askAi` returns null and the caller uses its plain rules.
-- **The cloud model's name comes from Remote Config** (`cloud_model`, default `gemini-3.5-flash-lite`).
-- **What the cloud costs:** the hybrid model's cloud side uses the Gemini Developer API's free tier, in a separate Firebase project used only for AI. One part is paid: researching the areas to avoid in a city uses Gemini with Google Search grounding, capped at 20 cities a day in the `researchAreas` Cloud Function.
-- **"AI in Beacon" screen** (Home > Edit > AI in Beacon): the on-device model's state, the last 20 answers with where each ran, and this mode map. Kept on the device; no question or answer is stored.
+## Hybrid AI on web and Android
 
-Android (`android/.../ai/AiModels.kt`) uses the same API with `OnDeviceConfig(mode = PREFER_ON_DEVICE)` (Gemini Nano through AICore); iOS (`ios/Beacon/AI/AiModels.swift`) uses `hybridModel(primary: .systemModel(), secondary: .geminiModel(...))` (Apple Foundation Models). Both read where the answer ran from the SDK's response, and both use the same free AI project for the cloud side, as a second Firebase app. One thing is not free: on the phones, researching a new city uses Gemini with Google Search, which has no free quota, so that single call stays on the main project's Agent Platform backend.
+| AI job | Web | Android |
+|---|---|---|
+| Ask Beacon | `PREFER_ON_DEVICE` when offline, or if live search can't answer | `PREFER_ON_DEVICE` |
+| SOS message | `PREFER_ON_DEVICE` (optional; holding SOS sends a fixed alert without AI) | `PREFER_ON_DEVICE` |
+| Photo check | `PREFER_ON_DEVICE` with the photo (on `/rio`) | `PREFER_ON_DEVICE` with the photo |
+| "How is she?", real booking emails and the family's SOS summary | `ONLY_ON_DEVICE` | Not on Android yet |
+| Red-area warning | Plain code | `PREFER_ON_DEVICE` |
+| Sample booking | `PREFER_ON_DEVICE` with structured output | Not on Android yet |
+| City scams | `ONLY_IN_CLOUD`, then saved for Ask Beacon (without a "not checked" label) | Cloud with Google Search through Firebase AI Logic, then saved |
 
-### For judges: see it run on your computer
+- **Web** ([`web/js/ai.js`](web/js/ai.js)): `getGenerativeModel` gets a `mode` for each job and connects Gemini Nano in Chrome with Gemini in the cloud. The **On this computer** or **Cloud** badge on hybrid answers comes from `inferenceSource`. A feature that isn't on the list gets `ONLY_ON_DEVICE`. The booking reader uses the same JSON schema on the device and in the cloud. `initializeDeviceModel()` runs on the first tap, which can start the model download, and Remote Config can change the cloud model.
+- **Android** ([`AiModels.kt`](android/app/src/main/java/app/homeward/ai/AiModels.kt)): `OnDeviceConfig(mode = PREFER_ON_DEVICE)` connects Gemini Nano through AICore with Gemini in the cloud, for text and photos. The badges for Ask Beacon, SOS and scans come from `inferenceSource`.
+- **The family's SOS summary** runs in their browser, for an SOS from iPhone or Android once it syncs. They see a pre-written version first. The AI version replaces it only if it passes checks in code ([`summary.js`](web/js/summary.js)).
 
-1. Open **https://homeward-6999c.web.app** in desktop Chrome (139 or later). No sign-up. Ask Beacon something: the answer is marked **Cloud**.
-2. Turn on Chrome's built-in model: in `chrome://flags` enable `#prompt-api-for-gemini-nano-multimodal-input` and `#prompt-api-for-gemini-nano`, then restart Chrome. (Chrome needs about 22 GB of free disk space for the model.)
-3. Open Beacon again and tap anywhere. A line at the bottom shows the model downloading. Or open **AI in Beacon** and press **Download the model**.
-4. When it says the model is ready, ask again: the answer is marked **On this computer**.
-5. Turn Wi-Fi off and ask again. It still answers, on this computer.
-6. Open **Edit > AI in Beacon** to see the last answers, where each one ran, and why each feature uses its mode.
+### How it works with live search
 
-On a phone:
+Google Search needs a connection, so it can't be part of an offline answer. Beacon uses it in these places, with daily limits on the two Cloud Functions:
 
-- **Android:** build and install with the three commands under [Android](#android) below (there is no Play Store listing). A phone with Gemini Nano (Pixel 9 or newer, recent Samsung flagships) answers on the device; other phones and the emulator answer from the cloud, and the badge says which.
-- **iOS:** build with Xcode as in [ios/README.md](ios/README.md) (there is no TestFlight build). An iPhone with Apple Intelligence answers on the device; the simulator can't run Apple's model, so it answers from the cloud.
-- Debug builds use App Check's debug provider: each install prints a token to register, as described under [App Check](#app-check-needed-before-any-cloud-ai-call-works). Until it is registered the cloud refuses, and the on-device model and the plain rules still answer.
+- **`researchAreas`** (all three apps) uses Gemini 3.8 Flash with Google Search to find areas to avoid. The server shares the results for up to 14 days. iPhone and web also save them on the device. At most 20 city searches can start each day.
+- **`askBeacon`** (web only) tries the same model and Google Search first when online. Each person gets up to 30 tries a day, with 100 in total. If it can't answer, **Firebase AI Logic hybrid inference takes over**, followed by plain rules.
+- **Android city packs and scams** use Google Search through Firebase AI Logic, without a daily limit of their own.
 
-**Seen on real hardware (Nov 28, 2026):** desktop Chrome 158 on a Mac, on the live site. Ask Beacon, the booking reader (JSON with the schema) and a photo of a sign were answered on the computer by Chrome's built-in model; city research was answered by the cloud. Android (emulator) and iOS (simulator) answered Ask Beacon from the cloud through the same free AI project, with the "Cloud" badge; neither has been seen answering on the device on a real phone yet.
+The two functions call Gemini from the server, not through Firebase AI Logic. **Ask Beacon on iPhone and Android never uses `askBeacon`. Except for city-area lookups, questions that need AI go straight to Firebase AI Logic hybrid inference, even online.**
 
-The model only rewrites or answers from text it is given. Phone numbers, places, coordinates and links come from the saved pack or from code, never from model output. See [ARCHITECTURE.md](ARCHITECTURE.md).
+## What hybrid AI makes possible
+
+- **Answers when there's no signal:** Ask Beacon tries the device first on iPhone and Android. On the web, it tries live search when online, and hybrid AI takes over offline. AI and rules can use saved facts. Web AI also uses general knowledge, and rules include fixed advice.
+- **Three kinds of help from a few words** (iPhone and Android): hybrid AI writes a clear message for family. After she taps Send, code shows steps to take and a phrase to show someone nearby. The phrase comes from the saved pack. When Beacon knows she's in another country, both apps show it in English.
+- **An answer for family without cloud AI:** family can ask "How is she?" if she uses Beacon on iPhone or the web. On-device AI or plain facts write the answer on **her** device when Beacon is open and connected.
+- **A clearer SOS for family:** for an SOS from iPhone or Android, a private browser link shows a map, the latest update and what to do once the SOS syncs. On-device AI in **their** browser can write the summary. On the main web app, an SOS sends an alert but doesn't open this live view.
+- **A private hotel check** (iPhone and web): on-device AI can read a real booking and find the hotel. Code then checks nearby hospitals and the drive there.
+
+![The family's question goes to her device, which writes the answer and locks it](docs/devpost/3-how-is-she.png)
+
+### Saved facts and code do the rest
+
+- **The city:** Beacon saves emergency numbers when known and places to get help. All three apps can save areas to avoid. If she saves a real booking or address on iPhone, Beacon can also research that city's areas before she gets there. In a new city, it needs a connection once to recognize where she is before it can use those areas offline. If iPhone or web doesn't know the local number, it shows 112.
+- **Walking routes:** most new routes start with a ready-made one. If it crosses an area to avoid, Beacon uses its own router to avoid it when possible. New routes need a connection. Only the web app can save streets for an offline way back.
+- **Message status:** Beacon shows what it knows about each alert or text. On iPhone, the traveler presses send in Messages, and iOS doesn't tell apps if a text was delivered.
+
+**Know the limits:**
+- Beacon can't send alerts without a connection. Some texts can go over a cell network without internet.
+- Near a border, or offline in a new country, Beacon may show the last country's emergency number. **Android's SOS uses her location and mobile network to choose the number, and uses 112 if it knows she has left the saved country but not which number to use. It can still use the saved pack's number within 100 km of that pack, or when her location is old or missing and the phone can't tell which country it's in.**
+- Android's city packs, including their numbers and phrases, come from Gemini with Google Search. They need checking before anyone relies on them.
+- A place to get help isn't guaranteed to be safe, and neither is an area that isn't marked.
+
+### What privacy means here
+
+"Only on device" means a private AI job never uses a cloud model. It doesn't mean Beacon never uses the internet:
+
+- If Ask Beacon uses cloud AI, it sends the question, saved facts and recent chat on all three apps. The facts can include nearby places and how far away they are. If the SOS message uses cloud AI, iPhone and Android send her name, how to refer to her and what she typed, without adding her location. The main web app sends her name, what she typed, the emergency number and her city when known, but not her exact location. If a photo check uses cloud AI, it sends the photo. Hybrid AI's cloud side uses the Gemini Developer API. On its free tier, Google may use what's sent to improve its products. Private AI jobs never use it.
+- Beacon sends location to map services to find places and routes. The hotel check sends the booking's address, or its city and country, to map search. Beacon also shares location with family during an SOS.
+- On iPhone, after she saves a real booking or address, Beacon sends its coordinates to a map service to find the city. It can then send the city and country to our area-research function, which can use cloud AI. That doesn't include the booking text or exact address.
+- Looking up a street name for a check-in also sends coordinates to a map service, but no cloud AI writes the answer.
+- Check-in answers are encrypted for the browser that asked, and regular saved updates (iPhone and web) are encrypted with a key in the family link. Anyone with the full link can open those updates. Firestore can't read either one. **Live SOS updates aren't encrypted this way.** People who open the family link can see them, with access controlled by Firestore rules.
+
+## Google technology, and how we worked around the limits
+
+**What we used:**
+- **AI:** Firebase AI Logic hybrid inference on all three apps, Gemini Nano in Chrome and through Android AICore, Gemini 3.5 Flash-Lite, Gemini 3.8 Flash with Google Search, and Gemini on Agent Platform with Google Search (Android).
+- **Firebase and Google Cloud:** App Check with reCAPTCHA Enterprise, Remote Config (web), Authentication, Firestore (with offline writes that sync later) and its Security Rules, Cloud Functions, Cloud Messaging, Hosting and Secret Manager.
+- **Other Google services:** Gmail API with Google Identity Services (web; only approved test accounts can connect for now), Google Maps links (locations on all three apps, driving on the web) and Google Fonts (web).
+
+| What got in the way | What we built |
+|---|---|
+| Google Search can't run offline, and our AI project returned a quota error for it | Search while online, save the results and use them offline later |
+| Gemini usually skipped the search when we asked for JSON right away | First, get a plain answer backed by web pages. Then turn it into JSON. Beacon keeps an area found by Search only if Google's search data links a page to a sentence naming it |
+| The Google Routes terms we checked on Nov 25 didn't fit our offline maps | Our own OpenStreetMap router, with Google Maps links for live driving on the web |
+| On iPhone, the SDK can't give photos to Apple's model | A clear cloud-only photo check, with saved rules for offline use |
+| The iPhone SDK has no `InferenceMode` | The SDK's hybrid, on-device and cloud models give us the same three choices, with one set for each job |
+| Search and hybrid AI needed different setups | Hybrid AI's cloud side has its own Firebase project. Google Search runs in Cloud Functions, or through Agent Platform for Android's city packs |
+| On-device AI only runs while the app is open on screen | Code, not AI, decides when to send safety alerts, so they don't need a model. This doesn't add background protection: Beacon still needs to be open |
+| Gmail is online, but bookings are private | The browser gets the email, and only on-device AI can read real bookings |
+
+## For judges: see hybrid AI in action
+
+**On iPhone** (our lead app): follow [ios/README.md](ios/README.md). You'll need `BeaconAI-Info.plist` from an AI project and a registered App Check debug token to use Firebase AI Logic's cloud side. Without that file, the app uses Apple's model directly, or plain rules, so **you won't see Firebase hybrid inference**. To run the on-device model on an iPhone, you need one with Apple Intelligence turned on.
+
+1. Ask Beacon a safety question and check the **On device** or **Cloud** badge.
+2. Open **More > AI in Beacon** to see each feature's mode and where recent results came from.
+3. Once Apple Intelligence is ready, turn on airplane mode (and turn off Wi-Fi), then ask again. [See what we've tested so far.](#what-weve-seen-working)
+
+**On the web** (no build needed):
+
+1. Open **https://homeward-6999c.web.app** in desktop Chrome 139 or later. Finish setup with a name and a contact (the test number +1 212 555 0100 works), and allow location. Don't tap **Text them the link**. Ask a safety question. While you're online, the badge usually says **Cloud** or **Cloud · searched the web**.
+2. In `chrome://flags`, turn on `#prompt-api-for-gemini-nano` and `#prompt-api-for-gemini-nano-multimodal-input`, then restart Chrome. The model needs about 22 GB of free space.
+3. Open Beacon again. Go to **More > AI in Beacon** and download the model if asked. Wait until it says the model is ready. If the screen doesn't update, go back and reopen it.
+4. Go back to the map. **Turn Wi-Fi off without closing Beacon**, then ask "What should I do if someone follows me?" The badge should say **On this computer**.
+5. Go back to **AI in Beacon** to see that answer in the list. Live search answers aren't in this list.
+6. Turn Wi-Fi back on. Finish setup at [`/rio`](https://homeward-6999c.web.app/rio) and try **Scan** with a photo. Or open [`/demo`](https://homeward-6999c.web.app/demo) to replay a made-up SOS on the family page. `/demo` doesn't send alerts or include "How is she?"
+
+**On Android:** follow the [build steps](#android). Phones with Gemini Nano (Pixel 9 or newer and recent Samsung flagships) can use on-device AI. The emulator uses the cloud.
+
+### What we've seen working
+
+| App | What we saw |
+|---|---|
+| **iPhone** (simulator on an Apple silicon Mac, Nov 29) | **On device:** the SDK reported this for two Ask Beacon answers, using the Mac's Apple model. An earlier check saw the simulator refuse that model, so results can vary. **Cloud:** city scams and a photo check |
+| **Web** (Chrome 158 on a Mac, Nov 28) | **On device:** Ask Beacon, the booking reader with JSON, and a photo of a sign. **Cloud:** city research. This was before we added live search to Ask Beacon |
+| **Android** (emulator) | **Cloud:** Ask Beacon. The emulator doesn't have Gemini Nano |
+
+We haven't yet seen on-device AI work on a real iPhone or Android phone. We also haven't tested the iPhone's private AI jobs ("How is she?", real bookings and the Safe Walk note) with Apple's model.
+
+For more on how the apps are built, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Repo layout
 
@@ -127,7 +211,7 @@ cd android && ./gradlew test assembleDebug
 - `android/app/google-services.json` must be on disk (Firebase console > Project settings > the Android app, package `app.homeward`). It is git-ignored.
 - On an emulator, debug builds run in **Test mode: no real SMS**: nothing is sent, and each text is shown as sent, then delivered, so the screens can be checked. Release builds always use the real sender.
 - On-device AI needs a phone with Gemini Nano (Pixel 9 or newer, recent Samsung flagships). Emulators have none and fall back to the cloud.
-- For cloud AI answers: `AI_API_KEY`, `AI_APP_ID` and `AI_PROJECT_ID` in `android/local.properties`, from the AI project's Android app (the Firebase project with no billing that Beacon uses only for AI). Each install prints an App Check debug token for that project in Logcat; register it there too. Without them the on-device model and the plain rules still answer.
+- For cloud AI answers: `AI_API_KEY`, `AI_APP_ID` and `AI_PROJECT_ID` in `android/local.properties`, from the AI project's Android app (the separate Firebase project Beacon uses for hybrid AI). Each install prints an App Check debug token for that project in Logcat; register it there too. Without them the on-device model and the plain rules still answer.
 - Optional: `CARTO_KEY=your_key` in `android/local.properties` for the Google Maps-like map style. Without it the app uses plain OpenStreetMap tiles.
 - A recorded walk for demos: `./docs/demo/play-route.sh` plays it into a running emulator.
 
@@ -151,21 +235,21 @@ App Check is enforced for Firebase AI Logic. The hosted web app needs nothing fr
 - iOS: the Xcode console, line `Firebase App Check debug token: ...`.
 - Web: Chrome's DevTools console on localhost, line `Firebase App Check debug token: ...`.
 
-Until a token is registered the apps still work: answers come from the plain rules and the SOS uses the plain sentence, marked "No AI".
+Until a token is registered, cloud calls are refused. The apps still work: the on-device model can answer if it's available. Otherwise, Ask Beacon uses plain rules and the SOS uses a plain message. Android uses debug tokens in every build for now.
 
 ## What the three apps share
 
 `shared/` holds the data shapes, the demo pack for Lapa, a demo incident, the prompt texts and nine files of test vectors. Each platform's unit tests run the vectors, so zones, the place picker, the messages and the incident state machine give the same answers everywhere.
 
-## Status (Nov 25, 2026)
+## Status (Nov 30, 2026)
 
-- **Android:** opening story, setup, safety pack, illustrated and street maps, red-zone warning, Ask Beacon, Hold for SOS with the incident engine, honest SMS delivery with an outbox, location updates, the family link, Firestore sync, "I'm OK", safety photos, police call. Checked on an emulator; not yet on a real phone.
-- **Web:** the traveler flow, the family view and `/demo`.
-- **iOS:** setup, Home on Apple Maps, Ask Beacon, SOS through Messages with Firestore sync, Family and alerts, areas to avoid and police red zones in any city, Safe Walk, hotel booking check, city scams and a scam photo check (photos go to cloud AI), the AI in Beacon log, Live Activities with the Dynamic Island, widgets, a Control Center control and app shortcuts. Built; not every part has been tested on a real iPhone or against live Firebase.
-- **Not built yet:** Android's Quick Settings tile, widget and Safe Walk; listening and safety checks (the state machine already handles them); the web trip planner.
-- **Needs real hardware to prove:** Gemini Nano on Android and the "On device" badge, real SMS sending and delivery reports, Apple's on-device model and the Messages composer on an iPhone.
+- **iPhone (our lead app):** Ask Beacon, SOS, family links and check-ins, areas to avoid, Safe Walk, the hotel check, city scams, the photo scam check and AI in Beacon. It also has Live Activities with the Dynamic Island, widgets, a Control Center control and app shortcuts. Not every part has been tested on a real iPhone or with live Firebase.
+- **Web:** the full traveler app, the family page, `/rio` and `/demo`. The main app no longer links to the photo scam check, but `/rio` still has it.
+- **Android:** setup, city packs, maps and walking routes, red-area warnings, Ask Beacon, SOS with text messages, location updates, the family link and scans. Tested on an emulator, not a real phone.
+- **Not built yet:** Android's "How is she?", booking reader and Safe Walk note, and listening or automatic safety checks.
+- **Needs a real phone to test:** on-device AI on iPhone and Android, Messages on iPhone, and sending texts on Android.
 
-The plan, what was verified and how, and what is still open are in [docs/specs/2026-11-25-beacon-full-app-plan.md](docs/specs/2026-11-25-beacon-full-app-plan.md).
+The [original plan](docs/specs/2026-11-25-beacon-full-app-plan.md) explains the early decisions, but its status is out of date.
 
 Design: Figma file "Beacon v2" (exported screens in `docs/beacon-demo/img/`). Team: David Frumgarzts (design), Alwis Lim and Julia (tech).
 

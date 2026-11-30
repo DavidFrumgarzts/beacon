@@ -11,6 +11,7 @@ import FoundationModels
 //                     can, and falls back to Gemini in the cloud. Used for everything that should
 //                     work with no signal: the SOS message and Ask Beacon. On-device input is text only.
 // 2. cloudResearch -> CLOUD ONLY, with Google Search. Builds a city's safety pack while there is wifi.
+//                     No iPhone screen uses it yet: area research uses the researchAreas Cloud Function.
 //
 // On-device inference only runs while the app is in the foreground, so nothing here is called from
 // the background; background decisions are plain rules.
@@ -114,8 +115,9 @@ enum AiModels {
     // Is Apple's on-device model ready on this iPhone?
     static var onDevice: OnDeviceStatus {
         #if targetEnvironment(simulator)
-        // The simulator says the model is available, but every request to it is refused
-        // ("Simulator is not supported"), so the hybrid model always falls back to the cloud here.
+        // Simulator results vary: an early check saw Apple's model refuse requests ("Simulator is not
+        // supported"), but on Nov 29 the SDK reported two on-device answers from the Mac's Apple model.
+        // It never counts as ready here, so on-device-only jobs that check this use their plain backups.
         return .simulator
         #else
         switch FirebaseAI.SystemLanguageModel.default.availability {

@@ -24,24 +24,26 @@ The layers talk only through the contracts in `features/incident/contracts/`. Th
 
 `Inactive -> SafetyCheckRequested -> SosActive -> Resolved`, and `Inactive -> SosActive` for confirmed triggers. The transitions are one pure function, `IncidentReducer.reduce(state, event, time)`.
 
-## How hybrid AI is split
+## How hybrid AI is split (Android)
+
+This table is for Android. iPhone has the most AI features: see `ios/Beacon/AI/AiFeatures.swift`. For the web, see `web/js/ai.js`. The [README](README.md) compares all three.
 
 | Job | Where it runs | File |
 |---|---|---|
 | Research a new city (numbers, embassy, zones) | **Cloud** (Gemini + Google Search) | `features/safetypack/SafetyPackBuilder.kt` |
 | Rewrite her words into the SOS sentence | **On device** (Gemini Nano), cloud fallback, plain template if both fail | `features/sos/SosMessageWriter.kt`, `SosPrompt.kt` |
 | Ask Beacon: answer a question from the saved pack | **On device**, cloud fallback | `features/ask/AskBeacon.kt`, `AskBeaconPrompt.kt` |
-| Read a safety photo (taxi plate) | **On device** | `features/safetyphoto/SafetyPhotoReader.kt` |
-| Explain a red zone | **On device** | `features/safetymap/ZoneWarningWriter.kt` |
+| Read a safety photo (taxi plate) | **On device first**, cloud fallback. Not used on any screen yet | `features/safetyphoto/SafetyPhotoReader.kt` |
+| Explain a red zone | **On device first**, cloud fallback | `features/safetymap/ZoneWarningWriter.kt` |
 | The incident state machine, when to send updates, which checklist, which phrase, delivery wording | **No AI**, plain logic, offline | `features/incident/` |
 | Research travel scams and fair prices for the pack (Reddit threads, forums, advisories) | **Cloud** (Gemini + Google Search) | `features/scancheck/ScamResearcher.kt`, `ScamResearchPrompt.kt` |
-| Scan check: read a photo of a board, meter, ticket or price | **On device**, cloud only after she agrees | `features/scancheck/ScanReader.kt` |
+| Scan check: read a photo of a board, meter, ticket or price | **On device first**, cloud fallback | `features/scancheck/ScanReader.kt` |
 | Scan check: Looks fair / Be careful / Walk away | **No AI**, numbers compared with the pack | `features/scancheck/ScanJudge.kt` |
 | Red zone ahead? Buzz now? Nearest open safe place? Push or SMS? | **No AI**, plain logic, offline | `ZoneChecker.kt`, `ApproachDetector.kt`, `SafePlacePicker.kt`, `ChannelChooser.kt` |
 | Map of the city | Downloaded once on wifi, then offline | `features/offlinemap/` |
 | Real places to get help (police, hospitals, pharmacies, gas stations) | OpenStreetMap, downloaded on wifi | `features/osmplaces/` |
 
-AI models are created in one place: `ai/AiModels.kt`. Every AI-written text carries an "On device", "Cloud" or "No AI" badge taken from the SDK's `inferenceSource` (`design/components/InferenceBadge.kt`).
+AI models are created in one place: `ai/AiModels.kt`. Ask Beacon and SOS carry an "On device", "Cloud" or "No AI" badge based on the SDK's `inferenceSource` (`design/components/InferenceBadge.kt`). Photo scans read by AI show "On device" or "Cloud".
 
 ## An SOS, step by step
 
@@ -56,7 +58,7 @@ Everything sent to contacts is also mirrored to Firestore by `features/sync/Inci
 
 ## Rules the code follows
 
-- The on-device AI only rewrites or classifies text it is given. Phone numbers, places, phrases, coordinates and links come from the saved pack or from code, never from model output. Every AI call has a non-AI fallback.
+- The on-device AI only rewrites or classifies text it is given. For an SOS, phone numbers, places, phrases, coordinates and links come from the saved pack or code, not the model that writes the SOS message. In city packs Android researches, Gemini with Google Search supplies the numbers, phrases and areas, so they need checking. Every AI call has a non-AI fallback.
 - She sees and can edit any AI-written message before it is sent. The one exception is the automatic alert after an unanswered urgent safety check, which uses a fixed template and no AI.
 - Exact location goes only to trusted contacts: during an active SOS, or in an "I'm OK" message when she turned that on. In the background, location is read only while a session she started is running.
 - "Sent" and "Delivered" are said only when the radio confirmed them.
