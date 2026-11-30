@@ -19,8 +19,7 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
   const body = () => {
     const v = s.verdict, w = v?.warning;
     return {
-      start: () => `<p>Take a photo of what's in front of you: a taxi offer, a ticket seller, a money changer, a sign. ${
-          !city ? "Beacon needs to know which city you're in first, so turn on location." : scams.length ? `Beacon checks it against ${scams.length} scams reported in ${esc(city)}.` : `Beacon is still looking up scams reported in ${esc(city)}.`}</p>
+      start: () => `<p>${!city ? "Turn on location first, so Beacon knows which city you're in." : "Take a photo of a taxi offer, a ticket seller, a money changer or a sign."}</p>
         <p class="small">${esc(status)}</p>
         <label class="btn file">Take a photo<input id="photo" type="file" accept="image/*" capture="environment" hidden></label>
         <button class="link left" id="type">Describe it instead</button>`,

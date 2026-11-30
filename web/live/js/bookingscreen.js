@@ -33,12 +33,11 @@ export function bookingScreen(app, { back, backIcon, skip = null, start = null }
       return `<div class="onb-pad stack">
         <div class="card">${tile(false).replace("✓", r.typed ? "⌂" : "✉")}<div><div class="label">${esc(b.hotel)}</div><p class="small">${esc(r.typed ? "The address you typed" : b.checkIn ? `${b.checkIn} to ${b.checkOut}` : [b.city, b.country].filter(Boolean).join(", "))}</p>${aiBadge(sourceLabel(r.aiSource))}</div></div>
         <div class="card">${tile(w.warn)}<div><div class="label">${esc(w.text)}</div><p class="small">${r.hospitals ? `${r.hospitals.length} hospitals within 60 km` : "Hospitals not checked yet"}${r.nearest ? ` · <a class="link" target="_blank" rel="noopener" href="${googleMapsLink(r.at, r.nearest.at)}">Drive there in Google Maps</a>` : ""}</p></div></div>
-        <p class="small">${r.sample ? "This was the sample, so nothing was saved." : "Saved on this phone, with the drive to the nearest hospital, so it works with no signal."} Hospitals and roads © OpenStreetMap contributors.</p>
+        ${r.sample ? '<p class="small">This was the sample, so nothing was saved.</p>' : ""}
         <div class="grow"></div><button class="btn" id="done">${skip ? "Next" : "Done"}</button><button class="btn quiet" id="again">Check another booking</button></div>`;
     },
     idle: () => `<img class="onb-img" src="img/onb-booking.png" alt="Map: the hotel, police and embassy inside a 30-minute drive, and no hospital">
       <div class="onb-pad stack"><h2>${skip ? "Traveling somewhere new?" : "Is there a hospital near your hotel?"}</h2>
-        <p>${skip ? "Let Beacon scan your booking and find what you'll need: the hospitals near your hotel, the drive to the nearest one and the local emergency numbers." : "Beacon finds your hotel, the hospitals around it and the drive to the nearest one, and saves it for no signal."}</p>
         <div class="grow"></div>
         <button class="btn" id="${s.gmail ? "gmail" : "sample"}">${s.gmail ? "Let Beacon find my bookings" : "Try a sample booking"}</button>
         ${s.paste ? `<textarea class="field" id="text" placeholder="Paste your booking confirmation"></textarea><button class="btn quiet" id="check">Check this booking</button>` : '<button class="btn quiet" id="paste">Add a booking myself</button>'}

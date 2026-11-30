@@ -53,11 +53,11 @@ export function onboarding(app, ctx) {
     };
     const a = asks[q];
     const body = a
-      ? `<div class="intro-text ask"><h1>${a.h}</h1><p>${a.p}</p></div>
+      ? `<div class="intro-text ask"><h1>${a.h}</h1></div>
          <div class="stay-choices ask"><form id="ask">${a.field}<p class="error" role="status">${esc(note)}</p><button class="btn">${a.btn}</button></form>
            ${q === "who" && picker ? '<button class="btn quiet" id="pick">Choose from contacts</button>' : ""}
            ${a.back ? '<button class="link" id="back">Back</button>' : ""}</div>`
-      : `<div class="intro-text ask"><h1>Your people</h1><p>They can ask how you are, and they hear first if something's off.</p></div>
+      : `<div class="intro-text ask"><h1>Your people</h1></div>
          <div class="stay-choices">
            ${store.contacts.map((c, i) => { const [t, col] = TINTS[i % 3]; return `<div class="card"><div class="tile" style="background:${t};color:${col};font-weight:600">${esc(c.name[0]?.toUpperCase())}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(shortPhone(c.phone))}</p></div><button class="link small" data-del="${i}">Remove</button></div>`; }).join("")}
            <div class="card col" id="family"><div class="label">Send ${esc(joinNames(store.contacts.map((c) => c.name)))} the Beacon Family app</div>
@@ -102,7 +102,7 @@ export function onboarding(app, ctx) {
   let typing = false;
   function stay() {
     app.innerHTML = page("", "#E7EEFF", "#C9D8FF", "5-stay", "The traveler arrives with a suitcase at a small hotel next to a house, under a map pin with a home on it.",
-      `<div class="intro-text"><h1>Where are<br>you staying?</h1><p>Your home or your hotel. Beacon saves the way back there and checks how far the nearest hospital is.</p></div>
+      `<div class="intro-text"><h1>Where are<br>you staying?</h1></div>
       <div class="stay-choices">${typing
         ? `<form id="addr"><input class="field" id="address" placeholder="Street and number, city, country" autocomplete="street-address" aria-label="Your address"><button class="btn">Save this address</button></form><button class="link" id="other">Use my email instead</button>`
         : `<button class="btn" id="mail">Find my hotel in my email</button><p class="small" id="mailnote">Beacon looks only for hotel bookings, and reads them on this device.</p><button class="btn quiet" id="type">Type my address</button>`}
@@ -131,7 +131,7 @@ export function onboarding(app, ctx) {
     if ($(".intro.ready")) { $("#rows").innerHTML = rows; $("#readyh").innerHTML = `Getting<br>${esc(name)} ready`; $("#go").textContent = `Start exploring${c.name ? ` ${c.name}` : ""}`; return; }
     app.innerHTML = page("ready", "#FFEBDA", "#FFD5AE", "7-city", "The traveler walks down a street with a hospital, a police station and a home, and a signpost pointing to each.",
       `<div class="intro-text"><h1 id="readyh">Getting<br>${esc(name)} ready</h1>
-        <p>${c.name ? "Saved on your phone, so it all works with no signal." : "Turn on location so Beacon knows which city you're in. You can start now; it fills in by itself."}</p></div>
+        ${c.name ? "" : "<p>Turn on location so Beacon knows which city you're in.</p>"}</div>
       <div class="stay-choices"><div class="ready-rows" id="rows" aria-live="polite">${rows}</div>
         <button class="btn" id="go">Start exploring${c.name ? ` ${esc(c.name)}` : ""}</button></div>`);
     $("#go").onclick = next;
