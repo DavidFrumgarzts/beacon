@@ -45,4 +45,7 @@ object NearbyFeed {
     }
 
     fun distance(meters: Int): String = if (meters < 1000) "$meters m" else "%.1f km".format(meters / 1000.0)
+
+    // For Home's place card: the same, but whole km from 10 km up. 8531900 -> "8,532 km", not "8531.9 km".
+    fun placeDistance(meters: Int): String = if (meters < 10_000) distance(meters) else "%,d km".format(java.util.Locale.US, Math.round(meters / 1000.0))
 }

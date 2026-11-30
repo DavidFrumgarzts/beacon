@@ -32,8 +32,10 @@ fun SafetyMapView(
     you: GeoPoint? = null,
     highlight: SafePlace? = null,
     interactive: Boolean = true,
-    // Pixels hidden by the bottom sheet. The map shifts up by half of it so "you" stay in view.
+    // Pixels hidden by Home's bottom bar (and the card over it) and by its top bar. The map's middle moves to the
+    // middle of what is left, so "you" and a fitted route stay in view.
     bottomCoveredPx: Int = 0,
+    topCoveredPx: Int = 0,
     highlightRing: Boolean = false, // the recommended place's yellow ring (blinks: Home toggles this)
     fit: List<GeoPoint>? = null,    // show all of these points, zoomed out as far as needed (city scale at most)
     onZoneTap: ((SafetyZone) -> Unit)? = null, // a tap on a zone or its label
@@ -53,19 +55,22 @@ fun SafetyMapView(
     }) { map ->
         map.setMultiTouchControls(interactive)
         map.isClickable = interactive
-        map.setMapCenterOffset(0, -bottomCoveredPx / 2)
+        map.setMapCenterOffset(0, (topCoveredPx - bottomCoveredPx) / 2)
         if (fit == null) {
             map.tag = null
             map.controller.setZoom(16.5)
             map.controller.setCenter(OsmPoint(center.lat, center.lng))
-        } else if (map.tag != fit) {
-            // Once per set of points, so the map doesn't jump back while she pans around the other city.
-            map.tag = fit
+        } else if (map.tag != Triple(fit, topCoveredPx, bottomCoveredPx)) {
+            // Once per set of points (and per size of the bars), so the map doesn't jump back while she pans around.
+            map.tag = Triple(fit, topCoveredPx, bottomCoveredPx)
             map.controller.setZoom(12.0)
             map.controller.setCenter(OsmPoint(center.lat, center.lng))
-            if (fit.size > 1) map.post { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(fit.map { OsmPoint(it.lat, it.lng) }).increaseByScale(1.5f), false, 0, fitMaxZoom, null) }
+            if (fit.size > 1) map.post {
+                val box = MapFit.box(fit, map.height, topCoveredPx, bottomCoveredPx)
+                map.zoomToBoundingBox(BoundingBox(box.north, box.east, box.south, box.west), false, 0, fitMaxZoom, null)
+            }
         }
-        map.overlays.clear() // map credit is drawn by HomeScreen, above the bottom sheet
+        map.overlays.clear() // map credit is drawn by HomeScreen, above the bottom bar
         zones.forEach { zone -> map.overlays.add(zoneShape(zone).apply { if (onZoneTap != null) setOnClickListener { _, _, _ -> onZoneTap(zone); true } }) }
         zones.filter { it.level != ZoneLevel.Safer }.forEach { zone ->
             map.overlays.add(zoneLabel(map, zone).apply { if (onZoneTap != null) setOnMarkerClickListener { _, _ -> onZoneTap(zone); true } })

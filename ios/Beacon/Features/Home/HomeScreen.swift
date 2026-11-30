@@ -1,12 +1,14 @@
 import SwiftUI
 
-// Home is the map: it follows you while Home is open, shows a red-zone alert on top (plus a buzz)
-// when you walk toward one, and has a bottom sheet with Ask Beacon, the nearest place to get help
-// and Hold for SOS. This file only wires the pieces together.
+// Home is the map, edge to edge, calm like a maps app (the same layout as web/live `home`): one "Ask Beacon
+// anything" bar on top, one dark bar at the bottom (Help, People, SOS, Scan, More). Everything else shows only
+// when asked for, in a card just over the bar: Help near you, More, or what the map is showing (a walk, a city
+// she looked up, a place to get help). The map follows her while Home is open, and a red-zone alert shows under
+// the Ask bar (plus a buzz) when she walks toward one. This file only wires the pieces together.
 struct HomeScreen: View {
     var onAsk: (String) -> Void
     var onEditContacts: () -> Void
-    var onFamily: (() -> Void)? = nil
+    var onFamily: () -> Void
     var onOpen: (Route) -> Void = { _ in }
     var visit: DeepLinkInbox.Visit? = nil   // a beacon:// link, a widget or a shortcut brought her here
 
@@ -15,8 +17,12 @@ struct HomeScreen: View {
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var incident: IncidentEngine
     @EnvironmentObject private var city: CityService
+    @ObservedObject private var network = AppServices.shared.network
     @State private var detector = ApproachDetector()
-    @State private var sheetHeight: CGFloat = 0
+    @State private var drawer: HomeDrawer?               // Help or More, open over the bar
+    @State private var shown: SafePlacePicker.Pick?      // the place to get help she asked to see on the map
+    @State private var topHeight: CGFloat = 0
+    @State private var dockHeight: CGFloat = HomeBar.height + HomeBar.sosRise
     @State private var popup: String?
     @State private var checkIn: ComposeRequest?
     @State private var zoneBuzz = 0      // haptic triggers
@@ -24,6 +30,8 @@ struct HomeScreen: View {
     @State private var looking = CityLookState.shared   // another city she asked Ask Beacon to show (CityLookMap.swift)
     @State private var showBooking = false
     @State private var hotel = HotelCardText.now()
+    @State private var pointing: DeepLink?
+    @State private var pointed: UUID?
 
     var body: some View {
         let pack = packs.pack
@@ -32,54 +40,80 @@ struct HomeScreen: View {
         let hour = Clock.hour
         let redZone = here.flatMap { ZoneChecker.redZoneAhead($0, zones: pack.zones + city.warningZones, hour: hour) }
         let place = here.flatMap { SafePlacePicker.pick(here: $0, places: help.safePlaces, hour: hour) }
+        let legend = MapLegend.items(pack: pack, city: city, here: here)
 
         // The map runs edge to edge (under the Dynamic Island and the home indicator); everything else
-        // stays inside the safe area. The map is told how much of it is covered, so "you" stay in view.
+        // stays inside the safe area. The map is told how much of it is covered, so "you" and a route stay in view.
         GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                if let look = looking.look {
-                    CityLookMap(look: look, topCovered: geo.safeAreaInsets.top + 80, bottomCovered: sheetHeight + geo.safeAreaInsets.bottom).ignoresSafeArea()
-                } else {
-                    HomeMap(pack: pack, you: here, topCovered: geo.safeAreaInsets.top, bottomCovered: sheetHeight + geo.safeAreaInsets.bottom).ignoresSafeArea()
-                }
-
-                VStack {
-                    if let redZone, let here {
-                        RedZoneBanner(zone: redZone, meters: Int(ZoneChecker.distanceToZone(here, redZone))) {
-                            popup = ([redZone.reasons.map { "• \($0)" }.joined(separator: "\n")] + (place.map { ["Go to: \($0.reason)"] } ?? [])).joined(separator: "\n\n")
-                        }
-                        .padding(16)
-                    }
+            let bottomGap: CGFloat = geo.safeAreaInsets.bottom > 0 ? 6 : 16
+            ZStack {
+                Group {
                     if let look = looking.look {
-                        CityLookCard(look: look) { looking.look = nil }.padding(.horizontal, 16).padding(.top, redZone == nil ? 16 : 0)
+                        CityLookMap(look: look, topCovered: geo.safeAreaInsets.top + topHeight, bottomCovered: dockHeight + geo.safeAreaInsets.bottom)
+                    } else {
+                        HomeMap(pack: pack, you: here, topCovered: geo.safeAreaInsets.top + topHeight, bottomCovered: dockHeight + geo.safeAreaInsets.bottom, shown: shown?.place)
                     }
-                    Spacer()
                 }
+                .ignoresSafeArea()
 
-                HomeSheet(pack: help, contactNames: Names.join(store.contacts.map(\.name)), place: place,
-                          onAsk: onAsk,
-                          onPlace: { popup = place?.reason ?? "No open place to get help is saved nearby." },
-                          onImOk: imOk,
-                          onPolice: { if TestMode.isOn { popup = TestMode.wouldCall(help.police) } else { AppServices.dial(help.police) } },
-                          onSos: { incident.startSos(method: .sosButton) },
-                          onEditContacts: onEditContacts, onFamily: onFamily,
-                          onOpen: onOpen,
-                          hotel: hotel, onHotel: { showBooking = true },
-                          maxHeight: geo.size.height * 0.68, walking: city.walk != nil, visit: visit)
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { sheetHeight = $0 })
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HomeAskBar { onAsk("") }
+                        if here == nil { HomeLocationHint(denied: location.status == .denied || location.status == .restricted) }
+                        if let redZone, let here {
+                            RedZoneBanner(zone: redZone, meters: Int(ZoneChecker.distanceToZone(here, redZone))) {
+                                popup = ([redZone.reasons.map { "• \($0)" }.joined(separator: "\n")] + (place.map { ["Go to: \($0.reason)"] } ?? [])).joined(separator: "\n\n")
+                            }
+                        } else if looking.look == nil, city.walk == nil, !legend.isEmpty {
+                            MapLegend(items: legend)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.top, 12)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { topHeight = $0 + 8 })
+
+                    Spacer(minLength: 12)
+
+                    VStack(spacing: HomeBar.sosRise + 8) {   // the card clears the SOS button, which stands above the bar
+                        card(help: help, place: place, here: here, maxHeight: geo.size.height * 0.58)
+                        HomeBar(open: drawer, pointAtSos: pointing == .sos,
+                                onTab: { tab in withAnimation(.easeOut(duration: 0.15)) { drawer = HomeDrawer.afterTap(tab, open: drawer) } },
+                                onPeople: onFamily,
+                                onScan: { onOpen(.scan) },
+                                onSos: { incident.startSos(method: .sosButton) })
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, bottomGap)
+                    // The map makes room for the bar and for the card about what it shows, not for Help or More:
+                    // opening one of those must not move the map.
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { if drawer == nil { dockHeight = $0 + (($0 > HomeBar.height + 40) ? 0 : HomeBar.sosRise) } })
+                }
             }
-            .cityOverlay(here: here, bannerShown: redZone != nil || looking.look != nil, bottomInset: sheetHeight)
+            .cityOverlay(here: here)
         }
         .onAppear { location.start(for: "home"); hotel = HotelCardText.now() }
         .onChange(of: city.hotel) { hotel = HotelCardText.now() }
         .onChange(of: showBooking) { hotel = HotelCardText.now() }
         .navigationDestination(isPresented: $showBooking) { BookingScreen(onBack: { showBooking = false }) }
         .onDisappear { location.stop(for: "home") }
-        // Close whatever covers Home, so "Hold for SOS" is in view.
+        // The city's scam list is looked up when Home shows and when the connection comes back, so it is
+        // saved before she needs it offline.
+        .task(id: network.isOnline) { await CityScamStore.shared.refresh(here: location.lastFix?.point, pack: packs.pack) }
+        // What she just asked the map to show takes the place over the bar.
+        .onChange(of: city.walk) { if city.walk != nil { drawer = nil; shown = nil } }
+        .onChange(of: looking.look) { if looking.look != nil { drawer = nil; shown = nil } }
+        // A link brought her here: close whatever covers Home, then ring the button it is about for a moment
+        // (SOS on the bar; I'm OK in Help). It only draws; she still holds or taps the button herself.
         .onChange(of: visit, initial: true) {
             guard visit != nil else { return }
             popup = nil; checkIn = nil; showBooking = false
             city.selected = nil; city.choosingWalk = false; city.walkProblem = nil
+        }
+        .task(id: visit) {
+            guard let visit, visit.id != pointed, visit.link == .sos || visit.link == .ok else { return }
+            pointed = visit.id
+            try? await Task.sleep(nanoseconds: 350_000_000) // once Home is back on screen
+            withAnimation { drawer = visit.link == .ok ? .help : nil; pointing = visit.link }
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            withAnimation { pointing = nil }
         }
         // Walking toward a red zone? Buzz once (ApproachDetector decides when) and the banner shows.
         .onChange(of: location.lastFix) {
@@ -96,9 +130,49 @@ struct HomeScreen: View {
         }
     }
 
+    // The one card over the bar: Help or More when she opened it; otherwise what the map is showing, if anything.
+    @ViewBuilder
+    private func card(help: SafetyPack, place: SafePlacePicker.Pick?, here: GeoPoint?, maxHeight: CGFloat) -> some View {
+        switch drawer {
+        case .help:
+            HomeDrawerCard(title: "Help near you", maxHeight: maxHeight, onClose: { drawer = nil }) {
+                HelpDrawer(place: place, knowsWhere: here != nil, police: help.police, pointAtOk: pointing == .ok,
+                           onPlace: { looking.look = nil; drawer = nil; shown = place },
+                           onImOk: imOk,
+                           onPolice: { if TestMode.isOn { popup = TestMode.wouldCall(help.police) } else { AppServices.dial(help.police) } })
+            }
+        case .more:
+            HomeDrawerCard(title: "More", maxHeight: maxHeight, onClose: { drawer = nil }) {
+                MoreDrawer(items: HomeMenu.more(savedHotel: BookingStore.saved?.booking.hotel, hasContacts: !store.contacts.isEmpty, planning: city.planning),
+                           busy: city.planning != nil, hotelNote: BookingStore.saved == nil ? nil : hotel.detail, onPick: pick)
+            }
+        case nil:
+            if let look = looking.look {
+                CityLookCard(look: look) { looking.look = nil }
+            } else if let walk = city.walk {
+                FitScroll(maxHeight: maxHeight) { RouteCard(walk: walk) { city.endWalk() } }
+                    .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
+            } else if let planning = city.planning {
+                PlanningCard(text: planning)
+            } else if let shown {
+                ShownPlaceCard(pick: shown) { self.shown = nil }
+            }
+        }
+    }
+
+    private func pick(_ row: HomeMenu.Row) {
+        switch row {
+        case .safeWalk: looking.look = nil; drawer = nil; city.choosingWalk = true   // a walk starts from where she is
+        case .hotel: showBooking = true
+        case .scams: onOpen(.cityScams)
+        case .ai: onOpen(.aiInBeacon)
+        case .contacts: onEditContacts()
+        }
+    }
+
     // "I'm OK": opens Messages with the calm text for every contact. In test mode, shows the text instead.
     private func imOk() {
-        guard !store.contacts.isEmpty else { popup = "Add someone first (Edit)."; return }
+        guard !store.contacts.isEmpty else { popup = "Add someone first (More, then Add who gets your SOS)."; return }
         let request = CheckIn.request(store: store, pack: city.help(packs.pack, at: location.lastFix?.point).pack, here: location.lastFix?.point)
         okTaps += 1
         if incident.testMode { popup = "\(TestMode.noTexts) The text would be:\n\n\(request.body)" }

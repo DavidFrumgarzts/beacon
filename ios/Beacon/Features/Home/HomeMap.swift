@@ -7,8 +7,9 @@ import SwiftUI
 struct HomeMap: View {
     var pack: SafetyPack
     var you: GeoPoint?
-    var topCovered: CGFloat = 0         // status bar / Dynamic Island: the map runs under it, edge to edge
-    var bottomCovered: CGFloat          // height hidden by the bottom sheet and home indicator, so "you" stay in view
+    var topCovered: CGFloat = 0         // the Ask bar (and anything under it) and the Dynamic Island: the map runs under them
+    var bottomCovered: CGFloat          // height hidden by the bar, the card over it and the home indicator, so "you" stay in view
+    var shown: SafePlace? = nil         // a place to get help she asked to see: ringed in yellow, in view together with her
     @State private var camera: MapCameraPosition = .automatic
     @State private var followed = false
     @EnvironmentObject private var city: CityService   // Any city: researched areas, police data, the safe walk
@@ -33,16 +34,22 @@ struct HomeMap: View {
                         .accessibilityAddTraits(.isImage)
                 }
             }
+            if let shown {
+                Annotation("", coordinate: CLLocationCoordinate2D(latitude: shown.lat, longitude: shown.lng)) {
+                    Circle().stroke(BeaconColors.yellow, lineWidth: 4).frame(width: 48, height: 48).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             if let you {
                 Annotation("You", coordinate: CLLocationCoordinate2D(latitude: you.lat, longitude: you.lng)) { YouDot().accessibilityLabel("Your location") }
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .safeAreaPadding(.top, topCovered + (city.walk == nil ? 0 : city.routeCardHeight))   // the route card covers the top while walking
+        .safeAreaPadding(.top, topCovered)
         .safeAreaPadding(.bottom, bottomCovered)
         .onAppear { if let walk = city.walk { show(walk.path + walk.shortest) } else { recenter() } }
         .onChange(of: you) { if !followed { recenter() } }
         .onChange(of: city.walk) { if let walk = city.walk { show(walk.path + walk.shortest) } }
+        .onChange(of: shown) { if let shown { show([[shown.lat, shown.lng]] + (you.map { [[$0.lat, $0.lng]] } ?? []), room: 1.7) } }
     }
 
     // The pack's places, and the closest few of each kind from OpenStreetMap.
@@ -59,13 +66,13 @@ struct HomeMap: View {
         camera = .region(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: 0.011, longitudeDelta: 0.011)))
     }
 
-    // Fits the whole walk on screen.
-    private func show(_ path: [[Double]]) {
+    // Fits the whole walk (or her and a place she asked to see) on screen.
+    private func show(_ path: [[Double]], room: Double = 1.2) {
         let lats = path.map { $0[0] }, lngs = path.map { $0[1] }
         guard let s = lats.min(), let n = lats.max(), let w = lngs.min(), let e = lngs.max() else { return }
         followed = true
         camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (s + n) / 2, longitude: (w + e) / 2),
-                                            span: MKCoordinateSpan(latitudeDelta: max(0.003, (n - s) * 1.2), longitudeDelta: max(0.003, (e - w) * 1.2))))
+                                            span: MKCoordinateSpan(latitudeDelta: max(0.003, (n - s) * room), longitudeDelta: max(0.003, (e - w) * room))))
     }
 
     private func center(of zone: SafetyZone) -> CLLocationCoordinate2D {

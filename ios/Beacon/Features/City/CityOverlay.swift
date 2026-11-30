@@ -1,13 +1,11 @@
 import MapKit
 import SwiftUI
 
-// Everything Any city puts over Home's map (Figma "City 01" and "City 04"): the legend at the top, the
-// "Safe walk" button just above the sheet, the route card while a walk is shown, and the two sheets (the area
-// she tapped, and where to walk). HomeScreen adds it with one line: `.cityOverlay(...)`.
+// What Any city adds to Home besides its drawings on the map: the two sheets (the area she tapped, and where
+// to walk) and the "Safe walk" problem alert. HomeScreen adds it with one line: `.cityOverlay(here:)`.
+// The route card and the way into the walk picker are on Home itself (the card over the bar, and More).
 struct CityOverlay: ViewModifier {
     var here: GeoPoint?
-    var bannerShown: Bool
-    var bottomInset: CGFloat
 
     @EnvironmentObject private var city: CityService
     @EnvironmentObject private var packs: PackStore
@@ -15,23 +13,6 @@ struct CityOverlay: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .top) {
-                VStack(spacing: 0) {
-                    if let walk = city.walk {
-                        RouteCard(walk: walk) { city.endWalk() }.padding(.horizontal, 16)
-                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { city.routeCardHeight = $0 + 16 })
-                    } else if !bannerShown, !legend.isEmpty {
-                        MapLegend(items: legend).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
-                    }
-                    Spacer(minLength: 0)
-                    if city.walk == nil {
-                        SafeWalkButton(planning: city.planning) { city.choosingWalk = true }
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.horizontal, 16).padding(.bottom, bottomInset + 12)
-                    }
-                }
-                .padding(.top, bannerShown ? 96 : 8)
-            }
             .onAppear { arrive() }
             .onChange(of: location.lastFix) { arrive() }
             // One sheet for both (two .sheet modifiers on one view can swallow each other).
@@ -69,29 +50,29 @@ struct CityOverlay: ViewModifier {
         guard let here = location.lastFix?.point else { return }
         city.arrive(at: here, online: AppServices.shared.network.isOnline)
     }
+}
+
+extension View {
+    func cityOverlay(here: GeoPoint?) -> some View {
+        modifier(CityOverlay(here: here))
+    }
+}
+
+// "Avoid at night · Careful · Police data": the small white legend under Home's Ask bar.
+struct MapLegend: View {
+    enum Item: String { case avoid = "Avoid at night", careful = "Careful", police = "Police data" }
+    var items: [Item]
 
     // Only what is on the map now gets a legend entry.
-    private var legend: [MapLegend.Item] {
+    @MainActor static func items(pack: SafetyPack, city: CityService, here: GeoPoint?) -> [Item] {
         // The pack's zones count only in its own city (within 50 km), not when she is somewhere else.
-        let zones = packs.pack.zones.filter { zone in here.map { ZoneChecker.distanceToZone($0, zone) < CityPlaces.far } ?? true }
-        var items: [MapLegend.Item] = []
+        let zones = pack.zones.filter { zone in here.map { ZoneChecker.distanceToZone($0, zone) < CityPlaces.far } ?? true }
+        var items: [Item] = []
         if zones.contains(where: { $0.level == .avoid }) || !city.researchedNow(hour: Clock.hour).isEmpty { items.append(.avoid) }
         if zones.contains(where: { $0.level == .careful }) { items.append(.careful) }
         if !city.policeShown(here: here).isEmpty { items.append(.police) }
         return items
     }
-}
-
-extension View {
-    func cityOverlay(here: GeoPoint?, bannerShown: Bool, bottomInset: CGFloat) -> some View {
-        modifier(CityOverlay(here: here, bannerShown: bannerShown, bottomInset: bottomInset))
-    }
-}
-
-// "Avoid at night · Careful · Police data": the small white legend at the top of the map.
-struct MapLegend: View {
-    enum Item: String { case avoid = "Avoid at night", careful = "Careful", police = "Police data" }
-    var items: [Item]
 
     var body: some View {
         HStack(spacing: 12) {
@@ -103,7 +84,7 @@ struct MapLegend: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(BeaconColors.surface).clipShape(RoundedRectangle(cornerRadius: BeaconRadius.tile, style: .continuous))
+        .pictureBox(BeaconRadius.tile)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Map key: " + items.map(\.rawValue).joined(separator: ", "))
     }
@@ -118,28 +99,7 @@ struct MapLegend: View {
     }
 }
 
-// The white "Safe walk" capsule on the map, the way into the walk picker.
-struct SafeWalkButton: View {
-    var planning: String?
-    var action: () -> Void
-
-    var body: some View {
-        Button { if planning == nil { action() } } label: {
-            HStack(spacing: 8) {
-                if planning != nil { ProgressView().controlSize(.small).tint(BeaconColors.primary) }
-                else { Image(systemName: "location").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true) }
-                Text(planning ?? "Safe walk").style(.label, color: BeaconColors.primary).lineLimit(1)
-            }
-            .foregroundStyle(BeaconColors.primary)
-            .padding(.leading, 14).padding(.trailing, 16).frame(minHeight: BeaconSize.minTap)
-            .background(BeaconColors.surface).clipShape(Capsule()).contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Walk to a place around the areas to avoid")
-    }
-}
-
-// The card at the top of the map while a walk is shown (Figma "City 04"): time and distance, where to,
+// The card over Home's bar while a walk is shown (Figma "City 04"): time and distance, where to,
 // what it goes around, and how to walk it.
 struct RouteCard: View {
     var walk: CityService.Walk
@@ -185,6 +145,7 @@ struct RouteCard: View {
                 }
             }
         }
+        .pictureBox(BeaconRadius.card)
         .accessibilityElement(children: .contain)
     }
 

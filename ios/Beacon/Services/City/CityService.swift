@@ -57,7 +57,6 @@ final class CityService: ObservableObject {
     // Screen state shared by the map and its sheets: the area she tapped, and the "where to" picker.
     @Published var selected: AvoidArea?
     @Published var choosingWalk = false
-    @Published var routeCardHeight: CGFloat = 0     // how much of the map's top the route card covers
 
     private var graph: WalkRouter.Graph?
     private var lastArrive: GeoPoint?
