@@ -18,7 +18,8 @@ extension DeepLink {
 }
 
 // Decides what is on screen: setup on first launch, then Home (the map). The SOS screens cover
-// everything whenever an SOS is active, however it was started.
+// everything when an SOS starts, however it was started. From the SOS screen she can open the map (and the walk
+// to a place to get help); the SOS stays on, and Home's red "SOS on" bar brings the screen back.
 struct RootView: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var incident: IncidentEngine
@@ -67,8 +68,9 @@ struct RootView: View {
         // Debug builds: `-openScan YES` opens the scam check straight away (screenshots, demos).
         .task { if UserDefaults.standard.bool(forKey: "openScan") && path.isEmpty { path = [.scan] } }
         #endif
-        .fullScreenCover(isPresented: .constant(incident.view.phase == .sosActive || incident.view.phase == .resolved)) {
+        .fullScreenCover(isPresented: .constant(incident.view.phase == .resolved || (incident.view.phase == .sosActive && !incident.onMap))) {
             SosFlow()
         }
+        .onChange(of: incident.view.phase) { if incident.view.phase != .sosActive { incident.onMap = false } }
     }
 }

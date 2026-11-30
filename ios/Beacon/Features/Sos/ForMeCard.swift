@@ -6,6 +6,7 @@ import SwiftUI
 struct ForMeCard: View {
     var view: IncidentViewState
     var onCall: () -> Void
+    var onWalk: ((SafePlacePicker.Pick) -> Void)? = nil   // she tapped the place: the map opens with the walk there
     @State private var showAll = false
     @State private var wouldCall: String?   // test mode: the number that would have been dialed
 
@@ -17,6 +18,7 @@ struct ForMeCard: View {
             }
             .accessibilityHint(view.testMode ? "Test mode: shows the number instead of calling" : "Opens the phone to call \(view.emergencyNumber)")
             if let pick = view.suggestedPlace {
+                Button { onWalk?(pick) } label: {
                 HStack(spacing: 14) {
                     PlaceBadge(kind: pick.place.kind, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
@@ -24,11 +26,15 @@ struct ForMeCard: View {
                         Text("\(NearbyFeed.distance(pick.meters)), \(pick.place.open24h ? "open 24 hours" : "open now")").style(.small).monospacedDigit()
                     }
                     Spacer(minLength: 0)
+                    if onWalk != nil { Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold)).foregroundStyle(BeaconColors.primary) }
                 }
                 .padding(.horizontal, 18).padding(.vertical, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pictureBox(BeaconRadius.card)
                 .accessibilityElement(children: .combine)
+                }
+                .buttonStyle(.plain).disabled(onWalk == nil)
+                .accessibilityHint(onWalk == nil ? "" : "Shows the way on the map")
             }
             if !view.forMe.isEmpty {
                 WhiteCard(padding: 18) {

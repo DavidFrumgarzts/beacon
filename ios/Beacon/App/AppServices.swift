@@ -58,7 +58,7 @@ final class AppServices: ObservableObject {
     // In test mode it never dials: the screens show "Test mode: would call …" instead (TestMode.swift),
     // and this guard makes sure nothing slips through.
     static func dial(_ number: String) {
-        guard !TestMode.isOn else { return }
+        guard !TestMode.isOn, !TestMode.noCalls else { return }
         let digits = number.filter { $0.isNumber || $0 == "+" }
         if let url = URL(string: "tel:\(digits)") { UIApplication.shared.open(url) }
     }
@@ -69,11 +69,15 @@ final class AppServices: ObservableObject {
 //   -demoSetup YES       skip setup with a made-up traveler ("Noa") and three made-up contacts
 //                        (US 555-01xx numbers, which are reserved for fiction and never reach a real person)
 //   -realTexts YES       on a real iPhone, turn test mode off: open Messages and the dialer for real (TestMode.swift)
+//   -noCalls YES         with -realTexts: never open the dialer (for filming). Both are remembered until set to NO
 @MainActor
 enum DebugLaunch {
     static func apply(to store: LocalStore) {
         #if DEBUG
         let args = UserDefaults.standard
+        // Remembered once given, so a build opened from the Home Screen behaves like the last launch from Xcode.
+        let given = args.volatileDomain(forName: UserDefaults.argumentDomain)
+        for key in ["realTexts", "noCalls"] where given[key] != nil { args.set(args.bool(forKey: key), forKey: key) }
         if args.bool(forKey: "resetBeacon") { store.reset() }
         if args.bool(forKey: "demoSetup") {
             store.profile = UserProfile(name: "Noa")

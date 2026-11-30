@@ -7,6 +7,9 @@ struct SosActiveScreen: View {
     @EnvironmentObject private var incident: IncidentEngine
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: IncidentSync
+    @EnvironmentObject private var city: CityService
+    @EnvironmentObject private var packs: PackStore
+    @EnvironmentObject private var location: LocationService
     @State private var confirmEnd = false
 
     var body: some View {
@@ -45,7 +48,7 @@ struct SosActiveScreen: View {
                     if !view.contactMessage.isEmpty {
                         WhiteCard(padding: 18) { Text(view.contactMessage).font(BeaconFonts.inter(15, weight: 400)).foregroundStyle(BeaconColors.text).lineSpacing(3).textSelection(.enabled) }
                     }
-                    ForMeCard(view: view) { incident.callEmergency() }
+                    ForMeCard(view: view, onCall: { incident.callEmergency() }, onWalk: walk)
                     if let phrase = view.showNearby {
                         WhiteCard {
                             Text("Show someone nearby").style(.label)
@@ -61,11 +64,33 @@ struct SosActiveScreen: View {
             .padding(.horizontal, BeaconSpacing.sheet).padding(.vertical, 16)
         }
         .scrollIndicators(.hidden)
+        // The map stays one tap away while the SOS is on.
+        .overlay(alignment: .topTrailing) {
+            if !ended {
+                Button { incident.onMap = true } label: {
+                    Image(systemName: "map").font(.system(size: 18, weight: .semibold)).foregroundStyle(BeaconColors.text)
+                        .frame(width: 44, height: 44).pictureBox(22)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Map")
+                .padding(.trailing, BeaconSpacing.sheet).padding(.top, 8)
+            }
+        }
         .confirmationDialog("End the SOS?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("Yes, I'm safe now") { incident.imOk() }
             Button("Keep the SOS on", role: .cancel) {}
         } message: {
             Text("\(sync.link == .off ? "Beacon" : "Location sharing stops, and Beacon") opens Messages so you can tell your contacts it is over.")
+        }
+    }
+
+    // "Walk to …": the map opens with the walk there, around the areas to avoid. The SOS stays on.
+    private func walk(_ pick: SafePlacePicker.Pick) {
+        let here = location.lastFix?.point ?? incident.view.lastFix?.point
+        CityLookState.shared.look = nil
+        incident.onMap = true
+        Task {
+            await city.showWay(to: pick.place.name, at: GeoPoint(lat: pick.place.lat, lng: pick.place.lng), from: here,
+                               packZones: packs.pack.zones, online: AppServices.shared.network.isOnline)
         }
     }
 

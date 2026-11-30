@@ -17,6 +17,7 @@ enum ComposeOutcome: Sendable { case sent, cancelled, failed }
 @MainActor
 final class IncidentEngine: ObservableObject {
     @Published private(set) var view = IncidentViewState()
+    @Published var onMap = false                            // she opened the map while the SOS stays on (RootView)
     @Published var compose: ComposeRequest?                 // set when Messages should open
     @Published var messages: MessagesPath = .notOpened      // what happened in Messages
     @Published var endedText: String?                       // the "SOS is over" text for contacts, once it has ended
