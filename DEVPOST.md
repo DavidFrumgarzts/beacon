@@ -34,7 +34,7 @@ The call button, nearby police station, three steps and Portuguese phrase put th
 | --- | --- |
 | ![Rio map with an area marked avoid at night](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/screenshots/01b-city-map-rua-dos-invalidos.png) | ![iPhone route to 5th police station with the area to avoid visible nearby](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/screenshots/02-being-followed-opens-police-route.png) |
 
-Beacon also offers Ask Beacon for questions grounded in saved city facts, walking routes around known areas to avoid when possible, scam checks, booking extraction, and a family “How is she?” request. Those features support the same incident journey: prepare relevant context, make the next action easier, and keep the family informed.
+Beacon also offers Ask Beacon for questions grounded in saved city facts, walking routes around known areas to avoid when possible, with an in-app walking map, scam checks, booking extraction, and a family “How is she?” request. Those features support the same incident journey: prepare relevant context, make the next action easier, and keep the family informed.
 
 ![Ask Beacon answering from saved Rio facts on iPhone](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/screenshots/08-ask-beacon-saved-facts.png)
 
