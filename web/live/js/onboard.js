@@ -5,6 +5,7 @@ import { nextStep, skipTo } from "../../js/onboarding.js";
 import { checkinLink } from "./answering.js";
 import { bookingScreen } from "./bookingscreen.js";
 import { intro } from "./intro.js";
+import { gmailAvailable } from "./gmail.js";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const TINTS = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(--amber)"], ["var(--green-tint)", "var(--green)"]];
@@ -79,10 +80,34 @@ export function onboarding(app, ctx) {
     },
   };
 
+  // "Where are you staying?" (Figma "05"): her home or her hotel, typed in, or found in her booking emails.
+  // Either way the check itself (map, hospitals, the drive) runs on the booking screen, then onboarding goes on.
+  let typing = false;
+  function stay() {
+    app.innerHTML = `<div class="intro stay" style="background:#E7EEFF"><section class="intro-page on" style="--shape:#C9D8FF">
+      <div class="intro-art" role="img" aria-label="The traveler arrives with a suitcase at a small hotel next to a house, under a map pin with a home on it.">
+        <i class="intro-shape tri"></i><i class="intro-shape arc"></i><i class="intro-shape blob"></i><i class="intro-dot a"></i><i class="intro-dot b"></i><i class="intro-dot c"></i>
+        <img class="intro-layer" src="img/intro/5-stay.webp" alt="" draggable="false"></div>
+      <div class="intro-text"><h1>Where are<br>you staying?</h1><p>Your home or your hotel. Beacon saves the way back there and checks how far the nearest hospital is.</p></div>
+      <div class="stay-choices">${typing
+        ? `<form id="addr"><input class="field" id="address" placeholder="Street and number, city, country" autocomplete="street-address" aria-label="Your address"><button class="btn">Save this address</button></form><button class="link" id="other">Use my email instead</button>`
+        : `<button class="btn" id="mail">Find my hotel in my email</button><p class="small" id="mailnote">Beacon looks only for hotel bookings, and reads them on this device.</p><button class="btn quiet" id="type">Type my address</button>`}
+        <button class="link" id="skipstay">Skip</button></div>
+    </section></div>`;
+    $("#skipstay").onclick = next;
+    const open = (start) => bookingScreen(app, { skip: next, back: next, start });
+    $("#type")?.addEventListener("click", () => { typing = true; stay(); $("#address").focus(); });
+    $("#other")?.addEventListener("click", () => { typing = false; stay(); });
+    $("#addr")?.addEventListener("submit", (e) => { e.preventDefault(); const a = $("#address").value.trim(); if (a) open({ address: a }); });
+    $("#mail")?.addEventListener("click", async () => open((await gmailAvailable()) ? { gmail: true } : null));
+    // Without Gmail set up on this site she can still paste a booking: say so on the button.
+    gmailAvailable().then((ok) => { if (!ok && $("#mail")) { $("#mail").textContent = "Add my hotel booking"; $("#mailnote").textContent = "Paste the confirmation email. Beacon reads it on this device."; } });
+  }
+
   function draw() {
     // The intro asks for her location on its first screen, and its last screen leads straight into adding people.
     if (step === "intro") return intro(app, { done: () => { adding = true; next(); }, skip: () => go(skipTo(step)), allowLocation });
-    if (step === "trip") return bookingScreen(app, { skip: next, back: next }); // "Traveling somewhere new?"
+    if (step === "trip") return stay(); // "Where are you staying?"
     app.innerHTML = `<div class="onb">${screens[step]()}</div>`;
     $("#skip")?.addEventListener("click", () => go(skipTo(step)));
     $("#go")?.addEventListener("click", () => {
