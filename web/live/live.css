@@ -4,6 +4,8 @@
 .leaflet-control-attribution { font-size: 9px; line-height: 1.4; }
 .leaflet-container .leaflet-control-attribution { background: rgba(255,255,255,.7); color: #5E6880; padding: 0 5px; }
 .leaflet-container { background: #E9EBEE; font-family: var(--body); }
+.leaflet-control-attribution[hidden] { display: none; }
+.leaflet-container .creditbtn { width: 24px; height: 24px; margin: 0 0 6px 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.85); color: #5E6880; font: 600 12px/24px var(--body); cursor: pointer; }
 .dot.big { width: 14px; height: 14px; }
 button.card { width: 100%; text-align: left; }
 .chat-top h2 { margin: 0; }
@@ -98,8 +100,9 @@ button.card { width: 100%; text-align: left; }
   /* Zoom bottom-right, the credit bottom-left */
   .mapwrap .leaflet-bottom.leaflet-right { left: 0; display: flex; justify-content: space-between; align-items: flex-end; }
   .mapwrap .leaflet-bottom.leaflet-right .leaflet-control { float: none; clear: none; }
-  .mapwrap .leaflet-control-attribution { order: -1; margin: 0 0 6px 24px; }
-  .mapwrap .leaflet-control-zoom { display: block; margin: 0 24px 24px 0; border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(16,26,51,.15); }
+  .mapwrap .leaflet-control-attribution { order: -1; margin: 0 0 8px 56px; }
+  .leaflet-container .creditbtn { margin: 0 0 6px 24px; }
+  .mapwrap .leaflet-control-zoom { display: block; margin: 0 24px 24px auto; border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(16,26,51,.15); }
   .mapwrap .leaflet-control-zoom a { width: 38px; height: 37px; font: 500 20px/37px var(--body); color: var(--ink); border-bottom-color: var(--line); }
   .side .chat-top:has(h2) { place-items: center start; min-height: 40px; padding-left: 40px; }
 
@@ -123,3 +126,33 @@ button.card { width: 100%; text-align: left; }
 }
 .onb .btn.red.onb-demo { font-size: 17px; }
 .onb-answer p:not(.small) { font-size: 14px; line-height: 20px; }
+/* Hold for SOS: a darker fill grows from the left while she holds (holdbutton.js). */
+.btn.hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn.hold::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.25); transform: scaleX(0); transform-origin: left; }
+.btn.hold.holding::before { transform: scaleX(1); transition: transform var(--hold, 1500ms) linear; }
+.btn.hold span { position: relative; }
+/* The globe (zoomed far out): Leaflet's flat drawings would not sit on it, so they fade out until she zooms back in. */
+.vector-map .leaflet-map-pane > .leaflet-pane:not(.leaflet-tile-pane) { transition: opacity .2s; }
+.vector-map.globe-view .leaflet-map-pane > .leaflet-pane:not(.leaflet-tile-pane) { opacity: 0; pointer-events: none; }
+/* The sky behind the globe: near-black with small stars (two star tiles of different sizes, so the pattern doesn't show). */
+#map.vector-map.globe-view { background-color: #04060B; background-image: radial-gradient(circle at 82px 38px, rgba(255,255,255,0.35) 1.1px, transparent 1.7000000000000002px),
+  radial-gradient(circle at 12px 18px, rgba(255,255,255,0.9) 0.8px, transparent 1.4px),
+  radial-gradient(circle at 149px 14px, rgba(255,255,255,0.7) 0.6px, transparent 1.2px),
+  radial-gradient(circle at 22px 111px, rgba(255,255,255,0.35) 0.6px, transparent 1.2px),
+  radial-gradient(circle at 61px 23px, rgba(255,255,255,0.35) 0.6px, transparent 1.2px),
+  radial-gradient(circle at 211px 144px, rgba(255,255,255,0.9) 0.6px, transparent 1.2px),
+  radial-gradient(circle at 161px 160px, rgba(255,255,255,0.9) 1.1px, transparent 1.7000000000000002px),
+  radial-gradient(circle at 149px 101px, rgba(255,255,255,0.9) 0.6px, transparent 1.2px),
+  radial-gradient(circle at 11px 142px, rgba(255,255,255,0.7) 0.8px, transparent 1.4px),
+  radial-gradient(circle at 107px 36px, rgba(255,255,255,0.9) 1.1px, transparent 1.7000000000000002px),
+  radial-gradient(circle at 78px 143px, rgba(255,255,255,0.7) 0.6px, transparent 1.2px),
+  radial-gradient(circle at 148px 146px, rgba(255,255,255,0.7) 0.8px, transparent 1.4px),
+  radial-gradient(circle at 24px 140px, rgba(255,255,255,0.9) 1.1px, transparent 1.7000000000000002px),
+  radial-gradient(circle at 15px 158px, rgba(255,255,255,0.7) 0.8px, transparent 1.4px),
+  radial-gradient(circle at 348px 272px, rgba(255,255,255,0.35) 1.5px, transparent 2.1px),
+  radial-gradient(circle at 238px 299px, rgba(255,255,255,0.35) 1.5px, transparent 2.1px),
+  radial-gradient(circle at 153px 127px, rgba(255,255,255,0.7) 1.2px, transparent 1.7999999999999998px),
+  radial-gradient(circle at 41px 294px, rgba(255,255,255,0.5) 1.5px, transparent 2.1px),
+  radial-gradient(circle at 175px 229px, rgba(255,255,255,0.5) 1.2px, transparent 1.7999999999999998px),
+  radial-gradient(circle at 60px 262px, rgba(255,255,255,0.35) 1.2px, transparent 1.7999999999999998px),
+  radial-gradient(circle at 175px 77px, rgba(255,255,255,0.35) 1.5px, transparent 2.1px); background-size: 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 370px 370px, 370px 370px, 370px 370px, 370px 370px, 370px 370px, 370px 370px, 370px 370px; }

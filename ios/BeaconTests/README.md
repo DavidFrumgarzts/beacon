@@ -9,3 +9,4 @@ Unit tests for the pure logic. They run inside the app on the simulator and read
 - `IncidentViewTests.swift`: what the SOS screens are given; the saved incident has the shared schema's fields.
 - `ScamCheckTests.swift`: the scam check's prompt, reading the model's pick, the no-AI word match, feature modes, the AI log, photo shrinking.
 - `AssetsInSyncTests.swift`: the map pictures match `docs/design/landmarks/`.
+- `AreaLookupTests.swift`: another city's areas to avoid: which city a question names (the website's cases), small shapes, the 20 km rule, reading the server's answer, the wording.

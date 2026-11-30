@@ -9,6 +9,7 @@ import app.homeward.features.safetypack.SafePlace
 import app.homeward.features.safetypack.SafetyZone
 import app.homeward.features.safetypack.ZoneLevel
 import app.homeward.features.offlinemap.MapStyle
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -17,6 +18,7 @@ import org.osmdroid.util.GeoPoint as OsmPoint
 
 // A real map (Google Maps-like style, see offlinemap/MapStyle.kt; works offline once saved) with the pack's zones drawn on it (green / yellow / red),
 // your position, and optionally a highlighted safe place. Used full-screen and as the Home preview.
+// With `fit` (another city's areas, cityareas/) the map shows those points instead of following `center`.
 @Composable
 fun SafetyMapView(
     center: GeoPoint,
@@ -28,6 +30,8 @@ fun SafetyMapView(
     // Pixels hidden by the bottom sheet. The map shifts up by half of it so "you" stay in view.
     bottomCoveredPx: Int = 0,
     highlightRing: Boolean = false, // the recommended place's yellow ring (blinks: Home toggles this)
+    fit: List<GeoPoint>? = null,    // show all of these points, zoomed out as far as needed (city scale at most)
+    onZoneTap: ((SafetyZone) -> Unit)? = null, // a tap on a zone or its label
 ) {
     AndroidView(modifier = modifier, factory = { ctx ->
         MapView(ctx).apply {
@@ -37,12 +41,23 @@ fun SafetyMapView(
     }) { map ->
         map.setMultiTouchControls(interactive)
         map.isClickable = interactive
-        map.controller.setZoom(16.5)
         map.setMapCenterOffset(0, -bottomCoveredPx / 2)
-        map.controller.setCenter(OsmPoint(center.lat, center.lng))
+        if (fit == null) {
+            map.tag = null
+            map.controller.setZoom(16.5)
+            map.controller.setCenter(OsmPoint(center.lat, center.lng))
+        } else if (map.tag != fit) {
+            // Once per set of points, so the map doesn't jump back while she pans around the other city.
+            map.tag = fit
+            map.controller.setZoom(12.0)
+            map.controller.setCenter(OsmPoint(center.lat, center.lng))
+            if (fit.size > 1) map.post { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(fit.map { OsmPoint(it.lat, it.lng) }).increaseByScale(1.5f), false, 0, 14.0, null) }
+        }
         map.overlays.clear() // map credit is drawn by HomeScreen, above the bottom sheet
-        zones.forEach { map.overlays.add(zoneShape(it)) }
-        zones.filter { it.level != ZoneLevel.Safer }.forEach { map.overlays.add(zoneLabel(map, it)) }
+        zones.forEach { zone -> map.overlays.add(zoneShape(zone).apply { if (onZoneTap != null) setOnClickListener { _, _, _ -> onZoneTap(zone); true } }) }
+        zones.filter { it.level != ZoneLevel.Safer }.forEach { zone ->
+            map.overlays.add(zoneLabel(map, zone).apply { if (onZoneTap != null) setOnMarkerClickListener { _, _ -> onZoneTap(zone); true } })
+        }
         you?.let { map.overlays.add(pin(map, it, "You")) }
         highlight?.let {
             if (highlightRing) map.overlays.add(ring(it.lat, it.lng))

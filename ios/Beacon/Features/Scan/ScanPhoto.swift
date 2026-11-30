@@ -1,22 +1,20 @@
 import SwiftUI
 import UIKit
 
-// HYBRID AI with a photo: which saved scam (if any) the photo shows. Mode from AiMode ("scan" = prefer on
+// HYBRID AI with a photo: which saved scam (if any) the photo shows. Mode from AiFeatures.scan (prefer on
 // device, as on the web). When no model answers, or the answer isn't readable, it returns nil and the screen
 // asks her to say what she sees (plain rules over the same list).
 enum ScanPhoto {
-    static let feature = "scan"
-
     struct Result: Equatable, Sendable {
         var verdict: ScamVerdict
         var ranOnDevice: Bool
     }
 
     static func check(jpeg: Data, city: String, scams: [ScamWarning]) async -> Result? {
-        let mode = AiMode.of(feature)
-        guard let ai = try? await AiModels.askAboutImage(ScamCheck.matchPrompt(city: city, scams: scams), jpeg: jpeg, mode: mode),
+        let feature = AiFeatures.scan
+        guard let ai = try? await AiModels.askAboutImage(ScamCheck.matchPrompt(city: city, scams: scams), jpeg: jpeg, mode: feature.mode),
               let match = ScamCheck.readMatch(ai.text, scams: scams) else { return nil }
-        AiLog.record(feature: feature, source: AiMode.source(ranOnDevice: ai.ranOnDevice), mode: mode.rawValue)
+        AiLog.record(feature: feature.key, source: ai.source, mode: feature.mode.rawValue)
         return Result(verdict: ScamCheck.verdict(for: match), ranOnDevice: ai.ranOnDevice)
     }
 }

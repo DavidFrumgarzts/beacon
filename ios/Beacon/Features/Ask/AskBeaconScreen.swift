@@ -6,6 +6,8 @@ private struct ChatLine: Identifiable, Equatable {
     var fromYou: Bool
     var text: String
     var ranOnDevice: Bool? = nil
+    var look: CityLook? = nil     // another city's areas to avoid, looked up (not an AI answer): offers its map
+    var packCity = ""             // the pack the answer came from; "" when she wasn't in its city
 }
 
 // Chat with Beacon (Figma "08 Ask Beacon"): the cop at the top, your question in a blue bubble,
@@ -17,10 +19,12 @@ struct AskBeaconScreen: View {
 
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var city: CityService
     @Environment(\.dismiss) private var dismiss
     @State private var lines: [ChatLine] = []
     @State private var typed = ""
     @State private var thinking = false
+    @State private var lookingUp: String?  // "Looking up areas to avoid in Lisbon…", while that runs
     @State private var asked = 0          // haptic trigger: a question was sent
     @FocusState private var typing: Bool
 
@@ -37,11 +41,13 @@ struct AskBeaconScreen: View {
                         ForEach(lines) { line in
                             Group {
                                 if line.fromYou { QuestionBubble(text: line.text) }
-                                else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, city: packs.pack.city) }
+                                else if let look = line.look { CityLookAnswer(text: line.text, look: look) { CityLookState.shared.look = look; dismiss() } }
+                                else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, packCity: line.packCity) }
                             }
                             .id(line.id)
                         }
-                        if thinking { ThinkingCard().id("thinking") }
+                        if let lookingUp { CityLookWaiting(text: lookingUp).id("thinking") }
+                        else if thinking { ThinkingCard().id("thinking") }
                         if lines.isEmpty && !thinking {
                             QuickPickChips(options: ["Is this area OK now?", "Where can I get help?", "I think I'm being followed"]) { ask($0) }.padding(.top, 8)
                         }
@@ -52,6 +58,7 @@ struct AskBeaconScreen: View {
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: lines) { withAnimation { proxy.scrollTo(lines.last?.id, anchor: .bottom) } }
+                .onChange(of: lookingUp) { if lookingUp != nil { withAnimation { proxy.scrollTo("thinking", anchor: .bottom) } } }
                 // The keyboard pushes the box up (the screen keeps out of its way); keep the newest answer in sight.
                 .onChange(of: typing) { if typing, let last = lines.last?.id { withAnimation { proxy.scrollTo(last, anchor: .bottom) } } }
             }
@@ -78,11 +85,23 @@ struct AskBeaconScreen: View {
         asked += 1
         typed = ""
         thinking = true
-        let pack = packs.pack, here = location.lastFix?.point
+        let here = location.lastFix?.point
+        let help = city.help(packs.pack, at: here)   // numbers, embassy, places and areas for where she is
+        let areas = AvoidArea.lines(city.researched, at: here)   // researched for the city she is in (web: areaLines)
+        let cityNow = city.city.name.isEmpty ? packs.pack.city : city.city.name   // the city she is in is answered as usual
         Task {
-            let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: pack, here: here)
+            // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
+            // nil when it isn't that kind of question or the lookup can't run; then Beacon answers as usual.
+            let look = await CityLookup.look(question: q, currentCity: cityNow) { lookingUp = AreaLookup.waiting($0) }
+            lookingUp = nil
+            if let look {
+                thinking = false
+                lines.append(ChatLine(fromYou: false, text: AreaLookup.answer(look), look: look))
+                return
+            }
+            let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: help.pack, here: here, areas: areas, numbersKnown: help.numbers.known)
             thinking = false
-            lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice))
+            lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice, packCity: help.inPackCity ? help.pack.city : ""))
         }
     }
 }
@@ -107,7 +126,7 @@ private struct QuestionBubble: View {
 private struct AnswerCard: View {
     var text: String
     var ranOnDevice: Bool?
-    var city: String
+    var packCity: String
 
     var body: some View {
         let parts = AnswerParts(text)
@@ -124,7 +143,7 @@ private struct AnswerCard: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     InferenceBadge(ranOnDevice: ranOnDevice)
-                    Text("From your \(city) pack, saved on this phone.").style(.small)
+                    Text(packCity.isEmpty ? "From what's saved on this phone." : "From your \(packCity) pack, saved on this phone.").style(.small)
                 }
                 .padding(.top, 2)
             }

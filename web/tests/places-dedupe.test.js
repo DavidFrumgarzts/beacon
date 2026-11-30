@@ -35,3 +35,27 @@ describe("nearest: only places near you", () => {
     expect(nearest([ashkelonHospital, rioPolice], rio).name).toBe("5º DP");
   });
 });
+
+// The places servers are asked all at once: a hanging server must not hold up one that answers.
+import { overpass, OVERPASS } from "../live/js/places.js";
+describe("overpass", () => {
+  const ok = (data) => ({ ok: true, json: async () => data });
+  const hang = (signal) => new Promise((_, no) => signal.addEventListener("abort", () => no(new Error("aborted"))));
+  it("takes the first server that answers, without waiting for one that hangs", async () => {
+    const started = Date.now();
+    const data = await overpass("q", 5000, (url, { signal }) => (url === OVERPASS[1] ? Promise.resolve(ok({ elements: [{ id: 1 }] })) : hang(signal)));
+    expect(data.elements).toHaveLength(1);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+  it("skips a busy server and one that ran out of time", async () => {
+    const answers = [{ ok: false }, ok({ elements: [], remark: "runtime error: Query timed out" }), ok({ elements: [{ id: 7 }] })];
+    const data = await overpass("q", 5000, (url) => Promise.resolve(answers[OVERPASS.indexOf(url)]));
+    expect(data.elements[0].id).toBe(7);
+  });
+  it("answers null when no server answers", async () => {
+    expect(await overpass("q", 50, (url, { signal }) => hang(signal))).toBeNull();
+  });
+  it("keeps a real empty answer (a place with nothing nearby)", async () => {
+    expect((await overpass("q", 5000, () => Promise.resolve(ok({ elements: [] })))).elements).toEqual([]);
+  });
+});

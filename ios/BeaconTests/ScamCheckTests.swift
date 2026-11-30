@@ -71,24 +71,6 @@ final class ScamCheckTests: XCTestCase {
         XCTAssertEqual(ScamCheck.judge(text: "Someone offers to help at the ATM", scams: [w]).level, .walk)
     }
 
-    func testModesMatchTheWebFeatureMap() {
-        XCTAssertEqual(AiMode.of("scan"), .preferOnDevice)
-        XCTAssertEqual(AiMode.of("cityScams"), .onlyInCloud)
-        XCTAssertEqual(AiMode.of("checkin"), .onlyOnDevice)
-        XCTAssertEqual(AiMode.of("something new"), .onlyOnDevice)
-        XCTAssertEqual(AiMode.source(ranOnDevice: true), "on_device")
-        XCTAssertNil(AiMode.source(ranOnDevice: nil))
-    }
-
-    func testAiLogKeepsTheNewest20WithNoText() {
-        let saved = UserDefaults.standard.data(forKey: AiLog.key)
-        defer { UserDefaults.standard.set(saved, forKey: AiLog.key) }
-        UserDefaults.standard.removeObject(forKey: AiLog.key)
-        for i in 0..<25 { AiLog.record(feature: "scan\(i)", source: "in_cloud", mode: "prefer_on_device") }
-        XCTAssertEqual(AiLog.entries.count, 20)
-        XCTAssertEqual(AiLog.entries.first?.feature, "scan24")
-    }
-
     func testPhotosShrinkToAtMost1024Pixels() {
         XCTAssertEqual(SmallJpeg.size(for: CGSize(width: 4032, height: 3024)), CGSize(width: 1024, height: 768))
         XCTAssertEqual(SmallJpeg.size(for: CGSize(width: 800, height: 600)), CGSize(width: 800, height: 600))

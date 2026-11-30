@@ -10,18 +10,27 @@ struct HomeSheet: View {
     var onPlace: () -> Void
     var onImOk: () -> Void
     var onPolice: () -> Void
-    var onScan: () -> Void = {}       // "Is this legit?": check a photo for scams
     var onSos: () -> Void
     var onEditContacts: () -> Void
+    var onFamily: (() -> Void)? = nil
+    var onOpen: (Route) -> Void = { _ in }
+    var hotel: HotelCardText? = nil    // "Traveling? Check your hotel", or her saved hotel (Features/Booking)
+    var onHotel: () -> Void = {}
     var maxHeight: CGFloat = .infinity   // with very large text the sheet scrolls instead of covering the whole map
 
+    var walking = false                  // a safe walk is on the map: only help and SOS stay, so its route has room
+
+    @State private var contentHeight: CGFloat = 0
+
     var body: some View {
-        // Normally the sheet is exactly as tall as its content; only when that is too tall does it scroll.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+        // The sheet is exactly as tall as its content; only when that is taller than maxHeight does it scroll.
+        // (ViewThatFits picked the scrolling version on iOS 27 and stretched it, leaving an empty band on top.)
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { contentHeight = $0 })
         }
-        .frame(maxHeight: maxHeight)
+        .scrollIndicators(.hidden)
+        .scrollDisabled(contentHeight <= maxHeight)
+        .frame(height: contentHeight == 0 ? nil : min(contentHeight, maxHeight))
         .background(BeaconColors.background.clipShape(UnevenRoundedRectangle(topLeadingRadius: BeaconRadius.sheet, topTrailingRadius: BeaconRadius.sheet, style: .continuous)).ignoresSafeArea(edges: .bottom))
     }
 
@@ -33,7 +42,7 @@ struct HomeSheet: View {
                 Text("Ask Beacon anything").style(.body, color: BeaconColors.textMuted)
             }
 
-            QuickPickChips(options: ["Is this area OK now?", "Where can I get help?"], onPick: onAsk).frame(maxWidth: .infinity, alignment: .leading)
+            if !walking { QuickPickChips(options: ["Is this area OK now?", "Where can I get help?"], onPick: onAsk).frame(maxWidth: .infinity, alignment: .leading) }
 
             if let place {
                 Button(action: onPlace) {
@@ -53,11 +62,13 @@ struct HomeSheet: View {
                 .accessibilityHint("Shows why this place")
             }
 
+            if let hotel, !walking { HotelCard(text: hotel, action: onHotel) }
+
             HStack(spacing: BeaconSpacing.cards) {
                 quick("I'm OK", "checkmark", BeaconColors.green, hint: "Texts your contacts that you're OK", onImOk)
-                quick("Scan", "camera", BeaconColors.primary, hint: "Checks a photo for scams", onScan)
                 quick("Police \(pack.police)", "phone", BeaconColors.red, hint: "Calls the police on \(pack.police)", onPolice)
             }
+            if !walking { HomeExtrasRow(onOpen: onOpen) }
 
             // SOS: the biggest thing on the sheet, and the only red one.
             HoldButton(label: "Hold for SOS · works with no signal", voiceOverLabel: "Hold for SOS. Works with no signal", action: onSos)
@@ -74,6 +85,23 @@ struct HomeSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(contactNames.isEmpty ? "Add who gets your SOS" : "Change who gets your SOS")
+
+            // Family link, answers and alerts (Features/Family; Figma "Home with Family row").
+            if let onFamily, !walking {
+                Button(action: onFamily) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.2").font(.system(size: 13, weight: .semibold)).foregroundStyle(BeaconColors.primary).accessibilityHidden(true)
+                        Text("Family can ask how you are").style(.small).lineLimit(1)
+                        Spacer()
+                        Text("Open").style(.small, color: BeaconColors.primary)
+                    }
+                    .frame(minHeight: BeaconSize.minTap)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, -BeaconSpacing.stack)
+                .accessibilityHint("Send the family link, see answers and alerts")
+            }
         }
         .padding(.horizontal, BeaconSpacing.sheet).padding(.top, 12).padding(.bottom, 8)
     }

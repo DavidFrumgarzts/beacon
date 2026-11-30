@@ -17,7 +17,7 @@ but if it had, she couldn't have reached anyone. Beacon is for that moment, for 
 
 > Find My tells your mom where you are. Beacon tells her what's happening and what to do.
 
-Beacon is three native apps on one Firebase project: **Android**, **iOS** and **Web** (desktop Chrome). The repo and the code package are still called `homeward`, the project's first name.
+Beacon is three native apps on one Firebase project: **Android**, **iOS** and **Web** (desktop Chrome). The code package (`app.homeward`) and the Firebase project id still carry the project's first name, `homeward`.
 
 ## What it does
 

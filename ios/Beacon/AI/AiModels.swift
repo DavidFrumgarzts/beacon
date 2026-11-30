@@ -22,29 +22,59 @@ enum AiModels {
 
     // The hybrid model's cloud side is free: the Gemini Developer API's free tier, in a Firebase project of
     // its own with no billing account (FirebaseSetup.aiApp).
-    @MainActor private static var freeAi: FirebaseAI? { FirebaseSetup.aiApp.map { FirebaseAI.firebaseAI(app: $0, backend: .googleAI()) } }
+    @MainActor static var freeAi: FirebaseAI? { FirebaseSetup.aiApp.map { FirebaseAI.firebaseAI(app: $0, backend: .googleAI()) } }
     // City research needs Google Search, which has no free quota, so it alone stays on the main project's
     // Agent Platform (Vertex AI) Gemini API, billed to the Google Cloud account. "global" is the only
     // location that has this model.
     private static var ai: FirebaseAI { FirebaseAI.firebaseAI(backend: .agentPlatform(location: "global")) }
 
-    // Asks the hybrid model one question. A new session per request: each question is single-turn,
-    // and a session would otherwise keep (and resend) the chat history.
+    // Asks the hybrid model one question in the everyday mode (on the iPhone first, the cloud if it can't).
     static func askHybrid(_ prompt: String, timeoutSeconds: Double = 20) async throws -> AiAnswer {
+        try await ask(prompt, mode: .preferOnDevice, timeoutSeconds: timeoutSeconds)
+    }
+
+    // Asks one question in a feature's mode (AiFeatures): the same rule as web/js/ai.js askAi.
+    //   preferOnDevice -> hybridModel(primary: Apple's on-device model, secondary: Gemini)
+    //   onlyOnDevice   -> Apple's on-device model only; refused at once when it isn't ready
+    //   onlyInCloud    -> Gemini only
+    // A new session per request: each question is single-turn, and a session would otherwise keep
+    // (and resend) the chat history. Callers fall back to their plain rules on any error.
+    static func ask(_ prompt: String, mode: AiMode, timeoutSeconds: Double = 20) async throws -> AiAnswer {
+        if mode == .onlyOnDevice, onDevice != .ready { throw FirebaseOff() }
         // Without the AI project (no BeaconAI-Info.plist) the Firebase AI SDK can't be used at all:
-        // ask Apple's on-device model directly, free and offline. Callers fall back to saved answers on error.
+        // ask Apple's on-device model directly, free and offline. A cloud-only job has nothing to ask.
         guard let freeAi = await freeAi else {
+            if mode == .onlyInCloud { throw FirebaseOff() }
             return try await withTimeout(seconds: timeoutSeconds) { try await askOnDeviceOnly(prompt) }
         }
         return try await withTimeout(seconds: timeoutSeconds) {
-            let session = freeAi.generativeModelSession(model: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel)))
+            let model: any LanguageModelProvider = switch mode {
+            case .preferOnDevice: HybridModelProvider.hybridModel(primary: FirebaseAI.SystemLanguageModel.systemModel(), secondary: GeminiModelProvider.geminiModel(name: cloudModel))
+            case .onlyOnDevice: FirebaseAI.SystemLanguageModel.systemModel()
+            case .onlyInCloud: GeminiModelProvider.geminiModel(name: cloudModel)
+            }
+            let session = freeAi.generativeModelSession(model: model)
             let response = try await session.respond(to: prompt)
             return AiAnswer(text: response.content.trimmingCharacters(in: .whitespacesAndNewlines),
                             ranOnDevice: response.rawResponse.modelVersion == onDeviceModelVersion)
         }
     }
 
-    // Asks about a photo (the scam check). `mode` is the feature's mode from AiMode.of (web/js/ai.js FEATURES):
+    // ONLY ON THE IPHONE (web/js/ai.js ONLY_ON_DEVICE): private things, like her location for "How is she?".
+    // Apple's model through Firebase AI Logic, never the cloud. Throws when this iPhone has no model
+    // (or on the simulator): callers then use their plain rules.
+    static func askOnlyOnDevice(_ prompt: String, timeoutSeconds: Double = 20) async throws -> AiAnswer {
+        guard let freeAi = await freeAi else {
+            return try await withTimeout(seconds: timeoutSeconds) { try await askOnDeviceOnly(prompt) }
+        }
+        return try await withTimeout(seconds: timeoutSeconds) {
+            let response = try await freeAi.generativeModelSession(model: .systemModel()).respond(to: prompt)
+            return AiAnswer(text: response.content.trimmingCharacters(in: .whitespacesAndNewlines),
+                            ranOnDevice: response.rawResponse.modelVersion == onDeviceModelVersion)
+        }
+    }
+
+    // Asks about a photo (the scam check). `mode` is the feature's mode from AiFeatures (web/js/ai.js FEATURES):
     // prefer on device = the hybrid model (if Apple's model can't take the image, the SDK falls back to the cloud),
     // only on device = Apple's model alone, only in cloud = Gemini alone. `jpeg` should already be small (SmallJpeg).
     // Throws when no model answers; callers use their plain rules.

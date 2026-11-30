@@ -2,9 +2,10 @@ import Foundation
 
 // PURE LOGIC: the order of the setup steps and when "Continue" is allowed.
 // Story comes first: the night in Rio that Beacon is built for, before any setup.
+// Trip ("Traveling somewhere new?", with Skip) comes near the end, as on the web (live/js/onboard.js).
 // Same order as Android's OnboardingSteps.kt. Tested in OnboardingStepsTests.
 enum OnboardingStep: Int, CaseIterable, Sendable {
-    case story, welcome, contacts, permissions, getReady
+    case story, welcome, contacts, permissions, trip, getReady
 }
 
 enum OnboardingSteps {
@@ -15,6 +16,6 @@ enum OnboardingSteps {
     static func canContinue(_ step: OnboardingStep, contactCount: Int) -> Bool { step != .contacts || contactCount > 0 }
 
     // The progress bars count only the setup steps (the story has none).
-    static let setupSteps = 4
+    static let setupSteps = 5
     static func progressIndex(_ step: OnboardingStep) -> Int { step.rawValue - 1 }
 }

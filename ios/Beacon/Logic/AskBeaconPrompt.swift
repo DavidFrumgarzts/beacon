@@ -6,7 +6,10 @@ import Foundation
 enum AskBeaconPrompt {
     // `earlier` is the last few question/answer pairs of this chat, oldest first, so a follow-up like
     // "how far is it?" makes sense. Each request is single-turn; the model has no memory of its own.
-    static func build(question: String, pack: SafetyPack, here: GeoPoint?, hour: Int, earlier: [(q: String, a: String)] = []) -> String {
+    // `areas` = the areas to avoid researched for the city she is in (AvoidArea.lines), when there are any.
+    // `pack` is already for where she is (LocalHelp): no embassy, streets or phrases from another country's pack.
+    // `numbersKnown` false = this country's numbers aren't saved, so they are 112 (same words as web/live/js/app.js).
+    static func build(question: String, pack: SafetyPack, here: GeoPoint?, hour: Int, earlier: [(q: String, a: String)] = [], areas: [String] = [], numbersKnown: Bool = true) -> String {
         let zones = pack.zones.filter { $0.level != .safer }.map { zone -> String in
             let away = here.map { "\(Int(ZoneChecker.distanceToZone($0, zone))) m from you. " } ?? ""
             let now = ZoneChecker.isRisky(zone, hour: hour) ? "risky right now" : "fine at this hour"
@@ -24,21 +27,21 @@ enum AskBeaconPrompt {
         let chat = earlier.suffix(2).map { "Traveler: \($0.q)\nBeacon: \($0.a)" }.joined(separator: "\n")
 
         return """
-        You are Beacon, a calm safety helper for a traveler in \(pack.city), \(pack.country). It is \(NearbyFeed.clock(hour)).
+        You are Beacon, a calm safety helper for a traveler\(pack.city.isEmpty ? "" : " in \(pack.city), \(pack.country)"). It is \(NearbyFeed.clock(hour)).
         Answer the question using ONLY the facts below. Copy phone numbers and names exactly.
         If asked whether the area is OK, use the distances and hours under "Streets to avoid", and name a safer street or place.
         If the facts don't cover it, say "I don't have that saved. Police: \(pack.police)."
         Write at most 3 short steps, plain words, no headings.
 
         FACTS
-        Police: \(pack.police). Ambulance: \(pack.ambulance). Embassy: \(pack.embassyName), \(pack.embassyPhone).
+        Police: \(pack.police). Ambulance: \(pack.ambulance).\(numbersKnown ? "" : " (112 works from most mobile phones; this country's own numbers aren't saved.)")\(pack.embassyPhone.isEmpty ? "" : " Embassy: \(pack.embassyName), \(pack.embassyPhone).")
         Streets to avoid:
-        \(zones)
-        Busier, safer streets: \(safer)
+        \(zones.isEmpty ? "(none saved here)" : zones)
+        Busier, safer streets: \(safer.isEmpty ? "(none saved here)" : safer)\(areas.isEmpty ? "" : "\nAreas to avoid at night here:\n" + areas.map { "- \($0)" }.joined(separator: "\n"))
         Closest open places to get help:
-        \(places)
+        \(places.isEmpty ? "(none saved here)" : places)
         Local phrases:
-        \(phrases)
+        \(phrases.isEmpty ? "(none saved here)" : phrases)
 
         EARLIER IN THIS CHAT
         \(chat.isEmpty ? "(nothing yet)" : chat)
@@ -49,6 +52,6 @@ enum AskBeaconPrompt {
 
     // Used when nothing else can answer: the facts that matter most, with no AI involved.
     static func fallback(_ pack: SafetyPack) -> String {
-        "I couldn't work that out right now. Police: \(pack.police). Ambulance: \(pack.ambulance). \(pack.embassyName): \(pack.embassyPhone)."
+        "I couldn't work that out right now. Police: \(pack.police). Ambulance: \(pack.ambulance)." + (pack.embassyPhone.isEmpty ? "" : " \(pack.embassyName): \(pack.embassyPhone).")
     }
 }

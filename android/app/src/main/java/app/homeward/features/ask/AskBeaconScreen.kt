@@ -29,6 +29,8 @@ import app.homeward.design.HomewardType
 import app.homeward.design.components.InferenceBadge
 import app.homeward.app.AppServices
 import app.homeward.device.Speaker
+import app.homeward.features.cityareas.CityAreaLookup
+import app.homeward.features.cityareas.CityAreas
 import app.homeward.features.scancheck.RecommendedPlace
 import java.util.Calendar
 import kotlinx.coroutines.delay
@@ -37,19 +39,23 @@ import kotlinx.coroutines.launch
 // One line of the chat. `fromYou` = the traveler's question; otherwise Beacon's answer.
 // `badge` says where an answer was written: true = on device, false = cloud, null = no AI (saved facts).
 // `place` is the saved place Beacon recommended in this answer (picked in code), for "Show on map".
-private data class ChatLine(val fromYou: Boolean, val text: String, val badge: Boolean? = null, val place: String? = null)
+// `city` is another city whose areas to avoid Beacon just looked up (cityareas/), for "Show … on the map".
+// That answer is a lookup, not AI writing, so it carries no badge.
+private data class ChatLine(val fromYou: Boolean, val text: String, val badge: Boolean? = null, val place: String? = null, val city: String? = null)
 
 // Chat with Beacon (Figma "08 Ask Beacon"): the cop at the top, your questions in blue on the right,
 // Beacon's answers in white on the left, and a box to type the next one. It keeps the last answers in mind
 // for follow-ups. Tap the cop to hear the last answer read out loud (the phone's own voice, works offline).
 // `firstQuestion` is what was tapped on Home ("" opens an empty chat). `onShowPlace` opens Home with that place blinking yellow.
+// `onShowCity` opens Home with the map on another city and its areas to avoid.
 @Composable
-fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (String) -> Unit) {
+fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (String) -> Unit, onShowCity: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lines = remember { mutableStateListOf<ChatLine>() }
     var typed by rememberSaveable { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
+    var lookingUp by remember { mutableStateOf<String?>(null) } // the line shown while another city is looked up
     var shownChars by remember { mutableIntStateOf(0) }   // the newest answer types itself out
     var speaking by remember { mutableStateOf(false) }
     val speaker = remember { Speaker(context) }
@@ -62,6 +68,20 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
         val earlier = lines.chunked(2).filter { it.size == 2 }.map { it[0].text to it[1].text }
         lines += ChatLine(fromYou = true, text = q.trim()); typed = ""; thinking = true
         scope.launch {
+            // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
+            // If the lookup can't run, the question is answered as usual below.
+            val look = CityAreaLookup.cityFor(q.trim())?.let { city ->
+                lookingUp = CityAreas.looking(city)
+                CityAreaLookup.look(city).also { lookingUp = null }
+            }
+            if (look != null) {
+                val text = CityAreas.answer(look)
+                thinking = false
+                lines += ChatLine(fromYou = false, text = text, city = look.city.name)
+                shownChars = 0
+                while (shownChars < text.length) { delay(18); shownChars = (shownChars + 2).coerceAtMost(text.length) }
+                return@launch
+            }
             val answer = AskBeacon.answer(q.trim(), earlier)
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             val place = RecommendedPlace.pick(q.trim(), AppServices.packStore.load(), AppServices.location.lastKnown(), hour)?.name
@@ -93,14 +113,16 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
                 val doneTyping = !newest || shownChars >= line.text.length
                 // Under an answer, on one quiet line: where it was written, and "Show … on the map" when it names a place.
                 if (!line.fromYou && doneTyping) Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    InferenceBadge(line.badge)
+                    if (line.city == null) InferenceBadge(line.badge)
+                    else Text("Show ${line.city} on the map", style = HomewardType.Label, color = HomewardColors.Primary,
+                        modifier = Modifier.clickable { onShowCity(line.city) }.padding(vertical = 6.dp))
                     if (line.place != null) {
                         Text("Show ${line.place} on the map", style = HomewardType.Label, color = HomewardColors.Primary,
                             modifier = Modifier.clickable { onShowPlace(line.place) }.padding(vertical = 6.dp))
                     }
                 }
             }
-            if (thinking) item { Bubble(fromYou = false, text = "…") }
+            if (thinking) item { Bubble(fromYou = false, text = lookingUp ?: "…") }
             // Ready-made questions before the first one
             if (lines.isEmpty() && !thinking) item {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {

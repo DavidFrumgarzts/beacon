@@ -17,12 +17,20 @@ final class IncidentSync: ObservableObject {
     var tripId: String { id("tripId") { UUID().uuidString.lowercased() } }
     // 32 hex characters = 128 random bits: knowing the link is the permission, so it must be unguessable.
     var shareId: String { id("shareId") { (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined() } }
-    var familyLink: String { "https://homeward-6999c.web.app/f/\(shareId)" }
+    // The trip's link key (Logic/Seal.swift) rides after "#k=", which browsers never send to a server; the
+    // family page opens her saved updates with it. Same link shape as the web app (web/js/incident.js).
+    var linkKey: String { id("linkKey") { Seal.makeLinkKey() } }
+    var familyLink: String { "https://homeward-6999c.web.app/f/\(shareId)#k=\(linkKey)" }
+    // The server has her trip (a family link was made, or an SOS was saved): answers and alerts can use it.
+    var tripCreated: Bool {
+        get { defaults.bool(forKey: "tripCreated") }
+        set { defaults.set(newValue, forKey: "tripCreated"); objectWillChange.send() }
+    }
 
     // The trip, its share, the incident and its first update ("alert"), in that order.
     func startIncident(_ incident: IncidentRecord, fix: LocationFix?, battery: Int?) {
         let trip = incident.tripFields, share = ["tripId": tripId, "contactLabel": "Trusted contacts", "createdAtMillis": incident.startedAtMillis, "revoked": false] as [String: Any]
-        write { db, uid in db.collection("trips").document(self.tripId).setData(trip.merging(["ownerUid": uid]) { $1 }, merge: true, completion: self.completion("trips/\(SyncLog.short(self.tripId))")) }
+        write { db, uid in db.collection("trips").document(self.tripId).setData(trip.merging(["ownerUid": uid]) { $1 }, merge: true, completion: self.completion("trips/\(SyncLog.short(self.tripId))") { self.tripCreated = true }) }
         write { db, uid in db.collection("shares").document(self.shareId).setData(share.merging(["ownerUid": uid]) { $1 }, merge: true, completion: self.completion("shares/\(SyncLog.short(self.shareId))")) }
         saveIncident(incident)
         addUpdate(incidentId: incident.id, kind: "alert", fix: fix, battery: battery, pointsHeld: 0, onConfirmed: nil)
@@ -112,7 +120,7 @@ final class IncidentSync: ObservableObject {
         link = !waiting.isEmpty ? .waitingForFirstConnection : failed ? .failed : pending > 0 ? .savedOnPhone : .upToDate
     }
 
-    private func id(_ key: String, make: () -> String) -> String {
+    func id(_ key: String, make: () -> String) -> String {
         if let saved = defaults.string(forKey: key) { return saved }
         let made = make()
         defaults.set(made, forKey: key)
