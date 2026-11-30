@@ -181,4 +181,33 @@ button.card { width: 100%; text-align: left; }
   .sheet .card.slim { padding: 10px 14px; }
   .sheet .card.slim p { display: none; }
 }
+/* The remaining screens, laid out like the iPhone app. */
+/* Fields: white with no outline, as on the iPhone (on the warm background they need none). */
+.field { border: 0; border-radius: 16px; }
+textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: none; }
+@media (min-width: 900px) { .field { border: 1px solid var(--line); } } /* desktop panels are white */
+/* A back arrow on the same line as the screen's title. */
+.title-row { display: flex; align-items: center; gap: 6px; }
+.title-row .back-inline { margin: 0 0 0 -8px; }
+/* A card's heading with its icon tile. */
+.row-head { display: flex; align-items: center; gap: 14px; }
+.row-head .tile svg, .card > .tile svg { width: 22px; height: 22px; }
+.card.col > .btn { margin-top: 4px; display: grid; place-items: center; text-decoration: none; }
+/* An on/off switch (Pause answers). */
+.switch { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 999px; background: #C9C6BF; position: relative; cursor: pointer; flex: none; transition: background .15s; margin: 0; }
+.switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch:checked { background: var(--blue); }
+.switch:checked::before { transform: translateX(20px); }
+/* Where an answer ran: a small tinted pill, as on the iPhone. */
+.badge { padding: 4px 10px; border-radius: 999px; background: var(--green-tint); }
+.badge.cloud { background: var(--blue-tint); }
+.badge.plain { background: #EEEAE1; color: var(--muted); }
+.badge.plain::before { display: none; }
+/* Rows inside a card with a line between them (AI in Beacon, last answers). */
+.rows > * { padding: 10px 0; }
+.rows > * + * { border-top: 1px solid var(--line); }
+/* The SOS message: a white card with a blue outline; the text inside can be edited. */
+.msgcard { border: 1.5px solid var(--blue); }
+.msgcard textarea { border: 0; background: none; font: inherit; color: var(--ink); width: 100%; height: 150px; resize: none; padding: 0; }
+.msgcard textarea:focus { outline: none; }
 
