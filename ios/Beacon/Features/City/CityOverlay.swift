@@ -151,8 +151,12 @@ struct RouteCard: View {
                 HStack(spacing: 12) {
                     IconTile(systemName: "location")
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(walk.minutes) min · \(NearbyFeed.distance(walk.metres))").style(.heading).monospacedDigit()
-                        Text("To \(walk.to.name)").style(.small).lineLimit(1)
+                        if walk.way.isEmpty {
+                            Text("\(walk.minutes) min · \(NearbyFeed.distance(walk.metres))").style(.heading).monospacedDigit()
+                            Text("To \(walk.to.name)").style(.small).lineLimit(1)
+                        } else {
+                            Text("Walk to \(walk.to.name)").style(.heading).lineLimit(2)
+                        }
                     }
                     Spacer(minLength: 0)
                     Button(action: onClose) {
@@ -161,6 +165,8 @@ struct RouteCard: View {
                     }
                     .buttonStyle(.plain).accessibilityLabel("End walk")
                 }
+                // A place she typed in Ask Beacon: the way in words, as on the website.
+                if !walk.way.isEmpty { Text(walk.way).style(.small, color: BeaconColors.text).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
                 if walk.avoidedAreas > 0 {
                     line("checkmark", BeaconColors.green, "Goes around \(walk.avoidedAreas == 1 ? "an area" : "\(walk.avoidedAreas) areas") to avoid at night.")
                 }
@@ -169,8 +175,9 @@ struct RouteCard: View {
                 }
                 if !walk.quietNote.isEmpty { line("moon", BeaconColors.amber, walk.quietNote) }
                 if !walk.note.isEmpty { Text(walk.note).style(.small, color: BeaconColors.text).fixedSize(horizontal: false, vertical: true) }
+                if !walk.shortest.isEmpty { Text(Destination.linesKey).style(.small).fixedSize(horizontal: false, vertical: true) }
                 HStack {
-                    InferenceBadge(ranOnDevice: walk.ranOnDevice, noAiLabel: "No AI: street list")
+                    if walk.way.isEmpty { InferenceBadge(ranOnDevice: walk.ranOnDevice, noAiLabel: "No AI: street list") }
                     Spacer(minLength: 8)
                     Button("Open in Apple Maps") { openInMaps() }
                         .beaconFont(.label).foregroundStyle(BeaconColors.primary).frame(minHeight: BeaconSize.minTap)

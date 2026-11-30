@@ -30,7 +30,8 @@ object AskBeaconRules {
         }
     }
 
-    private fun fallback(pack: SafetyPack) = "I don't have that saved. Police: ${pack.police}."
+    // Ask Beacon tries her words as a place to walk to before it says this (AskBeaconScreen).
+    fun fallback(pack: SafetyPack) = "I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call ${pack.police}."
 
     private fun away(here: GeoPoint?, lat: Double, lng: Double): String =
         here?.let { ", ${NearbyFeed.distance(it.metersTo(GeoPoint(lat, lng)).toInt())} away" }.orEmpty()

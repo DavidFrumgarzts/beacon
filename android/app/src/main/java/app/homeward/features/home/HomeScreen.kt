@@ -36,6 +36,8 @@ import app.homeward.features.safetymap.ZoneChecker
 import app.homeward.features.safetymap.ZoneWarningWriter
 import app.homeward.features.safetypack.ZoneLevel
 import app.homeward.features.stay.StayPlaces
+import app.homeward.features.walkroute.WalkToCard
+import app.homeward.features.walkroute.WalkToFinder
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -45,10 +47,12 @@ import java.util.Calendar
 // `highlightName` is a place Beacon recommended (Ask Beacon or a scan): it blinks yellow on the map until you tap the map.
 // `lookCity` is another city Ask Beacon looked up (cityareas/): the map opens there with its areas to avoid in red,
 // under a card with "Back to you". Everything else on Home stays about where you are.
+// `showWalk` = Ask Beacon just worked out the walk to a place she typed (walkroute/): the map shows that route,
+// under a card with "Close". It is only shown, never saved.
 // The place she is staying (stay/, typed in onboarding) is a small blue home pin on the real street map.
 // This file only wires the pieces together.
 @Composable
-fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) -> Unit, onScan: () -> Unit, highlightName: String = "", lookCity: String = "") {
+fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) -> Unit, onScan: () -> Unit, highlightName: String = "", lookCity: String = "", showWalk: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pack = remember { AppServices.packStore.load() }
@@ -89,15 +93,24 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
     var sheetHeightPx by remember { mutableStateOf(0) } // measured, so the real map can keep you above the sheet
     var look by remember(lookCity) { mutableStateOf(CityAreaLookup.saved(lookCity)) } // null = the normal Home
     val lookZones = remember(look) { look?.let { CityAreas.zones(it) }.orEmpty() }
+    var walk by remember(showWalk) { mutableStateOf(if (showWalk) WalkToFinder.last else null) } // null = the normal Home
 
     Box(Modifier.fillMaxSize()) {
         val dismiss = Modifier.pointerInput(shown) { detectTapGestures { showRecommended = false } }
         val looking = look
+        val walking = walk
         if (looking != null) {
             // Another city: its areas in red, the map fitted around them (or on its center when there are none).
             SafetyMapView(looking.city.at, lookZones, Modifier.fillMaxSize(), you = here, bottomCoveredPx = sheetHeightPx,
                 fit = lookZones.flatMap { z -> z.polygon.map { GeoPoint(it[0], it[1]) } }.ifEmpty { listOf(looking.city.at) },
                 onZoneTap = { zone -> looking.areas.firstOrNull { it.name == zone.name }?.let { popup = CityAreas.about(it) } },
+                stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty())
+        }
+        // The walk to a place she typed: the whole route in view, on the real street map with the pack's zones.
+        else if (walking != null) {
+            SafetyMapView(walking.route.path[walking.route.path.size / 2], pack.zones, Modifier.fillMaxSize(), you = here, bottomCoveredPx = sheetHeightPx,
+                fit = walking.route.path, fitMaxZoom = 17.0, route = walking.route.path, shortest = walking.fastest?.path?.takeIf { walking.showShortest },
+                destination = walking.to.at, destinationLabel = walking.to.name,
                 stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty())
         }
         // Drawn Lapa map when you're in Lapa, unless the recommended place is outside the drawing.
@@ -131,6 +144,7 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
                 })
             }
             look?.let { CityLookCard(it, onBack = { look = null }) }
+            if (look == null) walk?.let { WalkToCard(it, onClose = { walk = null }) }
         }
 
         HomeBottomSheet(

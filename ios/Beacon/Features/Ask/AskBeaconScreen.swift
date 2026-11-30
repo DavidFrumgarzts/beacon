@@ -8,6 +8,7 @@ private struct ChatLine: Identifiable, Equatable {
     var ranOnDevice: Bool? = nil
     var look: CityLook? = nil     // another city's areas to avoid, looked up (not an AI answer): offers its map
     var packCity = ""             // the pack the answer came from; "" when she wasn't in its city
+    var plain = false             // about a route to a place she typed: not an AI answer and not from the pack
 }
 
 // Chat with Beacon (Figma "08 Ask Beacon"): the cop at the top, your question in a blue bubble,
@@ -42,6 +43,7 @@ struct AskBeaconScreen: View {
                             Group {
                                 if line.fromYou { QuestionBubble(text: line.text) }
                                 else if let look = line.look { CityLookAnswer(text: line.text, look: look) { CityLookState.shared.look = look; dismiss() } }
+                                else if line.plain { WhiteCard(padding: 18) { Text(line.text).style(.body).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } }
                                 else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, packCity: line.packCity) }
                             }
                             .id(line.id)
@@ -90,6 +92,11 @@ struct AskBeaconScreen: View {
         let areas = AvoidArea.lines(city.researched, at: here)   // researched for the city she is in (web: areaLines)
         let cityNow = city.city.name.isEmpty ? packs.pack.city : city.city.name   // the city she is in is answered as usual
         Task {
+            // An address or "directions to X", as in a maps app: the walking route from here, around the areas to avoid, on the map.
+            if let dest = Destination.from(q) { _ = await goTo(dest, quiet: false, from: here); return }
+            // A few words that aren't a question about safety ("Navy Pier"): try them as a place nearby first.
+            let bare = Destination.bare(q), might = Destination.mightBePlace(q)
+            if might, await goTo(bare, quiet: true, from: here) { return }
             // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
             // nil when it isn't that kind of question or the lookup can't run; then Beacon answers as usual.
             let look = await CityLookup.look(question: q, currentCity: cityNow) { lookingUp = AreaLookup.waiting($0) }
@@ -100,9 +107,39 @@ struct AskBeaconScreen: View {
                 return
             }
             let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: help.pack, here: here, areas: areas, numbersKnown: help.numbers.known)
+            // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
+            if !might, Destination.gaveUp(answer.text), await goTo(bare, quiet: true, from: here) { return }
             thinking = false
             lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice, packCity: help.inPackCity ? help.pack.city : ""))
         }
+    }
+}
+
+extension AskBeaconScreen {
+    // Finds the place near her, works out the walk around the areas to avoid, and opens the map on it.
+    // quiet: the text only might be a place; if it isn't one nearby, say nothing (false) and let Beacon answer.
+    fileprivate func goTo(_ dest: String, quiet: Bool, from here: GeoPoint?) async -> Bool {
+        func say(_ reply: String) { lookingUp = nil; thinking = false; lines.append(ChatLine(fromYou: false, text: reply, plain: true)) }
+        func sayNo(_ reply: String) -> Bool { if !quiet { say(reply) }; return !quiet }
+        guard let here else { return sayNo(Destination.noLocation) }
+        guard AppServices.shared.network.isOnline else { return sayNo(Destination.offline) }
+        if !quiet { lookingUp = Destination.finding(dest) }
+        var place = await city.findPlace(dest, near: here, nearOnly: true)
+        if place == nil && !quiet { place = await city.findPlace(dest, near: here, nearOnly: false) }
+        lookingUp = nil
+        guard let place else { return sayNo(Destination.notFound(dest)) }
+        let far = Int(here.meters(to: place.point))
+        if far > Destination.maxWalkMetres { return sayNo(Destination.tooFar(place.name, metres: far)) }
+        lookingUp = Destination.working(place.name)
+        switch await city.showWay(from: here, to: place, packZones: packs.pack.zones) {
+        case .busy: say(Destination.busy)
+        case .noRoute: say(Destination.noRoute(place.name))
+        case .shown:   // straight to the map, as a maps app does
+            lookingUp = nil; thinking = false
+            CityLookState.shared.look = nil
+            dismiss()
+        }
+        return true
     }
 }
 

@@ -1,6 +1,8 @@
 package app.homeward.features.safetymap
 
 import android.graphics.Color as AColor
+import android.graphics.DashPathEffect
+import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -14,11 +16,14 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
+import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.GeoPoint as OsmPoint
 
 // A real map (Google Maps-like style, see offlinemap/MapStyle.kt; works offline once saved) with the pack's zones drawn on it (green / yellow / red),
 // your position, the place she is staying (a small home pin, when she saved one), and optionally a highlighted safe place. Used full-screen and as the Home preview.
-// With `fit` (another city's areas, cityareas/) the map shows those points instead of following `center`.
+// With `fit` (another city's areas, cityareas/; or a walk, walkroute/) the map shows those points instead of following `center`.
+// With `route` it draws the walk to a place she typed into Ask Beacon: a blue line around the red areas, the shortest
+// way as grey dashes, and a dark dot on the place.
 @Composable
 fun SafetyMapView(
     center: GeoPoint,
@@ -34,6 +39,11 @@ fun SafetyMapView(
     onZoneTap: ((SafetyZone) -> Unit)? = null, // a tap on a zone or its label
     stay: GeoPoint? = null,         // the place she is staying (stay/): a small blue home pin
     stayLabel: String = "",         // shown when she taps that pin
+    fitMaxZoom: Double = 14.0,      // how close `fit` may zoom in (a walk needs street scale)
+    route: List<GeoPoint>? = null,     // the walk, in blue
+    shortest: List<GeoPoint>? = null,  // the shortest way, grey dashes (pass it only when it differs)
+    destination: GeoPoint? = null,     // where the walk ends: a dark dot
+    destinationLabel: String = "",     // shown when she taps that dot
 ) {
     AndroidView(modifier = modifier, factory = { ctx ->
         MapView(ctx).apply {
@@ -53,13 +63,16 @@ fun SafetyMapView(
             map.tag = fit
             map.controller.setZoom(12.0)
             map.controller.setCenter(OsmPoint(center.lat, center.lng))
-            if (fit.size > 1) map.post { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(fit.map { OsmPoint(it.lat, it.lng) }).increaseByScale(1.5f), false, 0, 14.0, null) }
+            if (fit.size > 1) map.post { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(fit.map { OsmPoint(it.lat, it.lng) }).increaseByScale(1.5f), false, 0, fitMaxZoom, null) }
         }
         map.overlays.clear() // map credit is drawn by HomeScreen, above the bottom sheet
         zones.forEach { zone -> map.overlays.add(zoneShape(zone).apply { if (onZoneTap != null) setOnClickListener { _, _, _ -> onZoneTap(zone); true } }) }
         zones.filter { it.level != ZoneLevel.Safer }.forEach { zone ->
             map.overlays.add(zoneLabel(map, zone).apply { if (onZoneTap != null) setOnMarkerClickListener { _, _ -> onZoneTap(zone); true } })
         }
+        shortest?.let { map.overlays.add(line(it, AColor.rgb(94, 104, 128), dashed = true)) } // HomewardColors.TextMuted
+        route?.let { map.overlays.add(line(it, AColor.rgb(47, 107, 255), dashed = false)) }   // HomewardColors.Primary
+        destination?.let { map.overlays.add(pin(map, it, destinationLabel).apply { icon = DestinationPin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
         stay?.let { map.overlays.add(pin(map, it, stayLabel).apply { icon = HomePin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
         you?.let { map.overlays.add(pin(map, it, "You")) }
         highlight?.let {
@@ -76,6 +89,17 @@ private fun ring(lat: Double, lng: Double) = Polygon().apply {
     fillPaint.color = AColor.argb(70, 224, 161, 15)
     outlinePaint.color = AColor.rgb(224, 161, 15)
     outlinePaint.strokeWidth = 6f
+}
+
+// A walk drawn on the streets. Nothing opens when she taps it.
+private fun line(path: List<GeoPoint>, color: Int, dashed: Boolean) = Polyline().apply {
+    setPoints(path.map { OsmPoint(it.lat, it.lng) })
+    outlinePaint.color = color
+    outlinePaint.strokeWidth = if (dashed) 8f else 12f
+    outlinePaint.strokeCap = Paint.Cap.ROUND
+    outlinePaint.strokeJoin = Paint.Join.ROUND
+    if (dashed) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(18f, 22f), 0f)
+    setInfoWindow(null)
 }
 
 // Zone polygon colored by level: soft fill + solid outline.

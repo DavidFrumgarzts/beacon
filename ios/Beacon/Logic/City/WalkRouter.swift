@@ -136,6 +136,32 @@ enum WalkRouter {
         return (best, bd)
     }
 
+    // An address often sits on a bit of path joined to nothing (inside a building, a courtyard). Returns each point
+    // moved to the nearest node of the biggest connected set of streets, so there is a way between them; nil when
+    // the graph has no streets. (web/live/js/trips.js onMainStreets)
+    static func onMainStreets(_ g: Graph, _ points: [[Double]]) -> [[Double]]? {
+        var comp = [Int](repeating: -1, count: g.nodes.count)
+        var main = -1, mainSize = 0
+        for i in g.nodes.indices where comp[i] < 0 && !g.adj[i].isEmpty {
+            var size = 0, stack = [i]
+            comp[i] = i
+            while let v = stack.popLast() {
+                size += 1
+                for e in g.adj[v] where comp[e.to] < 0 { comp[e.to] = i; stack.append(e.to) }
+            }
+            if size > mainSize { mainSize = size; main = i }
+        }
+        guard main >= 0 else { return nil }
+        return points.map { p in
+            var best = p, bd = Double.infinity
+            for i in g.nodes.indices where comp[i] == main {
+                let d = meters(p, g.nodes[i])
+                if d < bd { bd = d; best = g.nodes[i] }
+            }
+            return best
+        }
+    }
+
     // Dijkstra. fastest = plain metres; safe = metres x safety factor x 25 inside areas to avoid.
     static func route(_ g: Graph, from: [Double], to: [Double], mode: Mode = .safe) -> Route? {
         let s = nearestNode(g, from).i, t = nearestNode(g, to).i

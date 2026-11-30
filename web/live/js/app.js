@@ -509,7 +509,7 @@ function ask(question) {
     if (dest) return goTo(dest, false);
     // A few words that aren't a question about safety ("Navy Pier", "Art Institute"): try them as a place first.
     const bare = text.replace(/[?.!]+$/, "");
-    const mightBePlace = bare.split(/\s+/).length <= 6 && !/\?$/.test(text) && !/\b(help|police|follow|scared|danger|unsafe|safe|hurt|hospital|doctor|sick|bleed|pharmac\w*|medicine|emergency|number|call|scam|legit|area|avoid|hotel|back|hi|hello|hey|thanks?|ok|yes|no)\b/i.test(text);
+    const mightBePlace = bare.split(/\s+/).length <= 6 && !/\?$/.test(text) && !/\b(help|police|follow\w*|scared|danger\w*|unsafe|safe|hurt|hospital|doctor|sick|bleed|pharmac\w*|medicine|emergency|number|call|scam|legit|area|avoid|hotel|back|hi|hello|hey|thanks?|ok|yes|no)\b/i.test(text);
     if (mightBePlace && (await goTo(bare, true))) return;
     // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
     const named = navigator.onLine ? cityAsked(text) : null, other = named && (await findCity(named));

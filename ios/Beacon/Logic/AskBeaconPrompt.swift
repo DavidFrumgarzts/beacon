@@ -30,7 +30,7 @@ enum AskBeaconPrompt {
         You are Beacon, a calm safety helper for a traveler\(pack.city.isEmpty ? "" : " in \(pack.city), \(pack.country)"). It is \(NearbyFeed.clock(hour)).
         Answer the question using ONLY the facts below. Copy phone numbers and names exactly.
         If asked whether the area is OK, use the distances and hours under "Streets to avoid", and name a safer street or place.
-        If the facts don't cover it, say "I don't have that saved. Police: \(pack.police)."
+        If the facts don't cover it, say "\(Destination.nothingSaved(police: pack.police))"
         Write at most 3 short steps, plain words, no headings.
 
         FACTS
