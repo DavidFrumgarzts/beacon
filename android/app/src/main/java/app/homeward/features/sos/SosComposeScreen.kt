@@ -79,7 +79,7 @@ fun SosComposeScreen(onCancelled: () -> Unit) {
                 }
             }
 
-            ContactMessageCard(names, view.contactMessage, view.contactMessageRanOnDevice, view.writingMessage, onEdit = engine::editMessage)
+            ContactMessageCard(names, view.contactMessage, view.writingMessage, onEdit = engine::editMessage)
         }
 
         if (names.isBlank()) Text("No one gets your SOS yet. Add someone from Home, or call ${view.emergencyLabel} ${view.emergencyNumber}.", style = HomewardType.Small, color = HomewardColors.Red)

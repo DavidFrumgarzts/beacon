@@ -5,8 +5,7 @@
 // The wording uses the traveler's name and never "she" or "he": the page does not know which fits.
 // `watch(onState)` supplies the data and returns { stop, replay? }: js/familydata.js for a real link,
 // js/demo.js for /demo. This file only draws; it never talks to Firebase.
-import { esc, aiBadge } from "./html.js";
-import { sourceLabel } from "./ai.js";
+import { esc } from "./html.js";
 import { createFamilyMap } from "./familymap.js";
 import { summaryTemplate, writeSummary } from "./summary.js";
 import { ageText, clockText, latestFix, timelineItems, trail, travelerName } from "./timeline.js";
@@ -56,7 +55,7 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
 
   function drawSummary() {
     $("fam-summary").innerHTML = `<h2>What's happening and what should I do?</h2><p class="fam-text">${esc(summary.text)}</p>
-      ${aiBadge(sourceLabel(summary.source))}<p class="small" style="padding-top:4px;border-top:1px solid var(--line)">Beacon only knows what the phone reported. It cannot tell what is really happening.</p>`;
+      <p class="small" style="padding-top:4px;border-top:1px solid var(--line)">Beacon only knows what the phone reported. It cannot tell what is really happening.</p>`;
   }
   // The fixed wording shows at once. AI may replace it, on new events only (never on a timer).
   function refreshSummary() {

@@ -165,7 +165,7 @@ CHECKS
 - **Made-up details:** Code adds the emergency number and location to SOS, so the model isn't asked to supply them. A family summary isn't shown if it names a listed crime she didn't mention, or a phone number that isn't in the facts.
 - **Weak sources:** An area found through Search is only kept if a web page supports the sentence that names it. The full report also needs at least two sites.
 - **Unfair labels:** Beacon leaves out outlines larger than 6 km² and descriptions that use listed words about who lives there, such as ethnicity, religion or poverty.
-- **Where AI ran:** We get this from the SDK's response, not the mode we requested. On iPhone, travelers just see the answer. In a debug build with `-showAi YES`, **AI in Beacon** shows each job's mode, the reason for it and where the last 20 logged results came from. It doesn't save questions or answers.
+- **Where AI ran:** We get this from the SDK's response, not the mode we requested. Travelers just see the answer. On iPhone, in a debug build with `-showAi YES`, **AI in Beacon** shows each job's mode, the reason for it and where the last 20 logged results came from. It doesn't save questions or answers.
 
 TESTING
 
@@ -335,18 +335,20 @@ firebase-ai-logic, gemini, gemini-nano, google-search, firebase, cloud-firestore
 
 **Test hybrid AI on iPhone**
 
-1. Follow the [iPhone guide](https://github.com/DavidFrumgarzts/beacon/blob/main/ios/README.md). You'll need your own `BeaconAI-Info.plist` and a registered App Check debug token. Family features and live area research also need `GoogleService-Info.plist`.
-2. For on-device answers, use a supported iPhone with Apple Intelligence turned on and ready.
-3. Ask a safety question.
-4. To see where it ran, add `-showAi YES` in **Product → Scheme → Edit Scheme → Run → Arguments**. Run Beacon again and open **More → AI in Beacon**. It shows each job's mode, the reason for it and recent results.
-5. Turn on airplane mode, turn off Wi-Fi and ask again. We haven't tested this step on a physical iPhone yet.
+1. Follow the [iPhone setup steps](https://github.com/DavidFrumgarzts/beacon#2-iphone-start-here). You'll use your own free Firebase project, one config file (`BeaconAI-Info.plist`) and an App Check debug token. You don't need a backend or billing account.
+2. For on-device answers, use a supported iPhone with Apple Intelligence turned on and ready. You can test the cloud side in the simulator.
+3. In Xcode, add `-showAi YES` in **Product → Scheme → Edit Scheme → Run → Arguments**, then run Beacon.
+4. While online, scan a photo of a made-up price sign. **More → AI in Beacon** should list it as **Cloud**.
+5. Turn on airplane mode, turn off Wi-Fi and ask a safety question. The new entry should say **On device**. We haven't tested this step on a physical iPhone yet.
 
 **Test hybrid AI in Chrome (nothing to build)**
 
-1. In desktop Chrome 139 or later, open `chrome://flags`. Turn on `#prompt-api-for-gemini-nano` and `#prompt-api-for-gemini-nano-multimodal-input`, then restart Chrome. The model needs about 22 GB of free space.
-2. Open the [live app](https://homeward-6999c.web.app). Enter a name and the test number +1 212 555 0100, then allow location. Don't tap **Text them the link**.
+1. In desktop Chrome 139 or later, open `chrome://flags`. Turn on `#prompt-api-for-gemini-nano-multimodal-input` and, if you see it, `#prompt-api-for-gemini-nano`. Restart Chrome. Make sure you have enough free space for the model.
+2. Open the [live app with the AI log turned on](https://homeward-6999c.web.app/live/?showAi). Enter a name and the test number +1 212 555 0100, then allow location. Don't tap **Text them the link**.
 3. Go to **More → AI in Beacon** and download the model if asked. Wait until it says the model is ready. If the screen doesn't update, close it and open it again.
-4. Keep Beacon open, turn off Wi-Fi and ask, "What should I do if someone follows me?" The label should say **On this computer**.
-5. Open **AI in Beacon** again. Your answer should be in the list, along with where it ran.
+4. Keep Beacon open, turn off Wi-Fi and ask, "What should I do if someone follows me?"
+5. Open **AI in Beacon** again. The new answer should say **On this computer**.
 
-**Build for Android:** follow the [Android steps](https://github.com/DavidFrumgarzts/beacon#android).
+To use your own Firebase project in Chrome, follow the [Chrome steps](https://github.com/DavidFrumgarzts/beacon#4-chrome).
+
+**Build for Android:** follow the [Android steps](https://github.com/DavidFrumgarzts/beacon#3-android) to use your own Firebase project. Debug builds use Logcat to show where AI answers ran.

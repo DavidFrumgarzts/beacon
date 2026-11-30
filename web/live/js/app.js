@@ -5,8 +5,7 @@
 // and Ask, Scan and SOS need no signal. The map's street tiles need a connection (the tile provider doesn't allow saving them).
 import { facingFrom } from "../../js/facing.js";
 import { store, cleanPhone, joinNames } from "../../js/store.js";
-import { askAi, sourceLabel, warmUp } from "../../js/ai.js";
-import { aiBadge } from "../../js/html.js";
+import { askAi, warmUp } from "../../js/ai.js";
 import { scanScreen } from "./scan.js";
 import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
@@ -39,6 +38,8 @@ if (new URLSearchParams(location.search).get("frame") === "phone") await import(
 const app = document.getElementById("app");
 phoneFit(app, (a) => a.querySelector(":scope > .intro")?.style.background); // picture screens color the whole page
 const $ = (s) => app.querySelector(s);
+// For testing only: /live/?showAi adds "AI in Beacon" to More, with where each answer ran. Off in the normal app.
+const showAi = new URLSearchParams(location.search).has("showAi");
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const here = { at: null, places: saved()?.places || [] }; // at = your real GPS position, null until the phone gives it
 const where = () => here.at || city.at; // null until the phone (or the last visit) says where you are
@@ -172,7 +173,7 @@ function home(highlight = null, way = null, look = null) {
   const drawers = {
     "": ctx ? `<div class="drawer">${ctx}</div>` : "",
     help: `<div class="drawer">${head("Help near you")}${placeCard}<div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div></div>`,
-    more: `<div class="drawer">${head("More")}${hotelCard()}<button class="card slim" id="avoidstart"><div class="grow"><div class="label">Avoid an area</div></div></button><button class="card slim" id="aihome"><div class="grow"><div class="label">AI in Beacon</div></div></button></div>`,
+    more: `<div class="drawer">${head("More")}${hotelCard()}<button class="card slim" id="avoidstart"><div class="grow"><div class="label">Avoid an area</div></div></button>${showAi ? `<button class="card slim" id="aihome"><div class="grow"><div class="label">AI in Beacon</div></div></button>` : ""}</div>`,
   };
   app.innerHTML = `
     <div class="mapwrap homemap"><div id="map"></div>
@@ -556,7 +557,7 @@ function showAnswer() {
   answerOpen = true; el.dataset.kind = "answer";
   app.querySelectorAll("[data-drawer]").forEach((b) => b.classList.remove("on"));
   el.innerHTML = `<div class="drawer answer"><div class="drawer-head"><p class="asked">${esc(chat[from].text)}</p><button class="drawer-x" id="closeanswer" aria-label="Close">${icon.close}</button></div>
-    ${lines.map((l) => `<p class="said">${esc(l.text)}</p>${aiBadge(l.badge || sourceLabel(l.source))}${(l.sources || []).length ? `<details class="srcs"><summary>Sources</summary>${l.sources.map((x) => `<a target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.title)}</a>`).join("")}</details>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
+    ${lines.map((l) => `<p class="said">${esc(l.text)}</p>${(l.sources || []).length ? `<details class="srcs"><summary>Sources</summary>${l.sources.map((x) => `<a target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.title)}</a>`).join("")}</details>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
     ${thinking && !lines.length ? '<p class="said" aria-live="polite"><span class="fam-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>' : ""}</div>`;
   $("#closeanswer").onclick = () => { answerOpen = false; el.dataset.kind = ""; el.innerHTML = ""; };
   el.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => home(b.dataset.place)));
@@ -642,7 +643,7 @@ async function send(text, known = null) {
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
     // Online: Gemini with Google Search answers first (Beacon's server). No signal, or no answer: the hybrid model below.
     const web = await askOnline({ question: text, city: city.name, country: city.country, facts: facts(), earlier });
-    if (web) return said(web.text, { badge: web.searched ? "Cloud · searched the web" : "Cloud", sources: web.sources, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
+    if (web) return said(web.text, { sources: web.sources, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
     const ai = await askAi(`You are Beacon, a calm, practical companion for someone traveling${inCity()}. Give a real, useful answer.
 - For anything near her (places to get help, phone numbers, distances, areas to avoid), use the FACTS below: copy names and numbers exactly and never invent one.
 - For everything else (is something safe, how things work here, transport, customs, scams, what to do in a situation), answer from what you know. Be specific and practical. If it may have changed, say "check locally".
@@ -656,11 +657,11 @@ QUESTION: ${text}`, { feature: "ask" });
     const reply = ai?.text ?? plainAnswer(text);
     // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
     if (/don'?t have that saved/i.test(reply) && !mightBePlace && (await goTo(bare, true))) return;
-    said(reply, { source: ai?.source, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
+    said(reply, { place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
 }
 
 // ---------- SOS: a few words in, a clear message out, sent from your messages app ----------
-function sos(note = "", draft = "", source = undefined) {
+function sos(note = "", draft = "") {
   const people = store.contacts;
   app.innerHTML = `<div class="screen focus">
     <button class="back-inline" id="back" aria-label="Back">${icon.back}</button>
@@ -668,7 +669,7 @@ function sos(note = "", draft = "", source = undefined) {
     <textarea class="field" id="note" placeholder="A few words are enough">${esc(note)}</textarea>
     <div class="chips">${["Being followed", "Feel unsafe", "Hurt", "Lost", "Robbed"].map((q) => `<button class="chip" data-pick="${q}">${q}</button>`).join("")}</div>
     <p class="error" id="error"></p>
-    ${draft ? `<div class="card col msgcard"><div class="row-between"><div class="label">Message to ${esc(joinNames(people.map((c) => c.name)))}</div>${source === undefined ? "" : aiBadge(sourceLabel(source)) || '<span class="badge plain">No AI: plain text</span>'}</div><textarea id="draft" aria-label="The message">${esc(draft)}</textarea></div>` : ""}
+    ${draft ? `<div class="card col msgcard"><div class="row-between"><div class="label">Message to ${esc(joinNames(people.map((c) => c.name)))}</div></div><textarea id="draft" aria-label="The message">${esc(draft)}</textarea></div>` : ""}
     <div class="grow"></div>
     ${draft ? `<button class="btn red" id="send">Send to ${esc(joinNames(people.map((c) => c.name)))}</button>` : `<button class="btn" id="write">Write the message</button>`}
     <a class="link center-self" href="tel:${police()}">Call ${police()} instead</a>
@@ -686,7 +687,7 @@ function sos(note = "", draft = "", source = undefined) {
       const ai = await askAi(`Rewrite this emergency note into a clear SOS text message for family. Max 50 words. Third person about ${who}${inCity()}.
 Keep every fact; add none. End with: "Call ${who} now. If there is no answer, call ${police()}."
 Note: "${text}"`, { feature: "sos" });
-      sos(text, (ai?.text ?? `${who} needs help${inCity()}: ${text}. Call ${who} now. If there is no answer, call ${police()}.`) + map, ai?.source ?? null);
+      sos(text, (ai?.text ?? `${who} needs help${inCity()}: ${text}. Call ${who} now. If there is no answer, call ${police()}.`) + map);
     };
   } else {
     // Sent by Beacon itself (a text message from Beacon's number). With no signal it waits and goes when it can.
@@ -743,7 +744,7 @@ if ("serviceWorker" in navigator) {
 function showAiProgress(loaded) {
   let note = document.getElementById("ai-status");
   if (!note) { if (loaded >= 1) return; note = Object.assign(document.createElement("div"), { id: "ai-status" }); note.setAttribute("role", "status"); document.body.append(note); }
-  note.textContent = loaded >= 1 ? "AI is ready on this computer" : `Getting AI ready on this computer · ${Math.round(loaded * 100)}%`;
+  note.textContent = loaded >= 1 ? "Ready to use offline" : `Getting ready to use offline · ${Math.round(loaded * 100)}%`;
   if (loaded >= 1) setTimeout(() => note.remove(), 2500);
 }
 document.addEventListener("click", () => warmUp(showAiProgress), { once: true });

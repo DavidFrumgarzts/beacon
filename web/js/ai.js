@@ -34,7 +34,7 @@ export function sourceOf(response) {
   const s = response?.inferenceSource;
   return s === "on_device" || s === "in_cloud" ? s : null;
 }
-// The words on the badge. "" = no badge (plain rules answered, or the SDK didn't say).
+// The words in the hidden AI in Beacon log. "" = the SDK didn't say.
 export function sourceLabel(source) {
   return source === "on_device" ? "On this computer" : source === "in_cloud" ? "Cloud" : "";
 }

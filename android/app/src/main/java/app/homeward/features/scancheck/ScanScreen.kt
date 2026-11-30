@@ -45,7 +45,6 @@ fun ScanScreen(onBack: () -> Unit, onShowPlace: (String) -> Unit) {
     var step by remember { mutableStateOf(Step.Start) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var read by remember { mutableStateOf<ScanReading?>(null) }
-    var badge by remember { mutableStateOf<String?>(null) }
     var verdict by remember { mutableStateOf<ScanVerdict?>(null) }
     val file = remember { File(context.cacheDir, "scans/scan.jpg").apply { parentFile?.mkdirs() } }
     val uri: Uri = remember { FileProvider.getUriForFile(context, "${context.packageName}.files", file) }
@@ -55,7 +54,6 @@ fun ScanScreen(onBack: () -> Unit, onShowPlace: (String) -> Unit) {
         scope.launch {
             val r = ScanReader.read(bitmap)
             read = r.reading
-            badge = if (r.reading != null) (if (r.ranOnDevice) "On device" else "Cloud") else null
             step = Step.Confirm
         }
     }
@@ -63,7 +61,7 @@ fun ScanScreen(onBack: () -> Unit, onShowPlace: (String) -> Unit) {
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (!ok) return@rememberLauncherForActivityResult
         val bitmap = decodeSmall(file) ?: return@rememberLauncherForActivityResult
-        photo = bitmap; read = null; badge = null
+        photo = bitmap; read = null
         scope.launch {
             when {
                 OnDeviceModelSetup.isReady() -> readPhoto(bitmap)                      // stays on the phone
@@ -83,14 +81,14 @@ fun ScanScreen(onBack: () -> Unit, onShowPlace: (String) -> Unit) {
                 LinkButton("Type it instead", color = HomewardColors.Primary) { step = Step.Confirm }
             }
             Step.AskCloud -> {
-                Text("No on-device AI on this phone. Read this photo in the cloud?", style = HomewardType.Body)
-                PrimaryButton("Read in the cloud", Modifier.fillMaxWidth()) { photo?.let { readPhoto(it) } }
+                Text("Send this photo online to check it?", style = HomewardType.Body)
+                PrimaryButton("Send and check", Modifier.fillMaxWidth()) { photo?.let { readPhoto(it) } }
                 LinkButton("Type it instead", color = HomewardColors.Primary) { step = Step.Confirm }
             }
             Step.Reading -> Text("Reading…", style = HomewardType.Body)
             Step.Confirm -> ScanConfirmForm(read, pack) { confirmed -> verdict = ScanJudge.judge(confirmed, pack); step = Step.Verdict }
             Step.Verdict -> verdict?.let {
-                ScanVerdictCard(it, pack, photo, badge, onShowPlace)
+                ScanVerdictCard(it, pack, photo, onShowPlace)
                 LinkButton("Scan something else", color = HomewardColors.Primary) { step = Step.Start; photo = null; read = null; verdict = null }
             }
         }

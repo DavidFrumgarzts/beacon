@@ -43,7 +43,7 @@ This table is for Android. iPhone has the most AI features: see `ios/Beacon/AI/A
 | Map of the city | Downloaded once on wifi, then offline | `features/offlinemap/` |
 | Real places to get help (police, hospitals, pharmacies, gas stations) | OpenStreetMap, downloaded on wifi | `features/osmplaces/` |
 
-AI models are created in one place: `ai/AiModels.kt`. Ask Beacon and SOS carry an "On device", "Cloud" or "No AI" badge based on the SDK's `inferenceSource` (`design/components/InferenceBadge.kt`). Photo scans read by AI show "On device" or "Cloud".
+AI models are created in one place: `ai/AiModels.kt`. The screens don't show where an answer ran. In debug builds, `ai/AiAnswer.kt` uses the SDK's `inferenceSource` to log it in Logcat (tag `BeaconAI`).
 
 ## An SOS, step by step
 
@@ -81,7 +81,7 @@ Everything sent to contacts is also mirrored to Firestore by `features/sync/Inci
 | No buzz near a red zone | `features/safetymap/ApproachDetector.kt` (+ test), location permission |
 | Pack fails to build | `features/safetypack/SafetyPackBuilder.kt` (JSON parsing), `SafetyPackPrompt.kt` |
 | AI always runs in the cloud | `ai/OnDeviceModelSetup.kt`; the phone must support Gemini Nano (emulators do not) |
-| AI never answers ("No AI" badge) | App Check: the debug token is not registered. Logcat tag `FirebaseAppCheck` prints it |
+| AI never answers (no `BeaconAI` line in Logcat) | App Check: the debug token is not registered. Logcat tag `FirebaseAppCheck` prints it |
 | Map blank offline | `features/offlinemap/OfflineMapSaver.kt` (must run once on wifi) |
 | Safety photos never arrive | `features/safetyphoto/OutboxSender.kt`, `device/ConnectivityWatcher.kt` |
 | Places look made up / empty | `features/osmplaces/OsmPlacesFetcher.kt` (server busy?), `PlacesEnricher.kt` |

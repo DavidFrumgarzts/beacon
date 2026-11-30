@@ -62,7 +62,7 @@ export function scanScreen(app, { back, showPlace, backIcon, packs = scamPacks, 
   const verdict = () => {
     const v = state.verdict, w = v.warning, onMap = placeNames.includes(v.saferOption);
     return `<div class="card col">
-      <div class="row"><i class="dot" style="background:${DOT[v.verdict]}"></i><h1 class="grow">${LABEL[v.verdict]}</h1>${state.badge ? `<span class="small">${state.badge}</span>` : ""}</div>
+      <div class="row"><i class="dot" style="background:${DOT[v.verdict]}"></i><h1 class="grow">${LABEL[v.verdict]}</h1></div>
       ${v.why !== LABEL[v.verdict] ? `<p>${esc(v.why)}</p>` : ""}
       <p>What to do: ${esc(v.whatToDo)}</p>
       ${onMap ? `<button class="btn" id="show">Show ${esc(v.saferOption)} on the map</button>` : v.saferOption ? `<p>Better: ${esc(v.saferOption)}</p>` : ""}
@@ -74,10 +74,10 @@ export function scanScreen(app, { back, showPlace, backIcon, packs = scamPacks, 
   async function takePhoto(file) {
     if (!file) return;
     state.photo = URL.createObjectURL(file);
-    if (!(await aiReady())) { state.step = "confirm"; state.note = "No AI on this page, so type what you see."; return draw(); }
+    if (!(await aiReady())) { state.step = "confirm"; state.note = "Photo checking isn't set up on this page, so type what you see."; return draw(); }
     state.step = "reading"; draw();
     const text = (await askAiAboutImage(READ_PROMPT, file))?.text || "";
-    try { state.read = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); state.badge = "AI read"; }
+    try { state.read = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); }
     catch { state.read = null; state.note = "Couldn't read it. Type what you see."; }
     state.step = "confirm"; draw();
   }

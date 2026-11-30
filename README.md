@@ -81,8 +81,8 @@ That's a shortened version. [`AiFeatures.swift`](ios/Beacon/AI/AiFeatures.swift)
 | Sample booking | `PREFER_ON_DEVICE` with structured output | Not on Android yet |
 | City scams | `ONLY_IN_CLOUD`, then saved for Ask Beacon (without a "not checked" label) | Cloud with Google Search through Firebase AI Logic, then saved |
 
-- **Web** ([`web/js/ai.js`](web/js/ai.js)): `getGenerativeModel` gets a `mode` for each job and connects Gemini Nano in Chrome with Gemini in the cloud. The **On this computer** or **Cloud** badge on hybrid answers comes from `inferenceSource`. A feature that isn't on the list gets `ONLY_ON_DEVICE`. The booking reader uses the same JSON schema on the device and in the cloud. `initializeDeviceModel()` runs on the first tap, which can start the model download, and Remote Config can change the cloud model.
-- **Android** ([`AiModels.kt`](android/app/src/main/java/app/homeward/ai/AiModels.kt)): `OnDeviceConfig(mode = PREFER_ON_DEVICE)` connects Gemini Nano through AICore with Gemini in the cloud, for text and photos. The badges for Ask Beacon, SOS and scans come from `inferenceSource`.
+- **Web** ([`web/js/ai.js`](web/js/ai.js)): `getGenerativeModel` gets a `mode` for each job and connects Gemini Nano in Chrome with Gemini in the cloud. Beacon saves where each hybrid answer ran, using `inferenceSource`. The normal screens don't show it, but **AI in Beacon** does when `?showAi` is in the address. A feature that isn't on the list gets `ONLY_ON_DEVICE`. The booking reader uses the same JSON schema on the device and in the cloud. `initializeDeviceModel()` runs on the first tap, which can start the model download, and Remote Config can change the cloud model.
+- **Android** ([`AiModels.kt`](android/app/src/main/java/app/homeward/ai/AiModels.kt)): `OnDeviceConfig(mode = PREFER_ON_DEVICE)` connects Gemini Nano through AICore with Gemini in the cloud, for text and photos. Debug builds use `inferenceSource` to log where each answer ran. The screens don't show it.
 - **The family's SOS summary** runs in their browser, for an SOS from iPhone or Android once it syncs. They see a pre-written version first. The AI version replaces it only if it passes checks in code ([`summary.js`](web/js/summary.js)).
 
 ### How it works with live search
@@ -147,34 +147,134 @@ The two functions call Gemini from the server, not through Firebase AI Logic.
 
 ## For judges: see hybrid AI in action
 
-**On iPhone** (our lead app): follow [ios/README.md](ios/README.md). You'll need `BeaconAI-Info.plist` from an AI project and a registered App Check debug token to use Firebase AI Logic's cloud side. Without that file, the app uses Apple's model directly, or plain rules, so **you won't see Firebase hybrid inference**. To run the on-device model on an iPhone, you need one with Apple Intelligence turned on.
+The main screens don't show where AI ran. Each platform has a way to check this for testing. **To test with your own Firebase project, follow [this setup guide](#set-up-your-own-firebase-to-test-hybrid-ai).**
 
-1. In Xcode, add `-showAi YES` under **Product > Scheme > Edit Scheme > Run > Arguments**. Run Beacon and ask a safety question.
-2. Open **More > AI in Beacon** to see each feature's mode and whether recent answers came from the device, the cloud or saved rules.
-3. Once Apple Intelligence is ready, turn on airplane mode (and turn off Wi-Fi), then ask again. [See what we've tested so far.](#what-weve-seen-working)
+**On iPhone** (our lead app): follow the [iPhone steps](#2-iphone-start-here). With `-showAi YES`, **More > AI in Beacon** shows each job's mode and where recent AI results ran. Without `BeaconAI-Info.plist`, Beacon can use Apple's model directly or saved rules, but **that doesn't test Firebase hybrid inference**.
 
-**On the web** (no build needed):
+**On the web** (no setup or build):
 
-1. Open **https://homeward-6999c.web.app** in desktop Chrome 139 or later. Finish setup with a name and a contact (the test number +1 212 555 0100 works), and allow location. Don't tap **Text them the link**. Ask a safety question. While you're online, the badge usually says **Cloud** or **Cloud · searched the web**.
-2. In `chrome://flags`, turn on `#prompt-api-for-gemini-nano` and `#prompt-api-for-gemini-nano-multimodal-input`, then restart Chrome. The model needs about 22 GB of free space.
-3. Open Beacon again. Go to **More > AI in Beacon** and download the model if asked. Wait until it says the model is ready. If the screen doesn't update, go back and reopen it.
-4. Go back to the map. **Turn Wi-Fi off without closing Beacon**, then ask "What should I do if someone follows me?" The badge should say **On this computer**.
-5. Go back to **AI in Beacon** to see that answer in the list. Live search answers aren't in this list.
+1. In desktop Chrome 139 or later, open `chrome://flags`. Turn on `#prompt-api-for-gemini-nano-multimodal-input` and, if you see it, `#prompt-api-for-gemini-nano`. Restart Chrome. Make sure you have enough free space for the model.
+2. Open **https://homeward-6999c.web.app/live/?showAi**. Finish setup with a name and a contact (the test number +1 212 555 0100 works), and allow location. Don't tap **Text them the link**.
+3. Go to **More > AI in Beacon** and download the model if asked. Wait until it says the model is ready. If the screen doesn't update, go back and reopen it.
+4. Go back to the map. **Turn Wi-Fi off without closing Beacon**, then ask "What should I do if someone follows me?"
+5. Open **AI in Beacon** again. The new answer should say **On this computer**. Answers from live search aren't listed here.
 6. Turn Wi-Fi back on. Finish setup at [`/rio`](https://homeward-6999c.web.app/rio) and try **Scan** with a photo. Or open [`/demo`](https://homeward-6999c.web.app/demo) to replay a made-up SOS on the family page. `/demo` doesn't send alerts or include "How is she?"
 
-**On Android:** follow the [build steps](#android). Phones with Gemini Nano (Pixel 9 or newer and recent Samsung flagships) can use on-device AI. The emulator uses the cloud.
+**On Android:** follow the [Android steps](#3-android). Debug builds use Logcat to show where AI answers ran. The emulator uses the cloud.
 
 ### What we've seen working
 
 | App | What we saw |
 |---|---|
-| **iPhone** (simulator on an Apple silicon Mac, Nov 29) | **On device:** the SDK reported this for two Ask Beacon answers, using the Mac's Apple model. An earlier check saw the simulator refuse that model, so results can vary. **Cloud:** city scams and a photo check |
+| **iPhone** (simulator on an Apple silicon Mac, Nov 29 and 30) | **On device, using the Mac's Apple model:** the SDK reported this for Ask Beacon, an SOS message and a "How is she?" reply. An earlier check saw the simulator refuse that model, so results can vary. **Cloud:** city scams and a photo check |
 | **Web** (Chrome 158 on a Mac, Nov 28) | **On device:** Ask Beacon, the booking reader with JSON, and a photo of a sign. **Cloud:** city research. This was before we added live search to Ask Beacon |
 | **Android** (emulator) | **Cloud:** Ask Beacon. The emulator doesn't have Gemini Nano |
 
-We haven't yet seen on-device AI work on a real iPhone or Android phone. We also haven't tested the iPhone's private AI jobs ("How is she?", real bookings and the Safe Walk note) with Apple's model.
+We haven't yet seen on-device AI work on a real iPhone or Android phone. In the simulator, "How is she?" has worked with Apple's model. We haven't tested the real booking reader or the Safe Walk note with it.
+
+We haven't followed the setup below from start to finish with a new Firebase project. We checked the steps against our code and Firebase's guides. We also checked that the web app can get a cloud answer using only its AI config and a debug token.
 
 For more on how the apps are built, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Set up your own Firebase to test hybrid AI
+
+Our Firebase files aren't in this repo, so use your own free project. You need **one project, one config file and one App Check debug token** for each app you test. Start with iPhone. You don't need a backend, a billing account or a paid Apple account.
+
+### 1. Create the project (all platforms)
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project. Don't add a billing account.
+2. Go to **AI Services > AI Logic > Get started**, choose **Gemini Developer API** and finish the setup ([Firebase guide](https://firebase.google.com/docs/ai-logic/get-started)). Beacon only uses the Firebase config file. Don't put a separate Gemini API key in the app.
+3. Register the app you want to test in **Project settings > Your apps**, using the platform steps below.
+
+**App Check is required for cloud answers.** [Firebase enforces it for AI Logic](https://firebase.google.com/docs/ai-logic/app-check), so leave it on and register a debug token. To register one, go to **Security > App Check > Apps**, open your app's three-dot menu and choose **Manage debug tokens**. Anyone with the token can get past App Check, so never share or commit it. Delete it when you're done.
+
+On the free tier, [Google may use what you send to improve its products](https://aistudio.google.com/docs/pricing). Only test with made-up details. The config file names below are in `.gitignore`, so Git won't add them by default.
+
+### 2. iPhone (start here)
+
+You need a Mac with Xcode (we use 27.2). The simulator is the quickest way to test the cloud side. To test on-device AI properly, use an [iPhone that supports Apple Intelligence](https://support.apple.com/en-us/121115), with it turned on and its model downloaded. Newer models can need up to 14 GB for it, and the iPhone and Siri must use the same supported language. Beacon needs iOS 18.1 or later.
+
+1. **Register an Apple app.** For the simulator, use the bundle ID `app.homeward`. For a real iPhone, choose your own unique ID, such as `com.yourname.beacon`.
+2. **Add the config file.** Download `GoogleService-Info.plist`, **rename it `BeaconAI-Info.plist`** and put it in `ios/Beacon/`. From the repo root:
+
+   ```bash
+   mv ~/Downloads/GoogleService-Info.plist ios/Beacon/BeaconAI-Info.plist
+   ```
+
+   Xcode adds it to the app automatically. Don't add a second copy named `GoogleService-Info.plist`. Without that file, Ask Beacon skips our live search function, so it's easier to test hybrid AI.
+3. **Only for a real iPhone:** open `ios/Beacon.xcodeproj`.
+   - Select the **Beacon project** (not a target), open **Build Settings**, search for `BEACON_BUNDLE_ID` and enter your ID for Debug. The widgets use it too.
+   - Under **Signing & Capabilities**, choose your personal team for both **Beacon** and **BeaconWidgets**. A free Apple ID works, but the app expires after 7 days.
+   - Turn on Developer Mode on the iPhone. If iOS blocks the app, trust your developer profile in **Settings > General > VPN & Device Management**. Don't commit these project changes.
+4. **Turn on the test screen.** In **Product > Scheme > Edit Scheme > Run > Arguments**, add `-showAi YES`. You can also add `-demoSetup YES` to skip setup with made-up details.
+5. **Get your debug token.** Run Beacon from Xcode. On the first launch, look in the Xcode console for `Beacon App Check debug token` and [register it](#1-create-the-project-all-platforms) for your Apple app. Run Beacon again. If you missed the token, delete Beacon and run it again to get a new one.
+6. **Test the cloud.** While online, use **Scan** on a photo of a made-up price sign. The iPhone's photo check always uses Gemini in the cloud. **More > AI in Beacon** should list it as **Cloud**.
+7. **Test on-device AI.** Check that **AI in Beacon** says the iPhone's model is ready. Turn on airplane mode and turn off Wi-Fi without closing Beacon. Ask, "What should I do if someone follows me?" The new entry should say **On device**.
+8. **Test hybrid AI's cloud option.** On an iPhone or simulator where Apple's model isn't ready, ask the same question online. The new entry should say **Cloud**.
+
+Apple's model may also work in the simulator on an Apple silicon Mac. That runs on the **Mac**, so it doesn't show that it works on an iPhone. See the [iPhone guide](ios/README.md) for command-line builds, demo options and test mode.
+
+### 3. Android
+
+You need Java 17 or 21 and the Android SDK. Cloud AI works on the emulator. On-device AI needs a phone with Gemini Nano ([Firebase's requirements](https://firebase.google.com/docs/ai-logic/hybrid/android/get-started)).
+
+1. Register an Android app with the package name `app.homeward`.
+2. Download `google-services.json` and put it in `android/app/`. One project is enough: leave `AI_API_KEY`, `AI_APP_ID` and `AI_PROJECT_ID` out of `android/local.properties`.
+3. Start this in a terminal:
+
+   ```bash
+   ~/Library/Android/sdk/platform-tools/adb logcat | grep -iE "debug secret|debug token|BeaconAI"
+   ```
+
+4. In another terminal, [build and install Beacon](#android), then open it. Register the token from the first terminal for your Android app, then close and reopen Beacon.
+5. Ask, "What should I do if someone follows me?" Logcat shows `BeaconAI: Answered in the cloud` or `BeaconAI: Answered on device`. It doesn't log the question or answer.
+6. To test offline on a phone with Gemini Nano, open Beacon while online so the model can download. Once it's ready, turn on airplane mode, turn off Wi-Fi and ask again. If there's no new `BeaconAI` line, the model didn't answer and Beacon used its saved rules.
+
+City research uses a different, paid Google service. You don't need it for these tests, and it won't work with this free setup.
+
+### 4. Chrome
+
+Use desktop Chrome 139 or later. To skip Firebase setup, [test our live site](#for-judges-see-hybrid-ai-in-action). To use your own project:
+
+1. Register a web app. You don't need Firebase Hosting.
+2. From the repo root, copy the two example config files:
+
+   ```bash
+   cp web/ai-config.example.js web/ai-config.js
+   ```
+
+   ```bash
+   cp web/firebase-config.example.js web/firebase-config.js
+   ```
+
+3. In `web/ai-config.js`, fill in `apiKey`, `authDomain`, `projectId` and `appId`. Leave `recaptchaSiteKey` empty.
+4. In **Manage debug tokens** for your web app, add a new debug token. In `web/firebase-config.js`, uncomment `appCheckDebugToken` and paste the token there. **Leave the other values empty** so Ask Beacon skips live search. Don't add `localhost` to your reCAPTCHA domains.
+5. In `chrome://flags`, set `#prompt-api-for-gemini-nano-multimodal-input` to **Enabled**. If you see `#prompt-api-for-gemini-nano`, enable that too. Restart Chrome. [Firebase's guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) has the current requirements.
+6. Start Beacon, then open [localhost:4173/live/?showAi](http://localhost:4173/live/?showAi):
+
+   ```bash
+   python3 web/serve.py
+   ```
+
+7. Finish setup with made-up details. Don't tap **Text them the link**. `?showAi` adds **More > AI in Beacon**, which shows the model's status and where recent answers ran.
+8. **Test the cloud** before the model downloads, or in a browser without it. Ask a safety question online. The new entry should say **Cloud**.
+9. **Test on-device AI.** Download the model from **AI in Beacon** if asked, and wait until it's ready. Turn off Wi-Fi without closing the page, then ask again. The new entry should say **On this computer**. You can also run `await LanguageModel.availability()` in the DevTools console. `available` means the model is ready.
+
+### If something doesn't work
+
+| Problem | What to check |
+|---|---|
+| Cloud requests fail with 401 or 403, or there's no new cloud entry | Register the debug token for the **same app and project** as your config file, then restart Beacon. Also check that AI Logic is on and that any API key limits allow your app |
+| Cloud requests fail with 429 | You've reached the free limit. Wait and try again. You don't need to add billing |
+| iPhone says cloud AI isn't set up | Check that the file is named exactly `ios/Beacon/BeaconAI-Info.plist`, then build again |
+| Xcode says the bundle ID isn't available | Choose another ID, register it as a new Apple app in Firebase, and replace the plist. Register the debug token for that app |
+| There's no on-device answer | Wait for the model to be ready and keep Beacon open. On iPhone, the list also says when no AI answered. On Android and the web, saved-rules answers don't add a log entry |
+
+### Optional: family features and live search
+
+You don't need these to test hybrid AI in Ask Beacon, SOS messages or Scan. They use the main Firebase project, with anonymous sign-in, Firestore and [our rules](backend/firebase/README.md). Some also need [Cloud Functions](backend/functions/), which require a billing account and may cost money. Live search needs a Gemini key, and automatic texts need a Twilio account. On iPhone, the main project uses a separate `ios/Beacon/GoogleService-Info.plist`. If it's a different project, register its debug token too.
+
+**Family links in the code always open `homeward-6999c.web.app`.** They won't work with your Firebase project unless you change that address in the apps and functions, then host the web app yourself.
 
 ## Repo layout
 
@@ -220,7 +320,7 @@ cd android && ./gradlew test assembleDebug
 - `android/app/google-services.json` must be on disk (Firebase console > Project settings > the Android app, package `app.homeward`). It is git-ignored.
 - On an emulator, debug builds run in **Test mode: no real SMS**: nothing is sent, and each text is shown as sent, then delivered, so the screens can be checked. Release builds always use the real sender.
 - On-device AI needs a phone with Gemini Nano (Pixel 9 or newer, recent Samsung flagships). Emulators have none and fall back to the cloud.
-- For cloud AI answers: `AI_API_KEY`, `AI_APP_ID` and `AI_PROJECT_ID` in `android/local.properties`, from the AI project's Android app (the separate Firebase project Beacon uses for hybrid AI). Each install prints an App Check debug token for that project in Logcat; register it there too. Without them the on-device model and the plain rules still answer.
+- With no AI settings, hybrid AI uses the project in `google-services.json`. To use a separate AI project, as we do, add its Android app's `AI_API_KEY`, `AI_APP_ID` and `AI_PROJECT_ID` to `android/local.properties`. Then register the App Check debug token for each project.
 - Optional: `CARTO_KEY=your_key` in `android/local.properties` for the Google Maps-like map style. Without it the app uses plain OpenStreetMap tiles.
 - A recorded walk for demos: `./docs/demo/play-route.sh` plays it into a running emulator.
 
@@ -238,13 +338,9 @@ Firestore rules, their tests and the deploy command are in [backend/firebase/REA
 
 ### App Check (needed before any cloud AI call works)
 
-App Check is enforced for Firebase AI Logic. The hosted web app needs nothing from you: it uses reCAPTCHA Enterprise. Each debug install of a phone app prints its own debug token once; paste it in Firebase console > App Check > Apps > that app's menu > Manage debug tokens, in the AI project (the hybrid model's cloud side) and in the main project (city research, the family link).
+The live site uses reCAPTCHA Enterprise, so you don't need to set anything up to use it. Phone builds and localhost need a registered debug token. The [setup guide](#set-up-your-own-firebase-to-test-hybrid-ai) shows how to get one for each platform. If you use separate main and AI projects, register it in both.
 
-- Android: Logcat, tag `FirebaseAppCheck` (it also prints a ready-made `firebase appcheck:debugtokens:create ...` command).
-- iOS: the Xcode console, line `Firebase App Check debug token: ...`.
-- Web: Chrome's DevTools console on localhost, line `Firebase App Check debug token: ...`.
-
-Until a token is registered, cloud calls are refused. The apps still work: the on-device model can answer if it's available. Otherwise, Ask Beacon uses plain rules and the SOS uses a plain message. Android uses debug tokens in every build for now.
+Until you register a token, cloud AI requests are refused. If the on-device model is ready, it can still answer. Otherwise, Ask Beacon uses saved rules and SOS uses a pre-written message. For now, all Android builds use debug tokens.
 
 ## What the three apps share
 

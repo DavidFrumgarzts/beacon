@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.LocalPolice
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -49,8 +48,8 @@ import app.homeward.features.safetypack.ZoneLevel
 import kotlinx.coroutines.launch
 
 // "Getting <city> ready" (the website's web/live/js/onboard.js, ready()): the amber picture screen with the city
-// picture and one white outlined box of rows that tick off as things are saved: hospitals, police, areas to avoid
-// at night and the AI for the phone. While on wifi it gets the pack (cloud AI, only in a city Beacon has no pack
+// picture and one white outlined box of rows that tick off as things are saved: hospitals, police and areas to avoid
+// at night. While on wifi it gets the pack (cloud AI, only in a city Beacon has no pack
 // for), real places to get help (OpenStreetMap) and the on-device model. The button works any time; the rest
 // keeps going in the background.
 // Far from the saved pack's city (and no new pack could be made), it says "your city" and counts only the real
@@ -61,22 +60,11 @@ fun GetReadyStep(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var pack by remember { mutableStateOf<SafetyPack?>(null) } // null until the pack is checked/updated
     var nearby by remember { mutableStateOf<List<SafePlace>?>(null) } // far from the pack's city: the places around her
-    var aiLine by remember { mutableStateOf("Checking this phone") }
-    var aiDone by remember { mutableStateOf(false) }
     val first = remember { AppServices.packStore.load() }
     val here = remember { AppServices.location.lastKnown() }
 
     LaunchedEffect(Unit) {
-        scope.launch {
-            OnDeviceModelSetup.ensureDownloaded { state ->
-                aiDone = state != OnDeviceModelSetup.State.Downloading
-                aiLine = when (state) {
-                    OnDeviceModelSetup.State.Ready -> "Runs offline on this phone"
-                    OnDeviceModelSetup.State.Downloading -> "Downloading"
-                    OnDeviceModelSetup.State.NotSupported -> "This phone uses cloud AI instead"
-                }
-            }
-        }
+        scope.launch { OnDeviceModelSetup.ensureDownloaded { } } // gets Gemini Nano ready; nothing on screen waits for it
         PackUpdater.updateIfNeeded(context)
         val saved = AppServices.packStore.load()
         if (here != null && NearHelp.farFromPack(here, saved)) nearby = AppServices.nearby.around(here)
@@ -118,8 +106,6 @@ fun GetReadyStep(onDone: () -> Unit) {
                 ReadyRow(Icons.Outlined.WarningAmber, HomewardColors.Red, HomewardColors.RedTint,
                     if (!done || areas.isEmpty()) "Areas to avoid at night" else "${areas.size} ${if (areas.size == 1) "area" else "areas"} to avoid at night",
                     when { !done -> "Checking the city"; areas.isEmpty() -> "None saved for here yet"; else -> areas.joinToString(", ") { it.name } }, done)
-                RowLine()
-                ReadyRow(Icons.Outlined.Memory, HomewardColors.Green, HomewardColors.GreenTint, "AI for your phone", aiLine, aiDone)
             }
         }
         Spacer(Modifier.height(10.dp))

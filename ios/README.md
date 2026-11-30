@@ -52,10 +52,10 @@ xcrun simctl launch booted app.homeward
 
 - Add `-resetBeacon YES` to the launch command to start again from the opening story, or `-demoSetup YES` to skip setup with a made-up traveler and three made-up contacts (debug builds only).
 - Add `-openScan YES` to open the scam photo check straight away, and `-scanSays "a man offering cambio, better rate than the banks"` to check those words at once (debug builds only).
-- To replay the recorded walk in Lapa (`docs/demo/lapa-walk.csv`) as the phone's position:
+- To replay the recorded walk in Lapa (`docs/demo/lapa-walk-iphone.csv`) as the phone's position:
 
 ```bash
-tail -n +2 docs/demo/lapa-walk.csv | xcrun simctl location booted start --speed=4 --interval=2 -
+tail -n +2 docs/demo/lapa-walk-iphone.csv | xcrun simctl location booted start --speed=4 --interval=2 -
 ```
 
   (Give the waypoints on stdin as above. Passed as arguments they start with a minus sign and are silently ignored.)
@@ -70,20 +70,19 @@ xcrun simctl spawn booted log stream --info --predicate 'subsystem == "app.homew
 
 ## Before AI works: Firebase config and App Check
 
-1. `Beacon/GoogleService-Info.plist` must be on disk (Firebase console > Project settings > the iOS app, bundle id `app.homeward`). It is git-ignored.
-   For cloud AI answers, `Beacon/BeaconAI-Info.plist` must be on disk too: the same kind of file from the AI project (the separate Firebase project Beacon uses for hybrid AI), with the keys `API_KEY`, `GOOGLE_APP_ID`, `GCM_SENDER_ID`, `PROJECT_ID` and `BUNDLE_ID`. It is git-ignored. Without it, answers come from the iPhone's own model or the saved rules.
-2. App Check is enforced for AI Logic in the project, so every cloud AI call is refused until this app's debug token is registered. Run the app once and look in the Xcode console (or `xcrun simctl spawn booted log stream --predicate 'process == "Beacon"' | grep "debug token"`) for:
-   `Firebase App Check debug token: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`
-   Paste that value into Firebase console > App Check > Apps > the iOS app's menu > Manage debug tokens. The token is a secret: don't commit or share it.
-3. Until then Ask Beacon answers from its saved rules ("No AI: saved answer") and the SOS uses the plain sentence. That is the designed fallback, not an error.
+To test hybrid AI with your own Firebase project, follow the [iPhone steps in the main README](../README.md#2-iphone-start-here). In short:
+
+1. Put your AI project's iOS config file in `ios/Beacon/`, renamed `BeaconAI-Info.plist`. This is the only config file you need for hybrid AI. Its bundle ID should match your build: `app.homeward` for the simulator, or your own ID for a real iPhone. A separate `GoogleService-Info.plist` turns on family features and live search. Git ignores both files.
+2. Run Beacon from Xcode. On the first launch, look for `Beacon App Check debug token` in the Xcode console. Register the token in **Security > App Check > Apps > your app's menu > Manage debug tokens**, then run Beacon again. If you use both config files, register it for both apps. Keep the token secret.
+3. Until you do, cloud AI requests are refused. Apple's model can still answer if it's ready. Otherwise, Ask Beacon uses saved rules and SOS uses a pre-written message.
 4. Release builds use App Attest instead of the debug provider; the app must be registered for App Attest in the console first.
 
 ## On a real iPhone (free Apple ID)
 
-1. Open `ios/Beacon.xcodeproj`, select the Beacon target > Signing & Capabilities, tick "Automatically manage signing" and choose your personal team.
+1. Open `ios/Beacon.xcodeproj`, then go to Signing & Capabilities. For both the Beacon and BeaconWidgets targets, tick "Automatically manage signing" and choose your personal team.
 2. Plug in the iPhone, pick it as the run destination, press Run, and trust the developer profile on the phone (Settings > General > VPN & Device Management).
 3. A free Apple ID signs an app for 7 days and cannot use TestFlight. TestFlight, and App Attest for release builds, need the paid Apple Developer Program.
-4. If Xcode says the bundle id `app.homeward` is not available for your team, the id is registered to someone else's team; use that team, or change the id here and add a matching iOS app in the Firebase console.
+4. If Xcode says the bundle id `app.homeward` is not available for your team, choose your own ID. Select the Beacon project, open Build Settings and change `BEACON_BUNDLE_ID` for Debug. Register an iOS app with that ID in Firebase, then use its config file. Don't commit the change.
 
 **Safe demo.** A debug build on a phone starts in test mode, so it can't text your family or call the police by accident:
 - Messages never opens. The screen shows "Test mode: no real texts." and the text that would have gone out (SOS, I'm OK, and the "it's over" text).

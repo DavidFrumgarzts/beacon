@@ -25,9 +25,8 @@ import java.util.Date
 import java.util.Locale
 
 // The answer to a scan (spec section 5): verdict, why, what to do, the safer place, and where the warning came from.
-// `aiBadge` is "On device" / "Cloud" when the AI read the photo, null when she typed it.
 @Composable
-fun ScanVerdictCard(verdict: ScanVerdict, pack: SafetyPack, photo: Bitmap?, aiBadge: String?, onShowPlace: (String) -> Unit) {
+fun ScanVerdictCard(verdict: ScanVerdict, pack: SafetyPack, photo: Bitmap?, onShowPlace: (String) -> Unit) {
     var showSources by remember { mutableStateOf(false) }
     val dot = when (verdict.verdict) {
         Verdict.LooksFair -> HomewardColors.Green
@@ -44,7 +43,6 @@ fun ScanVerdictCard(verdict: ScanVerdict, pack: SafetyPack, photo: Bitmap?, aiBa
             Box(Modifier.size(12.dp).background(dot, CircleShape))
             Spacer(Modifier.width(10.dp))
             Text(verdict.verdict.label, style = HomewardType.Title, modifier = Modifier.weight(1f))
-            aiBadge?.let { Text(it, style = HomewardType.Small) }
         }
         if (verdict.why != verdict.verdict.label) {
             Spacer(Modifier.height(8.dp))

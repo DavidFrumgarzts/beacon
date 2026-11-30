@@ -4,5 +4,4 @@ One UI piece per file.
 - `PrimaryButton.kt`: `PrimaryButton` (the one main action on a screen; blue, red only for SOS and the police call), `QuietButton` (the second choice, white), `LinkButton` (plain text) and `Chip` (a pill).
 - `PictureField.kt`: the outlined white text field.
 - `WhiteCard.kt`: the outlined white rounded card. `IconCircle.kt`: an icon on a soft colored tile.
-- `InferenceBadge.kt`: "On device" / "Cloud" / "No AI" tag on AI-written text.
 - `BlinkingRing.kt`: the yellow "go here" ring for a recommended place; its timing `Blink` is tested in `BlinkTest`.
