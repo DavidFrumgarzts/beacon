@@ -22,7 +22,7 @@ struct SosActiveScreen: View {
                 StatusMark(sent: summary.sent, ended: ended).padding(.top, 16)
                 Text(ended ? "SOS ended" : headline).style(.display).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 4) {
-                    ForEach(ended ? ["Location sharing has stopped."] : lines, id: \.self) {
+                    ForEach(ended ? [sync.link == .off ? "Beacon isn't sharing your location." : "Location sharing has stopped."] : lines, id: \.self) {
                         Text($0).style(.small).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -50,7 +50,7 @@ struct SosActiveScreen: View {
                         WhiteCard {
                             Text("Show someone nearby").style(.label)
                             Text(phrase.local).font(BeaconFonts.sora(26, weight: 700)).foregroundStyle(BeaconColors.text).padding(.top, 8)
-                            Text(phrase.english).style(.small)
+                            if phrase.english != phrase.local { Text(phrase.english).style(.small) }
                         }
                     }
                     Text(locationLine(view)).style(.small).multilineTextAlignment(.center)
@@ -65,7 +65,7 @@ struct SosActiveScreen: View {
             Button("Yes, I'm safe now") { incident.imOk() }
             Button("Keep the SOS on", role: .cancel) {}
         } message: {
-            Text("Location sharing stops, and Beacon opens Messages so you can tell your contacts it is over.")
+            Text("\(sync.link == .off ? "Beacon" : "Location sharing stops, and Beacon") opens Messages so you can tell your contacts it is over.")
         }
     }
 

@@ -1,3 +1,4 @@
+import Combine
 import MessageUI
 import SwiftUI
 import UIKit
@@ -18,12 +19,18 @@ final class AppServices: ObservableObject {
     let incident: IncidentEngine
     let family = FamilyServices()     // "How is she?" answers, saved updates and automatic alerts (Features/Family)
 
+    private var watchHelp: AnyCancellable?
+
     // Unit tests launch the app too; they must not sign in or write to Firebase.
     static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
     private init() {
-        incident = IncidentEngine(store: store, packs: packs, location: location, network: network, sync: sync)
+        incident = IncidentEngine(store: store, packs: packs, location: location, network: network, sync: sync,
+                                  helpAt: { [city, packs] here in city.help(packs.pack, at: here).pack })
     }
+
+    // The emergency numbers, places and areas for where she is (Logic/LocalHelp.swift).
+    func help(at here: GeoPoint?) -> LocalHelp { city.help(packs.pack, at: here) }
 
     func start() {
         store.load()
@@ -33,6 +40,9 @@ final class AppServices: ObservableObject {
         network.start()
         location.onFix = { [weak self] fix in self?.incident.onLocation(fix); self?.family.onLocation(fix) }
         family.start(self)
+        // A new country or new places: an open SOS gets the right number and place at once.
+        watchHelp = city.$city.combineLatest(city.$places).dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.incident.onHelpChanged() }
         incident.canSendText = { MFMessageComposeViewController.canSendText() }
         incident.dial = { number in Self.dial(number) }
         UIDevice.current.isBatteryMonitoringEnabled = true

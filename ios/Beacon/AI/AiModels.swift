@@ -22,7 +22,7 @@ enum AiModels {
 
     // The hybrid model's cloud side is free: the Gemini Developer API's free tier, in a Firebase project of
     // its own with no billing account (FirebaseSetup.aiApp).
-    @MainActor private static var freeAi: FirebaseAI? { FirebaseSetup.aiApp.map { FirebaseAI.firebaseAI(app: $0, backend: .googleAI()) } }
+    @MainActor static var freeAi: FirebaseAI? { FirebaseSetup.aiApp.map { FirebaseAI.firebaseAI(app: $0, backend: .googleAI()) } }
     // City research needs Google Search, which has no free quota, so it alone stays on the main project's
     // Agent Platform (Vertex AI) Gemini API, billed to the Google Cloud account. "global" is the only
     // location that has this model.
@@ -74,6 +74,24 @@ enum AiModels {
         }
     }
 
+    // Asks about a photo (the scam check). `mode` is the feature's mode from AiFeatures (web/js/ai.js FEATURES):
+    // prefer on device = the hybrid model (if Apple's model can't take the image, the SDK falls back to the cloud),
+    // only on device = Apple's model alone, only in cloud = Gemini alone. `jpeg` should already be small (SmallJpeg).
+    // Throws when no model answers; callers use their plain rules.
+    static func askAboutImage(_ prompt: String, jpeg: Data, mode: AiMode, timeoutSeconds: Double = 30) async throws -> AiAnswer {
+        guard let freeAi = await freeAi else { throw FirebaseOff() }
+        return try await withTimeout(seconds: timeoutSeconds) {
+            let session = switch mode {
+            case .preferOnDevice: freeAi.generativeModelSession(model: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: cloudModel)))
+            case .onlyOnDevice: freeAi.generativeModelSession(model: .systemModel())
+            case .onlyInCloud: freeAi.generativeModelSession(model: .geminiModel(name: cloudModel))
+            }
+            let response = try await session.respond(to: prompt, InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+            return AiAnswer(text: response.content.trimmingCharacters(in: .whitespacesAndNewlines),
+                            ranOnDevice: response.rawResponse.modelVersion == onDeviceModelVersion)
+        }
+    }
+
     // Cloud only, with Google Search, for researching a city (used when a pack is built on the phone).
     static func askCloudResearch(_ prompt: String) async throws -> String {
         guard await FirebaseSetup.started else { throw FirebaseOff() }
@@ -120,7 +138,7 @@ enum OnDeviceStatus: Equatable, Sendable {
         case .turnedOff: "Apple Intelligence is off. Turn it on in Settings for answers with no signal"
         case .downloading: "Apple Intelligence is still downloading. It will be used when it is ready"
         case .notSupported: "This iPhone has no Apple Intelligence. Cloud AI when online, saved answers when not"
-        case .simulator: "The simulator can't run Apple's on-device model. Beacon uses cloud AI here"
+        case .simulator: "Simulator: answers come from this Mac's Apple model when it can, or cloud AI"
         }
     }
 

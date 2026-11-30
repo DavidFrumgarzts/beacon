@@ -31,7 +31,8 @@ struct AiFeature: Equatable, Sendable, Identifiable {
 enum AiFeatures {
     static let ask = AiFeature(key: "ask", name: "Ask Beacon", mode: .preferOnDevice, why: "Must work with no signal. The cloud helps when this device has no model.")
     static let sos = AiFeature(key: "sos", name: "SOS message", mode: .preferOnDevice, why: "Seconds matter and the signal may be gone.")
-    static let scan = AiFeature(key: "scan", name: "Scam photo check", mode: .preferOnDevice, why: "Works at the ATM with no data. The photo stays on the device when it can.")
+    // Differs from the web: Firebase AI Logic on iOS can't give Apple's on-device model a photo, so photos always go to the cloud.
+    static let scan = AiFeature(key: "scan", name: "Scam photo check", mode: .onlyInCloud, why: "On iPhone, photos are checked by cloud AI. With no signal, type what you see instead.")
     static let checkin = AiFeature(key: "checkin", name: "Check-in answer", mode: .onlyOnDevice, why: "Her location never goes to a cloud model.")
     static let booking = AiFeature(key: "booking", name: "Booking reader", mode: .onlyOnDevice, why: "Your emails stay on this device.")
     static let bookingSample = AiFeature(key: "bookingSample", name: "Booking reader (sample)", mode: .preferOnDevice, why: "The sample is made-up text, so the cloud may help.")

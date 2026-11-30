@@ -6,11 +6,12 @@ import Foundation
 // the phone and go out later; `link` says honestly which of those it is.
 @MainActor
 final class IncidentSync: ObservableObject {
-    @Published private(set) var link: LinkPath = .upToDate
+    @Published private(set) var link: LinkPath = .off    // "up to date" only after the server confirms a write
 
     private let defaults = UserDefaults.standard
     private var pending = 0              // writes the server has not confirmed yet
     private var failed = false
+    private var confirmed = false        // the server has confirmed a write of this SOS
     private var waiting: [@MainActor (String) -> Void] = []  // writes made before the first sign-in
 
     // Ids are made on the phone, so the family link exists before there is any connection.
@@ -21,6 +22,8 @@ final class IncidentSync: ObservableObject {
     // family page opens her saved updates with it. Same link shape as the web app (web/js/incident.js).
     var linkKey: String { id("linkKey") { Seal.makeLinkKey() } }
     var familyLink: String { "https://homeward-6999c.web.app/f/\(shareId)#k=\(linkKey)" }
+    // For the SOS text: only once this phone has signed in, as on Android. Before that the link can't exist.
+    var linkForText: String? { FirebaseSetup.uid == nil ? nil : familyLink }
     // The server has her trip (a family link was made, or an SOS was saved): answers and alerts can use it.
     var tripCreated: Bool {
         get { defaults.bool(forKey: "tripCreated") }
@@ -29,6 +32,7 @@ final class IncidentSync: ObservableObject {
 
     // The trip, its share, the incident and its first update ("alert"), in that order.
     func startIncident(_ incident: IncidentRecord, fix: LocationFix?, battery: Int?) {
+        confirmed = false; failed = false
         let trip = incident.tripFields, share = ["tripId": tripId, "contactLabel": "Trusted contacts", "createdAtMillis": incident.startedAtMillis, "revoked": false] as [String: Any]
         write { db, uid in db.collection("trips").document(self.tripId).setData(trip.merging(["ownerUid": uid]) { $1 }, merge: true, completion: self.completion("trips/\(SyncLog.short(self.tripId))") { self.tripCreated = true }) }
         write { db, uid in db.collection("shares").document(self.shareId).setData(share.merging(["ownerUid": uid]) { $1 }, merge: true, completion: self.completion("shares/\(SyncLog.short(self.shareId))")) }
@@ -94,6 +98,7 @@ final class IncidentSync: ObservableObject {
     private func done(_ path: String, _ problem: String?) {
         pending = max(0, pending - 1)
         failed = problem != nil
+        if problem == nil { confirmed = true }
         if let problem { SyncLog.refused(path, problem) } else { SyncLog.accepted(path) }
         refresh()
     }
@@ -117,7 +122,7 @@ final class IncidentSync: ObservableObject {
     }
 
     private func refresh() {
-        link = !waiting.isEmpty ? .waitingForFirstConnection : failed ? .failed : pending > 0 ? .savedOnPhone : .upToDate
+        link = !waiting.isEmpty ? .waitingForFirstConnection : failed ? .failed : pending > 0 || !confirmed ? .savedOnPhone : .upToDate
     }
 
     func id(_ key: String, make: () -> String) -> String {

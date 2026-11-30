@@ -1,3 +1,4 @@
+import CoreLocation
 import FirebaseFunctions
 import Foundation
 
@@ -21,6 +22,14 @@ struct CityFetch: Sendable {
     func reverse(_ at: GeoPoint) async -> [String: String]? {
         guard let obj = await json(CityPlaces.reverseURL(at), timeout: 10) as? [String: Any], let address = obj["address"] as? [String: Any] else { return nil }
         return address.compactMapValues { $0 as? String }
+    }
+
+    // The same answer from Apple's free geocoder, for when Nominatim is busy.
+    func reverseApple(_ at: GeoPoint) async -> [String: String]? {
+        guard let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: at.lat, longitude: at.lng), preferredLocale: Locale(identifier: "en_US")).first,
+              let code = mark.isoCountryCode else { return nil }
+        return ["city": mark.locality ?? "", "county": mark.subAdministrativeArea ?? "", "state": mark.administrativeArea ?? "",
+                "country": mark.country ?? "", "country_code": code.lowercased()]
     }
 
     // One Overpass query, to every public server at once: the first good answer wins and the rest are cancelled,

@@ -49,6 +49,9 @@ final class SosWordingTests: XCTestCase {
         let test = SosPathWording.summarize(names: names, messages: .testMode, link: .failed)
         XCTAssertEqual(test.headline, "Test mode: Messages is not available in the simulator"); XCTAssertFalse(test.sent)
 
+        let off = SosPathWording.summarize(names: names, messages: .sent, link: .off)
+        XCTAssertEqual(off.lines.last, "Live link isn't available. Family can't follow you live.")
+
         let nobody = SosPathWording.summarize(names: [], messages: .sent, link: .upToDate)
         XCTAssertEqual(nobody.headline, "No one to send to yet"); XCTAssertFalse(nobody.sent)
     }

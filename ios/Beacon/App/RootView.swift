@@ -8,6 +8,7 @@ enum Route: Hashable {
     case aiInBeacon    // "AI in Beacon": where the AI runs and its last answers
     case cityScams     // scams reported in the city you're in
     case scam(Scam)    // one of them
+    case scan          // "Is this legit?": the scam photo check
 }
 
 // Decides what is on screen: setup on first launch, then Home (the map). The SOS screens cover
@@ -39,9 +40,14 @@ struct RootView: View {
                     case .aiInBeacon: AiInBeaconScreen()
                     case .cityScams: CityScamsScreen()
                     case .scam(let scam): ScamDetailScreen(scam: scam)
+                    case .scan: ScanScreen()
                     }
                 }
         }
+        #if DEBUG
+        // Debug builds: `-openScan YES` opens the scam check straight away (screenshots, demos).
+        .task { if UserDefaults.standard.bool(forKey: "openScan") && path.isEmpty { path = [.scan] } }
+        #endif
         .fullScreenCover(isPresented: .constant(incident.view.phase == .sosActive || incident.view.phase == .resolved)) {
             SosFlow()
         }

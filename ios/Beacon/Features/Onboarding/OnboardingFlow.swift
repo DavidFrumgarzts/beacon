@@ -12,6 +12,7 @@ struct OnboardingFlow: View {
             case .welcome: WelcomeStep(onNext: next)
             case .contacts: ContactsStep(onNext: next, onBack: back)
             case .permissions: PermissionsStep(onNext: next, onBack: back)
+            case .trip: BookingScreen(mode: .onboarding, onBack: back, onNext: next)
             case .getReady: GetReadyStep(onDone: { store.onboardingDone = true }, onBack: back)
             }
         }

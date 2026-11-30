@@ -19,6 +19,7 @@ struct CityScamsScreen: View {
                     Spacer(minLength: 0)
                     if let source = store.lastSource, !store.researching { InferenceBadge(ranOnDevice: source == "on_device") }
                 }
+                NavigationLink(value: Route.scan) { CheckPhotoRow() }.buttonStyle(.plain)
                 if scams.isEmpty && !store.researching {
                     WhiteCard {
                         Text(store.city.isEmpty ? "Beacon doesn't know which city you're in yet. Turn on location." : "Nothing saved for \(store.city) yet. Go online once so Beacon can look it up.")
@@ -38,6 +39,25 @@ struct CityScamsScreen: View {
         .background(BeaconColors.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.refresh(here: location.lastFix?.point, pack: packs.pack) }
+    }
+}
+
+// Opens "Is this legit?" (Features/Scan).
+private struct CheckPhotoRow: View {
+    var body: some View {
+        WhiteCard(padding: 14) {
+            HStack(spacing: 12) {
+                IconTile(systemName: "camera")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Is this legit?").style(.label)
+                    Text("Check a photo against these scams").style(.small).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(BeaconColors.textMuted).accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

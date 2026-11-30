@@ -27,11 +27,15 @@ final class IncidentEngine: ObservableObject {
     var canSendText: () -> Bool = { false }                 // set by AppServices (asks MessageUI)
     var dial: (String) -> Void = { _ in }
     var batteryPercent: () -> Int? = { nil }
+    // The pack for where she is: local numbers and places (set by AppServices; Logic/LocalHelp.swift).
+    var helpAt: (GeoPoint?) -> SafetyPack
+    var help: SafetyPack { helpAt((state.lastFix ?? location.lastFix)?.point) }
     var sentence = ""                                       // what is happening, AI-rewritten or plain
     var writing: Task<Void, Never>?
     private var ticker: Task<Void, Never>?
 
-    init(store: LocalStore, packs: PackStore, location: LocationService, network: NetworkMonitor, sync: IncidentSync) {
+    init(store: LocalStore, packs: PackStore, location: LocationService, network: NetworkMonitor, sync: IncidentSync, helpAt: @escaping (GeoPoint?) -> SafetyPack) {
+        self.helpAt = helpAt
         self.store = store; self.packs = packs; self.location = location; self.network = network; self.sync = sync
     }
 
@@ -69,8 +73,19 @@ final class IncidentEngine: ObservableObject {
     func onLocation(_ fix: LocationFix) {
         let hadFix = state.lastFix != nil
         dispatch(.location(fix))
-        // The first fix after she opened the SOS: put it into the draft, unless she is editing it herself.
-        if !hadFix, state.phase == .sosActive, !state.alertSent, !state.messageEdited, !state.writing {
+        // The first fix after she opened the SOS: put it into the draft.
+        if !hadFix { refreshDraft() }
+    }
+
+    // Beacon found out which country she is in, or the places near her: show the right number and place.
+    func onHelpChanged() {
+        publish()
+        refreshDraft()
+    }
+
+    // Writes the facts into the draft again, unless it was sent or she is editing it herself.
+    private func refreshDraft() {
+        if state.phase == .sosActive, !state.alertSent, !state.messageEdited, !state.writing {
             dispatch(.messageWritten(forDescription: state.description, message: composeLatest(), ranOnDevice: state.messageRanOnDevice))
         }
     }
@@ -89,7 +104,10 @@ final class IncidentEngine: ObservableObject {
     }
 
     func publish() {
-        view = IncidentViewStateMapper.map(state, pack: packs.pack, hour: Clock.hour, nowMillis: Clock.nowMillis, testMode: testMode)
+        var pack = help
+        // No phrases in this country's language are saved: the same phrases in English.
+        if pack.localPhrases.isEmpty { pack.localPhrases = packs.pack.localPhrases.map { Phrase(english: $0.english, local: $0.english) } }
+        view = IncidentViewStateMapper.map(state, pack: pack, hour: Clock.hour, nowMillis: Clock.nowMillis, testMode: testMode)
     }
 
     // While something is active, time has to pass: the safety-check countdown every second, and during
