@@ -13,7 +13,7 @@ import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } fr
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
 import { savedTrip, planTrip, routeTo, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
-import { researchedAreas, researchAreas, findCity, areaState } from "./areasearch.js";
+import { researchedAreas, researchAreas, findCity, areaState, askOnline } from "./areasearch.js";
 import { cityAsked } from "../../js/arearesearch.js";
 import { areaLines } from "../../js/areas.js";
 import { phoneFit } from "../../js/phonefit.js";
@@ -525,7 +525,7 @@ function showAnswer() {
   answerOpen = true; el.dataset.kind = "answer";
   app.querySelectorAll("[data-drawer]").forEach((b) => b.classList.remove("on"));
   el.innerHTML = `<div class="drawer answer"><div class="drawer-head"><p class="asked">${esc(chat[from].text)}</p><button class="drawer-x" id="closeanswer" aria-label="Close">${icon.close}</button></div>
-    ${lines.map((l) => `<p class="said">${esc(l.text)}</p>${aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
+    ${lines.map((l) => `<p class="said">${esc(l.text)}</p>${aiBadge(l.badge || sourceLabel(l.source))}${(l.sources || []).length ? `<p class="small srcs">From: ${l.sources.map((x) => `<a class="link" target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.title)}</a>`).join(" · ")}</p>` : ""}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
     ${thinking && !lines.length ? '<p class="said" aria-live="polite"><span class="fam-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>' : ""}</div>`;
   $("#closeanswer").onclick = () => { answerOpen = false; el.dataset.kind = ""; el.innerHTML = ""; };
   el.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => home(b.dataset.place)));
@@ -609,6 +609,9 @@ async function send(text, known = null) {
         : `I found no areas to avoid named for ${other.name}, ${other.country} in travel advice or reports. That doesn't mean everywhere there is safe: ask your hotel which streets to skip at night.`, { look: other });
     }
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
+    // Online: Gemini with Google Search answers first (Beacon's server). No signal, or no answer: the hybrid model below.
+    const web = await askOnline({ question: text, city: city.name, country: city.country, facts: facts(), earlier });
+    if (web) return said(web.text, { badge: web.searched ? "Cloud · searched the web" : "Cloud", sources: web.sources, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
     const ai = await askAi(`You are Beacon, a calm, practical companion for someone traveling${inCity()}. Give a real, useful answer.
 - For anything near her (places to get help, phone numbers, distances, areas to avoid), use the FACTS below: copy names and numbers exactly and never invent one.
 - For everything else (is something safe, how things work here, transport, customs, scams, what to do in a situation), answer from what you know. Be specific and practical. If it may have changed, say "check locally".

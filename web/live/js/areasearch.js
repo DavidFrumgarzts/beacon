@@ -48,3 +48,17 @@ export async function findCity(name) {
     return { name: a.city || a.town || a.village || a.municipality || hit.name, country: a.country, at: [+hit.lat, +hit.lon] };
   } catch { return null; }
 }
+
+// Ask Beacon online: Gemini with Google Search, through Beacon's server (backend/functions askBeacon; paid key,
+// capped per person and per day). Returns { text, searched, sources } or null (offline, cap reached, no App
+// Check, any failure): the caller then answers with the hybrid model as before.
+export async function askOnline({ question, city, country, facts, earlier }) {
+  if (!navigator.onLine) return null;
+  try {
+    const fb = await firebase();
+    if (!fb?.appCheck || !(await signedIn())) return null;
+    const { getFunctions, httpsCallable } = await import(`${SDK}/firebase-functions.js`);
+    const r = (await httpsCallable(getFunctions(fb.app, "us-central1"), "askBeacon", { timeout: 45000 })({ question, city, country, facts, earlier })).data;
+    return r?.text ? r : null;
+  } catch { return null; }
+}
