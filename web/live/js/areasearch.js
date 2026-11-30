@@ -37,3 +37,14 @@ export async function researchAreas(city, country, onChange = () => {}) {
     if (Array.isArray(d?.areas)) write(k, { v: V, savedAt: d.partial ? saved?.savedAt || 0 : Date.now(), areas: d.areas.length || !d.partial ? d.areas : saved?.areas || [], triedAt: Date.now() });
   } catch { /* offline or Firebase off: tried again in an hour */ } finally { busy.delete(k); areaState.researching = busy.size > 0; onChange(); dispatchEvent(new Event("beacon-areas")); }
 }
+
+// The city she names in a question ("dangerous areas in Lisbon"), found on OpenStreetMap: { name, country, at: [lat, lng] },
+// or null when it isn't a city, town or village (or there's no connection).
+export async function findCity(name) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=${encodeURIComponent(name)}`;
+    const hit = (await (await fetch(url, { signal: AbortSignal.timeout(10000) })).json())[0], a = hit?.address;
+    if (!a?.country || !/^(city|town|village|municipality|borough|suburb|administrative)$/.test(hit.addresstype || hit.type)) return null;
+    return { name: a.city || a.town || a.village || a.municipality || hit.name, country: a.country, at: [+hit.lat, +hit.lon] };
+  } catch { return null; }
+}
