@@ -38,11 +38,13 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
     <div class="fam-col fam-a">
     <header class="fam-head"><span class="small"><img class="logo" src="/icons/mark.svg" alt="">Beacon${demo ? " demo" : ""}</span><div id="fam-title" class="fam-head"></div></header>
     ${demo ? '<div class="fam-demo"><div class="row-between"><span class="small" style="color:var(--ink)">A made-up incident in Lapa, Rio, replayed about 12 times faster. Nothing here is real.</span><button class="link small" id="fam-replay" style="flex:none">Play again</button></div><div class="bar"><i id="fam-bar"></i></div></div>' : ""}
+    ${shareId ? `<div id="fam-hero" class="fam-hero"><div class="fam-art"><span class="fam-shape a"></span><span class="fam-shape b"></span><img class="l1" src="/live/img/intro/3-people-objects.webp" alt=""><img class="l2" src="/live/img/intro/3-people-people.webp" alt="Two people at home look at a phone together."></div>
+      <h1 id="fam-how">How are they?</h1><p class="fam-pill" id="fam-pill" hidden><i></i>No SOS right now</p></div>` : ""}
     ${shareId ? '<div id="fam-ask" class="card col"></div><div id="fam-alerts" class="card col"></div>' : ""}
     <div id="fam-note" class="card col"></div>
     <div id="fam-summary" class="card col fam-ready" hidden></div>
     </div>
-    <div class="card fam-where fam-ready" id="fam-grid" hidden><div id="fam-map" class="fam-map" role="img" aria-label="Map of the latest position and the trail"></div><div id="fam-last"></div></div>
+    <div class="card fam-where" id="fam-grid" hidden><div id="fam-map" class="fam-map" role="img" aria-label="Map of the latest position and the trail"></div><div id="fam-last"></div></div>
     <div class="fam-col fam-b fam-ready" hidden>
       <section id="fam-numbers" class="fam-section"></section>
       <div id="fam-message" class="card col"></div>
@@ -81,6 +83,32 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
       : `<div class="tile" style="background:var(--line)"><i style="background:var(--muted)"></i></div><div><div class="label">No location yet</div><p class="small">The phone has not reported a GPS position.</p></div>`;
   }
 
+  // Where the traveler is: during an SOS the incident's trail; otherwise the latest update her phone saved
+  // (her last hour, locked with the key in the link). The map follows by itself as new updates arrive.
+  const livePoints = () => (latest.status === "saved" ? [...(latest.trail || []).map((p) => [p[1], p[0]]), ...(latest.at ? [[latest.at.lng, latest.at.lat]] : [])] : []);
+  function drawWhere() {
+    const ready = state.status === "ready", points = ready ? trail(state.updates ?? []) : livePoints();
+    const was = $("fam-grid").hidden;
+    $("fam-grid").hidden = !(ready || points.length);
+    if ($("fam-grid").hidden) return;
+    if (!ready) {
+      const t = latest.at?.t || latest.savedAt, at = latest.at;
+      $("fam-last").innerHTML = `<div class="tile"><i></i></div><div style="flex:1;min-width:0"><div class="label">Last seen ${esc(ageText(t, Date.now()))}</div>
+        <p class="small">${esc(clockText(t))} your time</p>
+        ${at ? `<a class="link small" target="_blank" rel="noopener" href="https://maps.google.com/?q=${at.lat},${at.lng}">Open this spot in Google Maps</a>` : ""}</div>`;
+    }
+    if (!mapAsked) {
+      mapAsked = true;
+      createFamilyMap($("fam-map")).then((made) => {
+        map = made;
+        if (map) map.show(state.status === "ready" ? trail(state.updates ?? []) : livePoints());
+        else $("fam-map").innerHTML = '<p class="small fam-nomap">The map could not load. Use "Open this spot in Google Maps" below.</p>';
+      });
+    }
+    if (was) map?.resize();
+    map?.show(points);
+  }
+
   function draw() {
     const ready = state.status === "ready";
     app.querySelectorAll(".fam-ready").forEach((el) => (el.hidden = !ready)); $("fam-note").hidden = ready;
@@ -90,9 +118,14 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
       const [title, detail] = demo && state.status === "no-incident" ? ["Waiting for the first alert…", "The replay is starting."] : NOTES[state.status] ?? NOTES.offline;
       $("fam-title").innerHTML = ""; summaryKey = "";
       $("fam-note").innerHTML = `<h2>${esc(title)}</h2>${detail ? `<p class="small">${esc(detail)}</p>` : ""}`;
-      map?.show([]);
+      // With the picture on top, "no SOS" is a small green line under the headline, not a card.
+      const quiet = !!$("fam-hero") && state.status === "no-incident";
+      if ($("fam-hero")) { $("fam-hero").hidden = false; $("fam-pill").hidden = !quiet; }
+      if (quiet) $("fam-note").hidden = true;
+      drawWhere();
       return;
     }
+    if ($("fam-hero")) $("fam-hero").hidden = true;
     const { incident, updates } = state, name = travelerName(incident), e = incident.emergency || {}, ended = incident.phase === "Resolved";
     $("fam-title").innerHTML = `${MARK[ended ? "ok" : "live"]}<h1>${esc(name)}'s SOS <span class="state ${ended ? "ok" : "live"}">${ended ? "Ended" : "Active"}</span></h1>
       <p class="small">${esc(incident.city)}, ${esc(incident.country)} · started ${esc(clockText(incident.startedAtMillis))} your time${state.fromCache ? " · showing what this device saved; it is offline" : ""}</p>`;
@@ -106,15 +139,7 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
     $("fam-message").innerHTML = `<h2>The message that was sent</h2><p class="fam-text">${esc(incident.message)}</p>`;
     $("fam-timeline").innerHTML = `<h2>What happened</h2><ol class="fam-list">${timelineItems(incident, updates).map((item) =>
       `<li class="k-${item.kind}"><div><time>${esc(clockText(item.atMillis))}</time><div class="label">${esc(item.title)}</div>${item.detail ? `<p class="small">${esc(item.detail)}</p>` : ""}</div></li>`).join("")}</ol>`;
-    if (!mapAsked) {
-      mapAsked = true;
-      createFamilyMap($("fam-map")).then((made) => {
-        map = made;
-        if (map) map.show(trail(state.updates ?? []));
-        else $("fam-map").innerHTML = '<p class="small fam-nomap">The map could not load. Use "Open this spot in Google Maps" below.</p>';
-      });
-    }
-    map?.show(trail(updates));
+    drawWhere();
   }
 
   // "Ask how {name} is": her phone answers by itself; the answer is locked for this browser only.
@@ -124,13 +149,15 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
     const typed = $("fam-me")?.value; // kept when the card redraws while they type
     const asked = ask.status !== "idle";
     const them = who || "them";
-    $("fam-ask").innerHTML = `<h2>${who ? `How is ${esc(who)}?` : "How are they?"}</h2>${latestHtml()}
+    const how = who ? `How is ${esc(who)}?` : "How are they?";
+    if ($("fam-how")) $("fam-how").innerHTML = how;
+    $("fam-ask").innerHTML = `${state.status === "ready" ? `<h2>${how}</h2>` : ""}${latestHtml()}
       ${ask.status === "answered" ? `<p class="fam-text">${esc(ask.text)}</p><p class="small">Answered ${esc(clockText(ask.answeredAt))} your time by ${who ? `${esc(who)}'s` : "their"} phone${ask.at ? ` · <a class="link" target="_blank" rel="noopener" href="https://maps.google.com/?q=${ask.at.lat.toFixed(5)},${ask.at.lng.toFixed(5)}">Open in Google Maps</a>` : ""}</p>` : ""}
-      ${ask.status === "waiting" || ask.status === "sending" ? `<p class="small" aria-live="polite">${esc(waitingText(who || "their", lastAnswerAt()).replace("their's", "their"))}</p>` : ""}
+      ${ask.status === "waiting" || ask.status === "sending" ? `<p class="small fam-wait" aria-live="polite"><span class="fam-dots" aria-hidden="true"><i></i><i></i><i></i></span>${esc(waitingText(who || "their", lastAnswerAt()).replace("their's", "their"))}</p>` : ""}
       ${ask.status === "failed" ? '<p class="small">Couldn\'t send the question. Check this device\'s connection and try again.</p>' : ""}
       ${!asked || ask.status === "answered" || ask.status === "failed" ? `<input class="field" id="fam-me" placeholder="Your name, so ${esc(them)} can see who asked" value="${esc(typed ?? askerName())}">
         <button class="btn" id="fam-asknow">${who ? `Ask how ${esc(who)} is` : "Ask how they are"}</button>
-        <p class="small">${who ? `${esc(who)}'s` : "Their"} phone answers by itself. Only you can read the answer.</p>` : ""}`;
+        <p class="small">Only you can read the answer.</p>` : ""}`;
     $("fam-asknow")?.addEventListener("click", async () => {
       const me = $("fam-me").value.trim() || "Someone";
       stopAsk(); ask = { status: "sending" }; drawAsk();
@@ -143,7 +170,7 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
     const them = who || "they", Them = who || "They";
     if (latest.status === "saved") {
       const t = latest.at?.t || latest.savedAt;
-      return `<p class="small">Last update ${esc(clockText(t))} your time · ${esc(ageText(t, Date.now()))}</p><p class="fam-text">${esc(latest.text)}</p>${latest.at ? `<p class="small"><a class="link" target="_blank" rel="noopener" href="https://maps.google.com/?q=${latest.at.lat},${latest.at.lng}">Open this spot in Google Maps</a></p>` : ""}`;
+      return `<p class="fam-text">${esc(latest.text)}</p><p class="small">Saved by ${esc(who ? `${who}'s` : "their")} phone at ${esc(clockText(t))} your time</p>`;
     }
     if (latest.status === "no-key" || latest.status === "bad-key") return `<p class="small">To see ${esc(who ? `${who}'s` : "their")} saved updates here, ask ${esc(them === "they" ? "them" : them)} to send you the link again from Beacon.</p>`;
     if (latest.status === "none") return `<p class="small">${esc(Them)} ${who ? "hasn't" : "haven't"} saved an update yet. It shows here once Beacon is open on ${esc(who ? `${who}'s` : "their")} phone.</p>`;
@@ -172,14 +199,14 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
 
   if (shareId) {
     travelerNameOf(shareId).then((n) => { if (n) { who = n; drawAsk(); drawAlerts(); } });
-    watchLatest(shareId, (next) => { latest = next; drawAsk(); });
+    watchLatest(shareId, (next) => { latest = next; drawAsk(); if (state.status !== "ready") drawWhere(); });
     drawAlerts();
     setInterval(() => { if (ask.status === "waiting" || latest.status === "saved") drawAsk(); }, 60_000); // "checking every minute", and the update's age
     drawAsk();
   }
 
   const source = watch((next) => { state = next; if ($("fam-grid")) draw(); });
-  const clock = setInterval(() => { if (!$("fam-grid")) { clearInterval(clock); source.stop?.(); } else if (state.status === "ready") drawLast(); }, 15_000);
+  const clock = setInterval(() => { if (!$("fam-grid")) { clearInterval(clock); source.stop?.(); } else if (state.status === "ready") drawLast(); else drawWhere(); }, 15_000);
   if (demo) $("fam-replay").onclick = () => { summaryKey = ""; source.replay?.(); };
   draw();
 }

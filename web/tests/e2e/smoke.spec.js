@@ -175,9 +175,11 @@ test("saved updates: her phone locks the latest one, the family page opens it wi
   await phone.close();
   const mom = await (await browser.newContext()).newPage();
   await mom.goto(`/?f=${shareId}&emu#k=${key}`);
-  await expect(mom.locator("#fam-ask")).toContainText("Last update");
+  await expect(mom.locator("#fam-ask")).toContainText("Saved by");
   await expect(mom.locator("#fam-ask")).toContainText("Not in a dangerous area.");
-  await expect(mom.locator("#fam-ask a[href^='https://maps.google.com/?q=-22.9105']")).toBeVisible();
+  // Where she is now shows on the live map card, with the link to the same spot.
+  await expect(mom.locator("#fam-grid")).toContainText("Last seen");
+  await expect(mom.locator("#fam-grid a[href^='https://maps.google.com/?q=-22.9105']")).toBeVisible();
 
   // The same link without the key: no update, and a plain way to fix it.
   const other = await (await browser.newContext()).newPage();

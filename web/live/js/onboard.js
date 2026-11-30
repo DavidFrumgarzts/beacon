@@ -120,12 +120,12 @@ export function onboarding(app, ctx) {
   // ---------- "Getting <city> ready": what Beacon has saved for where she is, filling in as it arrives ----------
   function ready() {
     const c = ctx.city(), n = ctx.counts(), name = c.name || "your city";
-    const row = (title, detail, done, [tint, color, glyph]) => `<div class="ready-row"><div class="tile" style="background:${tint};color:${color}">${glyph}</div><div class="grow"><div class="label">${title}</div><p class="small">${detail}</p></div><span class="ready-mark ${done ? "done" : ""}" aria-label="${done ? "Done" : "Working on it"}"></span></div>`;
+    const row = (title, detail, done, [tint, color, glyph]) => `<div class="ready-row"><div class="tile" style="background:${tint};color:${color}">${glyph}</div><div class="grow"><div class="label">${title}</div>${detail ? `<p class="small">${detail}</p>` : ""}</div><span class="ready-mark ${done ? "done" : ""}" aria-label="${done ? "Done" : "Working on it"}"></span></div>`;
     // "0 hospitals" reads like a bug: say plainly that none was found.
     const count = (k, one, many, none) => (k ? `${k} ${k === 1 ? one : many}` : n.placesDone ? none : many[0].toUpperCase() + many.slice(1));
-    const rows = `${row(count(n.hospitals, "hospital", "hospitals", "No hospital found nearby"), n.nearestHospital ? `Nearest: ${esc(n.nearestHospital)}` : "Near you, open 24 hours", n.placesDone, ["var(--red-tint)", "var(--red)", "+"])}
-      ${row(count(n.police, "police station", "police stations", "No police station found nearby"), "Near you", n.placesDone, ["var(--blue-tint)", "var(--blue)", "◆"])}
-      ${row(count(n.pharmacies, "24-hour pharmacy", "24-hour pharmacies", "No 24-hour pharmacy nearby"), n.placesDone && !n.pharmacies ? "Hospitals are saved instead" : "Near you", n.placesDone, ["var(--green-tint)", "var(--green)", "✚"])}
+    const rows = `${row(count(n.hospitals, "hospital", "hospitals", "No hospital found nearby"), n.nearestHospital ? `Nearest: ${esc(n.nearestHospital)}` : "", n.placesDone, ["var(--red-tint)", "var(--red)", "+"])}
+      ${row(count(n.police, "police station", "police stations", "No police station found nearby"), "", n.placesDone, ["var(--blue-tint)", "var(--blue)", "◆"])}
+      ${row(count(n.pharmacies, "24-hour pharmacy", "24-hour pharmacies", "No 24-hour pharmacy nearby"), n.placesDone && !n.pharmacies ? "Hospitals are saved instead" : "", n.placesDone, ["var(--green-tint)", "var(--green)", "✚"])}
       ${row(n.areasResearching ? "Areas to avoid at night" : `${n.areas} ${n.areas === 1 ? "area" : "areas"} to avoid at night`, n.areasResearching ? "Reading travel advice and reports…" : n.areas ? "Your routes go around them." : "None found in travel advice yet", !n.areasResearching, ["var(--red-tint)", "var(--red)", "◐"])}`;
     // Redrawn every 2 seconds while things arrive: only the parts that change, so the picture stays still.
     if ($(".intro.ready")) { $("#rows").innerHTML = rows; $("#readyh").innerHTML = `Getting<br>${esc(name)} ready`; $("#go").textContent = `Start exploring${c.name ? ` ${c.name}` : ""}`; return; }

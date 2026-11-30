@@ -34,12 +34,14 @@ export async function createFamilyMap(container) {
     resolve();
   }));
   const start = new gl.Marker({ element: dot("fam-dot start") }), latest = new gl.Marker({ element: dot("fam-dot latest") });
-  let shown = 0, touched = false;
+  let shown = 0, shownKey = "", touched = false;
   map.on("dragstart", () => { touched = true; });
 
   return {
     show(points) {
-      if (points.length === shown) return;
+      const key = `${points.length}|${points.at(-1) ?? ""}`; // the saved trail keeps its length while she moves
+      if (key === shownKey) return;
+      shownKey = key;
       // The line needs the map's style to be loaded; the dots and the camera do not, so they move at once.
       ready.then(() => map.getSource("trail").setData({ type: "Feature", geometry: { type: "LineString", coordinates: points } }));
       if (!points.length) { start.remove(); latest.remove(); shown = 0; return; }
@@ -52,6 +54,7 @@ export async function createFamilyMap(container) {
       } else if (!touched) map.easeTo({ center: points.at(-1) });
       shown = points.length;
     },
+    resize() { map.resize(); },
     remove() { map.remove(); },
   };
 }

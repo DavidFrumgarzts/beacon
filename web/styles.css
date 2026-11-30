@@ -294,3 +294,48 @@ a.tel { text-decoration: none; }
 
 /* Beacon's logo beside its name (icons/mark.svg). */
 .logo { height: 1.3em; width: auto; vertical-align: -0.3em; margin-right: 0.4em; } /* the app icon, small, beside the name */
+
+/* ---------- Family page, the picture look (same as Beacon's onboarding) ----------
+   A tinted picture on top that moves gently, then the live map of where the traveler is, then Ask and Alerts.
+   Boxes have the 2 px dark outline; buttons stand on a solid 3 px step. No blur, no gradients. */
+.fam .card, .fam .field, .fam .outline, .fam .fam-demo { border: 2px solid var(--ink); }
+.fam .field { background: var(--surface); border-radius: 16px; }
+.fam .btn { border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); margin-bottom: 3px; }
+.fam .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.fam .btn:disabled { box-shadow: none; transform: none; }
+.fam .fam-where { order: 1; }
+.fam .fam-a > .card, .fam #fam-summary { order: 2; }
+.fam-hero { background: #E4F4EC; margin: -20px -24px 0; padding: 12px 24px 22px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.fam-hero[hidden] { display: none; }
+.fam-art { position: relative; height: min(52vw, 230px); margin: 0 -12px; }
+.fam-art img { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; user-select: none; -webkit-user-drag: none; }
+.fam-art .l1 { animation: fam-in .5s ease-out both; }
+.fam-art .l2 { animation: fam-in .5s .15s ease-out both, fam-bob 4.5s 1s ease-in-out infinite; }
+.fam-shape { position: absolute; display: block; background: #BFE6D2; }
+.fam-shape.a { width: 58px; height: 52px; right: 12%; top: 6%; clip-path: polygon(50% 100%, 0 0, 100% 12%); animation: fam-float 7s ease-in-out infinite; }
+.fam-shape.b { width: 90px; height: 90px; left: -30px; bottom: 14%; border-radius: 50%; opacity: .7; animation: fam-float 9s 1s ease-in-out infinite reverse; }
+.fam-hero h1 { font: 700 30px/36px var(--display); letter-spacing: -.4px; margin: 0; animation: fam-up .45s .2s ease-out both; }
+.fam-pill { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin: 0; font-weight: 500; font-size: 14px; animation: fam-up .45s .3s ease-out both; }
+.fam-pill[hidden] { display: none; }
+.fam-pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(34,160,107,.45); animation: fam-ping 2.2s ease-out infinite; }
+.fam .card { animation: fam-up .4s ease-out both; }
+.fam .fam-where { animation-delay: .1s; }
+.fam-map { height: 300px; }
+.fam-where #fam-last { border-top: 2px solid var(--ink); }
+/* Where she is now: the green dot breathes, so the map reads as live. */
+.fam-dot.latest { box-shadow: 0 0 0 0 rgba(34,160,107,.5); animation: fam-ping 2.2s ease-out infinite; }
+.fam-wait { display: flex; align-items: center; gap: 10px; }
+.fam-dots { display: inline-flex; gap: 4px; flex: none; }
+.fam-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); animation: fam-dot 1.2s ease-in-out infinite; }
+.fam-dots i:nth-child(2) { animation-delay: .15s; } .fam-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes fam-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fam-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fam-bob { 50% { transform: translateY(-4px); } }
+@keyframes fam-float { 50% { transform: translateY(-8px) rotate(6deg); } }
+@keyframes fam-ping { 70% { box-shadow: 0 0 0 12px rgba(34,160,107,0); } 100% { box-shadow: 0 0 0 0 rgba(34,160,107,0); } }
+@keyframes fam-dot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (min-width: 900px) {
+  .fam:not(.fam-live) .fam-hero { margin: 0 0 16px; border-radius: 28px; border: 2px solid var(--ink); }
+  .fam-live .fam-where #fam-last { border: 2px solid var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) { .fam-art img, .fam-shape, .fam-hero h1, .fam-pill, .fam-pill i, .fam .card, .fam-dot.latest, .fam-dots i { animation: none; } }
