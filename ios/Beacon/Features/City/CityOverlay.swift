@@ -47,8 +47,10 @@ struct CityOverlay: ViewModifier {
     }
 
     private func arrive() {
+        let online = AppServices.shared.network.isOnline
+        city.scanStay(here: location.lastFix?.point, online: online)
         guard let here = location.lastFix?.point else { return }
-        city.arrive(at: here, online: AppServices.shared.network.isOnline)
+        city.arrive(at: here, online: online)
     }
 }
 
@@ -68,7 +70,7 @@ struct MapLegend: View {
         // The pack's zones count only in its own city (within 50 km), not when she is somewhere else.
         let zones = pack.zones.filter { zone in here.map { ZoneChecker.distanceToZone($0, zone) < CityPlaces.far } ?? true }
         var items: [Item] = []
-        if zones.contains(where: { $0.level == .avoid }) || !city.researchedNow(hour: Clock.hour).isEmpty { items.append(.avoid) }
+        if zones.contains(where: { $0.level == .avoid }) || !city.researched.isEmpty { items.append(.avoid) }
         if zones.contains(where: { $0.level == .careful }) { items.append(.careful) }
         if !city.policeShown(here: here).isEmpty { items.append(.police) }
         return items

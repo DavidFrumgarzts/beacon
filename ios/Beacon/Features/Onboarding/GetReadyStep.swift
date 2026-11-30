@@ -102,6 +102,8 @@ struct GetReadyStep: View {
 
     // The same lookup Home does, so the city, its numbers and its places fill in here.
     private func findCity() {
-        if let here = location.lastFix?.point { city.arrive(at: here, online: AppServices.shared.network.isOnline) }
+        let online = AppServices.shared.network.isOnline
+        city.scanStay(here: location.lastFix?.point, online: online)
+        if let here = location.lastFix?.point { city.arrive(at: here, online: online) }
     }
 }
