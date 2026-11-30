@@ -130,9 +130,6 @@ fun IntroStep(startPage: Int = 0, onDone: () -> Unit, onSkip: () -> Unit) {
 // Where the pager is, in screens: 1.5 = halfway between the second and the third.
 private val PagerState.position: Float get() = currentPage + currentPageOffsetFraction
 
-private val TitleStyle = HomewardType.Display.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.4).sp)
-private val TextStyle = HomewardType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp, color = HomewardColors.TextMuted)
-
 // One screen: the picture fills what is left above the headline and the paragraph. The bottom 132dp is kept
 // free for the two buttons, which stay in place while the screens move.
 @Composable
@@ -140,29 +137,20 @@ private fun IntroPageView(page: IntroPage, n: Int, pager: PagerState, still: Boo
     if (!still) LaunchedEffect(n) { snapshotFlow { IntroPages.inView(n, pager.position) }.first { it }; seen[n] = true }
 
     Column(Modifier.fillMaxSize().clipToBounds().padding(bottom = 132.dp), verticalArrangement = Arrangement.Bottom) {
-        BoxWithConstraints(
-            Modifier.weight(1f, fill = false).heightIn(max = 470.dp).fillMaxHeight().fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 28.dp)
-                .semantics { contentDescription = page.description; role = Role.Image },
-        ) {
-            Canvas(Modifier.fillMaxSize()) { shapes(page.shape, mirrored = n % 2 == 1) }
-            // The layers sit exactly on top of each other, a little above the bottom of the picture area.
-            Box(Modifier.fillMaxSize().padding(bottom = maxHeight * 0.08f), contentAlignment = Alignment.BottomCenter) {
-                page.layers.forEach { layer ->
-                    val alpha by animateFloatAsState(if (still || seen[n]) 1f else 0f, tween(IntroPages.FADE_MS, layer.fadeDelayMs, EaseOut), label = "intro layer")
-                    Image(
-                        painterResource(picture(page.art, layer)), contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(960f / 660f).graphicsLayer {
-                            this.alpha = alpha
-                            if (!still) translationX = IntroPages.slide(layer, n, pager.position, pager.layoutInfo.pageSize.toFloat())
-                        },
-                    )
-                }
+        IntroPicture(page.description, page.shape, mirrored = n % 2 == 1, Modifier.weight(1f, fill = false).heightIn(max = 470.dp).fillMaxHeight()) {
+            page.layers.forEach { layer ->
+                val alpha by animateFloatAsState(if (still || seen[n]) 1f else 0f, tween(IntroPages.FADE_MS, layer.fadeDelayMs, EaseOut), label = "intro layer")
+                Image(
+                    painterResource(picture(page.art, layer)), contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(INTRO_PICTURE_RATIO).graphicsLayer {
+                        this.alpha = alpha
+                        if (!still) translationX = IntroPages.slide(layer, n, pager.position, pager.layoutInfo.pageSize.toFloat())
+                    },
+                )
             }
         }
         Column(Modifier.padding(horizontal = 28.dp)) {
-            Text(page.title, style = TitleStyle)
-            Spacer(Modifier.height(14.dp))
-            Text(page.text, style = TextStyle, minLines = 3, modifier = Modifier.widthIn(max = 320.dp))
+            IntroWords(page.title, page.text)
             // One short line when something she was asked for is off; read out by TalkBack when it appears.
             Box(Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                 if (note.isNotEmpty()) Text(note, style = HomewardType.Small, color = HomewardColors.Text)
@@ -171,9 +159,38 @@ private fun IntroPageView(page: IntroPage, n: Int, pager: PagerState, still: Boo
     }
 }
 
+// SHARED with "Where are you staying?" (StayStep.kt): the picture area, the words and the flat shapes.
+
+internal const val INTRO_PICTURE_RATIO = 960f / 660f // every intro picture is 960 x 660
+
+// The picture area of a tinted screen: the flat shapes, and on top the picture's layers, stacked exactly,
+// a little above the bottom of the area. `modifier` says how tall it is.
+@Composable
+internal fun IntroPicture(description: String, shape: Color, mirrored: Boolean, modifier: Modifier = Modifier, layers: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(
+        modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 28.dp)
+            .semantics { contentDescription = description; role = Role.Image },
+    ) {
+        Canvas(Modifier.fillMaxSize()) { introShapes(shape, mirrored) }
+        Box(Modifier.fillMaxSize().padding(bottom = maxHeight * 0.08f), contentAlignment = Alignment.BottomCenter, content = layers)
+    }
+}
+
+private val TitleStyle = HomewardType.Display.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.4).sp)
+private val TextStyle = HomewardType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp, color = HomewardColors.TextMuted)
+
+// The bold two-line headline and the muted paragraph under it. The swiped screens keep room for three lines
+// of text, so the headline sits at the same height on each of them.
+@Composable
+internal fun IntroWords(title: String, text: String, minLines: Int = 3) {
+    Text(title, style = TitleStyle)
+    Spacer(Modifier.height(14.dp))
+    Text(text, style = TextStyle, minLines = minLines, modifier = Modifier.widthIn(max = 320.dp))
+}
+
 // The flat shapes behind a picture: a triangle, a half ring and a circle in the screen's deeper tint, and three
 // small dark dots. No gradients, no glow, no shadows. Every second screen has them mirrored.
-private fun DrawScope.shapes(color: Color, mirrored: Boolean) {
+internal fun DrawScope.introShapes(color: Color, mirrored: Boolean) {
     val w = size.width
     val h = size.height
     fun px(dp: Float) = dp.dp.toPx()

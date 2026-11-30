@@ -117,13 +117,20 @@ struct IntroScreen: View {
     }
 }
 
-// The website's numbers (points).
-private enum IntroLayout {
+// The website's numbers (points). Also used by "Where are you staying?" (StayStep.swift).
+enum IntroLayout {
     static let side: CGFloat = 28           // the text's and the buttons' side margin
     static let artSide: CGFloat = 6         // the picture reaches almost to the screen's edges
     static let artTop: CGFloat = 28
     static let footBottom: CGFloat = 40     // under the buttons
     static let textBottom: CGFloat = 132    // under the text: the buttons and the gap above them
+}
+
+// The words on a picture screen: the bold headline, the muted line under it, a short note.
+enum IntroLook {
+    static let headline = TextLook(face: .sora, size: 32, weight: 700, scale: .largeTitle, tracking: -0.4)
+    static let note = TextLook(face: .inter, size: 13, weight: 400, scale: .footnote, lineSpacing: 2)
+    static let line = TextLook(face: .inter, size: 15, weight: 400, scale: .subheadline, color: BeaconColors.textMuted, lineSpacing: 4)
 }
 
 // One screen: the picture with its shapes, then the headline and the line under it.
@@ -136,10 +143,6 @@ private struct IntroPageView: View {
     var shown: Bool
     var still: Bool     // Reduce Motion: the layers neither slide nor fade
 
-    private static let headline = TextLook(face: .sora, size: 32, weight: 700, scale: .largeTitle, tracking: -0.4)
-    private static let noteLook = TextLook(face: .inter, size: 13, weight: 400, scale: .footnote, lineSpacing: 2)
-    private static let line = TextLook(face: .inter, size: 15, weight: 400, scale: .subheadline, color: BeaconColors.textMuted, lineSpacing: 4)
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             art
@@ -147,12 +150,12 @@ private struct IntroPageView: View {
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.horizontal, IntroLayout.artSide).padding(.top, IntroLayout.artTop)
             VStack(alignment: .leading, spacing: 0) {
-                Text(page.title).style(Self.headline).fixedSize(horizontal: false, vertical: true)
+                Text(page.title).style(IntroLook.headline).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(page.text).style(Self.line).fixedSize(horizontal: false, vertical: true)
+                Text(page.text).style(IntroLook.line).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 320, minHeight: 66, alignment: .topLeading).padding(.top, 14)
                 Group {
-                    if !note.isEmpty { Text(note).style(Self.noteLook).fixedSize(horizontal: false, vertical: true) }
+                    if !note.isEmpty { Text(note).style(IntroLook.note).fixedSize(horizontal: false, vertical: true) }
                 }
                 .frame(maxWidth: 320, alignment: .leading).padding(.top, 8)
             }
@@ -185,7 +188,7 @@ private struct IntroPageView: View {
 
 // Flat shapes floating behind the picture, one tint deeper than the screen: a triangle, a half ring, a circle,
 // and three small dark dots. No gradients, no glow, no shadows. Every second screen has them mirrored.
-private struct IntroShapes: View {
+struct IntroShapes: View {
     var color: Color
     var mirrored: Bool
     var size: CGSize
@@ -237,7 +240,7 @@ private struct IntroChevron: View {
     }
 }
 
-private extension IntroTint {
+extension IntroTint {
     var color: Color {
         switch self {
         case .blue: BeaconColors.primaryTint

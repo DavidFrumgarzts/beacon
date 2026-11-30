@@ -17,6 +17,7 @@ import app.homeward.features.safetyphoto.PhotoOutbox
 import app.homeward.features.safetypack.SafetyPackBuilder
 import app.homeward.features.safetypack.SafetyPackStore
 import app.homeward.features.sos.SosMessageWriter
+import app.homeward.features.stay.StayStore
 import app.homeward.features.sos.sending.OutboxFlusher
 import app.homeward.features.sos.sending.PushSender
 import app.homeward.features.sos.sending.SmsGateway
@@ -61,6 +62,7 @@ object AppServices {
     val photoOutbox by lazy { PhotoOutbox(appContext) }
     val onboarding by lazy { OnboardingStore(appContext) }
     val locationSharing by lazy { LocationSharing(appContext) }
+    val stay by lazy { StayStore(appContext) } // the place she is staying, typed in onboarding
 
     // Texts: the real radio, unless a debug build is in "Test mode: no real SMS" (never in release).
     private val realSms by lazy { SmsSender(appContext) }

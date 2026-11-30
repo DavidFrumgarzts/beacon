@@ -17,7 +17,7 @@ import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.util.GeoPoint as OsmPoint
 
 // A real map (Google Maps-like style, see offlinemap/MapStyle.kt; works offline once saved) with the pack's zones drawn on it (green / yellow / red),
-// your position, and optionally a highlighted safe place. Used full-screen and as the Home preview.
+// your position, the place she is staying (a small home pin, when she saved one), and optionally a highlighted safe place. Used full-screen and as the Home preview.
 // With `fit` (another city's areas, cityareas/) the map shows those points instead of following `center`.
 @Composable
 fun SafetyMapView(
@@ -32,6 +32,8 @@ fun SafetyMapView(
     highlightRing: Boolean = false, // the recommended place's yellow ring (blinks: Home toggles this)
     fit: List<GeoPoint>? = null,    // show all of these points, zoomed out as far as needed (city scale at most)
     onZoneTap: ((SafetyZone) -> Unit)? = null, // a tap on a zone or its label
+    stay: GeoPoint? = null,         // the place she is staying (stay/): a small blue home pin
+    stayLabel: String = "",         // shown when she taps that pin
 ) {
     AndroidView(modifier = modifier, factory = { ctx ->
         MapView(ctx).apply {
@@ -58,6 +60,7 @@ fun SafetyMapView(
         zones.filter { it.level != ZoneLevel.Safer }.forEach { zone ->
             map.overlays.add(zoneLabel(map, zone).apply { if (onZoneTap != null) setOnMarkerClickListener { _, _ -> onZoneTap(zone); true } })
         }
+        stay?.let { map.overlays.add(pin(map, it, stayLabel).apply { icon = HomePin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
         you?.let { map.overlays.add(pin(map, it, "You")) }
         highlight?.let {
             if (highlightRing) map.overlays.add(ring(it.lat, it.lng))
