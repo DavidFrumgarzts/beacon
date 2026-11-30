@@ -63,7 +63,6 @@ struct HomeScreen: View {
                         if incident.view.phase == .sosActive {
                             Button { incident.onMap = false } label: {
                                 HStack(spacing: 10) {
-                                    Image(systemName: "sos").font(.system(size: 16, weight: .bold))
                                     Text("SOS on").style(.label, color: .white)
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold))

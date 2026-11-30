@@ -22,7 +22,17 @@ struct SosActiveScreen: View {
         let lines = deviceTest ? ["Nothing was sent. Outside test mode, Messages opens here with this text ready for \(Names.join(store.contacts.map(\.name)))."] + summary.lines.dropFirst() : summary.lines
         ScrollView {
             VStack(spacing: 18) {
-                StatusMark(sent: summary.sent, ended: ended).padding(.top, 16)
+                // The map stays one tap away while the SOS is on.
+                StatusMark(sent: summary.sent, ended: ended).padding(.top, 16).frame(maxWidth: .infinity)
+                    .overlay(alignment: .topTrailing) {
+                        if !ended {
+                            Button { incident.onMap = true } label: {
+                                Image(systemName: "map").font(.system(size: 18, weight: .semibold)).foregroundStyle(BeaconColors.text)
+                                    .frame(width: 44, height: 44).pictureBox(22).contentShape(Circle())
+                            }
+                            .buttonStyle(.plain).accessibilityLabel("Map")
+                        }
+                    }
                 Text(ended ? "SOS ended" : headline).style(.display).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 4) {
                     ForEach(ended ? [sync.link == .off ? "Beacon isn't sharing your location." : "Location sharing has stopped."] : lines, id: \.self) {
@@ -64,17 +74,6 @@ struct SosActiveScreen: View {
             .padding(.horizontal, BeaconSpacing.sheet).padding(.vertical, 16)
         }
         .scrollIndicators(.hidden)
-        // The map stays one tap away while the SOS is on.
-        .overlay(alignment: .topTrailing) {
-            if !ended {
-                Button { incident.onMap = true } label: {
-                    Image(systemName: "map").font(.system(size: 18, weight: .semibold)).foregroundStyle(BeaconColors.text)
-                        .frame(width: 44, height: 44).pictureBox(22)
-                }
-                .buttonStyle(.plain).accessibilityLabel("Map")
-                .padding(.trailing, BeaconSpacing.sheet).padding(.top, 8)
-            }
-        }
         .confirmationDialog("End the SOS?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("Yes, I'm safe now") { incident.imOk() }
             Button("Keep the SOS on", role: .cancel) {}
