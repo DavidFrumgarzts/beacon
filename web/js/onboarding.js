@@ -1,7 +1,8 @@
-// The order of the first-launch screens (Figma "Onboarding v3"), as pure logic. Screens are drawn in live/js/onboard.js.
-// Each screen shows Beacon solving a problem, then asks for one permission. SOS needs at least one trusted person,
-// so nothing (not even Skip) goes past "people" without one.
-export const STEPS = ["night", "nosignal", "people", "danger", "sos", "late", "scan", "trip", "ready"];
+// The order of the first-launch screens, as pure logic. Screens are drawn in live/js/onboard.js.
+// "intro" is four screens she swipes through (live/js/intro.js; Figma "Beacon onboarding (new look)"): what Beacon
+// does, in pictures. Then one ask per screen: location, her people, the camera, her hotel. SOS needs at least one
+// trusted person, so nothing (not even Skip) goes past "people" without one.
+export const STEPS = ["intro", "where", "people", "scan", "trip", "ready"];
 
 export function nextStep(step, { contacts }) {
   if (step === "people" && !contacts) return "people";
