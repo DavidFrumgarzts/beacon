@@ -55,6 +55,7 @@ const icon = {
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   chip: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>',
   people: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.8 5 4.5"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="#22A06B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
@@ -93,26 +94,30 @@ wide.addEventListener("change", () => { if (app.querySelector(":scope > .side"))
 
 // ---------- Setup: your name and who gets your SOS ----------
 function setup() {
+  // Laid out like the iPhone app's people and Family screens: who gets the SOS, the family link, pause, and what was sent.
+  const time = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const tints = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(--amber)"], ["var(--green-tint)", "var(--green)"]];
+  const answers = answersSent().slice(0, 5), alerts = alertsSent().slice(0, 5);
   app.innerHTML = `<div class="screen settings">
-    <h1>Beacon</h1>
-    <p>If something goes wrong, Beacon writes a clear message for the people you trust, with where you are. Point the camera at a deal or a stranger's offer and it tells you if travelers report it as a scam where you are.</p>
-    <input class="field" id="name" placeholder="Your first name" value="${esc(store.name)}" autocomplete="given-name">
-    <div class="label">Who should hear from you?</div>
-    ${store.contacts.map((c, i) => `<div class="card"><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(c.phone)}</p></div><button class="link small" data-del="${i}">Remove</button></div>`).join("")}
+    <div class="title-row"><button class="back-inline" id="backtop" aria-label="Back">${icon.back}</button><h1>Your people</h1></div>
+    <input class="field" id="name" placeholder="Your first name" value="${esc(store.name)}" autocomplete="given-name" aria-label="Your first name">
+    <h2>Who gets your SOS</h2>
+    ${store.contacts.map((c, i) => `<div class="card"><div class="tile" style="background:${tints[i % 3][0]};color:${tints[i % 3][1]};font-weight:600">${esc(c.name[0]?.toUpperCase() || "")}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(c.phone)}</p></div><button class="link small" data-del="${i}">Remove</button></div>`).join("")}
     <input class="field" id="cname" placeholder="Name (Mom, a friend…)">
     <input class="field" id="cphone" placeholder="Phone with country code, +1 212 555 0100" inputmode="tel">
     <p class="error" id="error"></p>
-    <button class="link left" id="add">Add this person</button>
-    ${store.contacts.length ? `<div class="card col"><div class="label">They can ask how you are, any time</div>
-      <p class="small">Beacon answers by itself with where you are, your route and your plans, locked so only they can read it. You see every answer here.</p>
-      <a class="btn quiet" id="sendlink" href="#">Send them their check-in link</a>
-      <label class="row small"><input type="checkbox" id="pause" ${paused() ? "checked" : ""}> Pause answers for now</label>
-      ${alertsSent().slice(0, 5).map((t) => `<p class="small">Alert at ${new Date(t.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}: ${esc(t.what)} (${esc(t.status)})</p>`).join("")}
-      ${answersSent().slice(0, 5).map((a) => `<p class="small">${esc(a.who)} asked at ${new Date(a.askedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Beacon answered: “${esc(a.text)}”</p>`).join("")}
-      ${store.trip ? '<button class="link left small" id="linkoff">Turn off their link (they\'ll need a new one)</button>' : ""}</div>` : ""}
-    <button class="link left" id="ai">AI in Beacon</button>
+    <button class="link left" id="add">+ Add person</button>
+    ${store.contacts.length ? `<div class="card col"><div class="row-head"><div class="tile" style="background:var(--blue-tint)">${icon.people}</div><h2>They can ask how you are</h2></div>
+      <p>Beacon answers by itself with where you are, locked so only they can read it. They also get an alert if you send an SOS.</p>
+      <a class="btn" id="sendlink" href="#">Send them the link</a>
+      ${store.trip ? '<button class="link left small" id="linkoff">Turn off their link (they\'ll need a new one)</button>' : ""}</div>
+    <label class="card"><div class="tile" style="background:var(--amber-tint);color:var(--amber)">${icon.pause}</div><span class="label grow">Pause answers</span><input type="checkbox" class="switch" id="pause" ${paused() ? "checked" : ""}></label>
+    <h2>Answers sent</h2>
+    ${answers.length ? answers.map((a) => `<p class="small">${esc(a.who)} asked at ${time(a.askedAt)} · Beacon answered: “${esc(a.text)}”</p>`).join("") : '<p class="small">When they ask, you see each answer here.</p>'}
+    <h2>Alerts sent</h2>
+    ${alerts.length ? alerts.map((t) => `<p class="small">${time(t.sentAt)}: ${esc(t.what)} (${esc(t.status)})</p>`).join("") : '<p class="small">Beacon alerts them by itself after an SOS or if you walk into an area marked dangerous.</p>'}` : ""}
     <div class="grow"></div>
-    <button class="btn" id="done">Start</button>
+    <button class="btn" id="done">Done</button>
   </div>`;
   const add = () => {
     const name = $("#cname").value.trim(), phone = cleanPhone($("#cphone").value);
@@ -121,7 +126,6 @@ function setup() {
     store.name = $("#name").value; store.addContact(name, phone); return true;
   };
   $("#add").onclick = () => add() && setup();
-  $("#ai").onclick = () => { store.name = $("#name").value; aiScreen(app, { back: setup, backIcon: icon.back }); };
   $("#pause")?.addEventListener("change", (e) => setPaused(e.target.checked));
   $("#linkoff")?.addEventListener("click", async () => { await turnOffLink(); setup(); });
   $("#sendlink")?.addEventListener("click", async (e) => {
@@ -137,6 +141,7 @@ function setup() {
     if (!store.contacts.length) return ($("#error").textContent = "Add at least one person to get your SOS.");
     store.name = $("#name").value; store.setupDone = true; home();
   };
+  $("#backtop").onclick = () => $("#done").click();
 }
 
 // ---------- Home: the map, Ask Beacon, the nearest place to get help, Scan, SOS ----------
@@ -480,7 +485,7 @@ QUESTION: ${text}`, { feature: "ask" });
 }
 
 // ---------- SOS: a few words in, a clear message out, sent from your messages app ----------
-function sos(note = "", draft = "") {
+function sos(note = "", draft = "", source = undefined) {
   const people = store.contacts;
   app.innerHTML = `<div class="screen focus">
     <button class="back-inline" id="back" aria-label="Back">${icon.back}</button>
@@ -488,7 +493,7 @@ function sos(note = "", draft = "") {
     <textarea class="field" id="note" placeholder="A few words are enough">${esc(note)}</textarea>
     <div class="chips">${["Being followed", "Feel unsafe", "Hurt", "Lost", "Robbed"].map((q) => `<button class="chip" data-pick="${q}">${q}</button>`).join("")}</div>
     <p class="error" id="error"></p>
-    ${draft ? `<div class="stack"><div class="label">Message to ${esc(joinNames(people.map((c) => c.name)))}</div><textarea class="field" id="draft" style="height:150px">${esc(draft)}</textarea></div>` : ""}
+    ${draft ? `<div class="card col msgcard"><div class="row-between"><div class="label">Message to ${esc(joinNames(people.map((c) => c.name)))}</div>${source === undefined ? "" : aiBadge(sourceLabel(source)) || '<span class="badge plain">No AI: plain text</span>'}</div><textarea id="draft" aria-label="The message">${esc(draft)}</textarea></div>` : ""}
     <div class="grow"></div>
     ${draft ? `<button class="btn red" id="send">Send to ${esc(joinNames(people.map((c) => c.name)))}</button>` : `<button class="btn" id="write">Write the message</button>`}
     <a class="link center-self" href="tel:${police()}">Call ${police()} instead</a>
@@ -506,7 +511,7 @@ function sos(note = "", draft = "") {
       const ai = await askAi(`Rewrite this emergency note into a clear SOS text message for family. Max 50 words. Third person about ${who}${inCity()}.
 Keep every fact; add none. End with: "Call ${who} now. If there is no answer, call ${police()}."
 Note: "${text}"`, { feature: "sos" });
-      sos(text, (ai?.text ?? `${who} needs help${inCity()}: ${text}. Call ${who} now. If there is no answer, call ${police()}.`) + map);
+      sos(text, (ai?.text ?? `${who} needs help${inCity()}: ${text}. Call ${who} now. If there is no answer, call ${police()}.`) + map, ai?.source ?? null);
     };
   } else {
     // Sent by Beacon itself (a text message from Beacon's number). With no signal it waits and goes when it can.

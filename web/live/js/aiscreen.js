@@ -19,16 +19,14 @@ export async function aiScreen(app, { back, backIcon }) {
   const draw = async () => {
     const state = await deviceModelState(), log = aiLog();
     app.innerHTML = `<div class="screen">
-      <button class="back-inline" id="back" aria-label="Back">${backIcon}</button>
-      <h1>AI in Beacon</h1>
-      <p>Beacon's AI runs on this computer when it can, and in the cloud only when a task needs it. Every answer says where it ran.</p>
-      <div class="card col"><div class="label">On this computer</div><p class="small">${STATE[state] || STATE.unavailable}</p>
+      <div class="title-row"><button class="back-inline" id="back" aria-label="Back">${backIcon}</button><h1>AI in Beacon</h1></div>
+      <div class="card col"><div class="row-head"><div class="tile" style="background:var(--amber-tint);color:var(--amber)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8"/></svg></div><div><div class="label">On this computer</div><p class="small">${STATE[state] || STATE.unavailable}</p></div></div>
         ${progress != null && state !== "available" ? `<p class="small" role="status">Downloading · ${Math.round(progress * 100)}%</p>` : state === "downloadable" ? '<button class="btn quiet" id="get">Download the model</button>' : ""}</div>
-      <div class="card col"><div class="label">Last answers</div>
-        ${log.length ? log.map((a) => `<div class="row-between"><p class="small">${esc(FEATURES[a.feature]?.name || "AI answer")} · ${esc(when(a.at))}</p>${aiBadge(sourceLabel(a.source))}</div>`).join("") : '<p class="small">No AI answers on this device yet. Ask Beacon something first.</p>'}
+      <div class="card col"><h2>Last answers</h2>
+        ${log.length ? `<div class="rows">${log.map((a) => `<div class="row-between"><div><div class="label">${esc(FEATURES[a.feature]?.name || "AI answer")}</div><p class="small">${esc(when(a.at))}</p></div>${aiBadge(sourceLabel(a.source))}</div>`).join("")}</div>` : '<p class="small">No AI answers on this device yet. Ask Beacon something first.</p>'}
         <p class="small">Kept on this device only. Questions and answers are not stored here.</p></div>
-      <div class="card col"><div class="label">How each feature decides</div>
-        ${Object.values(FEATURES).map((f) => `<div><p>${esc(f.name)}: ${esc(modeText(f.mode))}</p><p class="small">${esc(f.why)}</p></div>`).join("")}</div>
+      <div class="card col"><h2>How each feature decides</h2>
+        ${Object.values(FEATURES).map((f) => `<div><div class="label">${esc(f.name)}</div><p class="small" style="color:var(--ink)">${esc(modeText(f.mode))}</p><p class="small">${esc(f.why)}</p></div>`).join("")}</div>
       <div class="grow"></div></div>`;
     $("#back").onclick = () => { open = false; back(); };
     $("#get")?.addEventListener("click", () => { progress = 0; draw(); warmUp((p) => { progress = p; if (open) draw(); }, true); });
