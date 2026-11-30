@@ -72,7 +72,8 @@ struct CityOverlay: ViewModifier {
 
     // Only what is on the map now gets a legend entry.
     private var legend: [MapLegend.Item] {
-        let zones = packs.pack.zones
+        // The pack's zones count only in its own city (within 50 km), not when she is somewhere else.
+        let zones = packs.pack.zones.filter { zone in here.map { ZoneChecker.distanceToZone($0, zone) < CityPlaces.far } ?? true }
         var items: [MapLegend.Item] = []
         if zones.contains(where: { $0.level == .avoid }) || !city.researchedNow(hour: Clock.hour).isEmpty { items.append(.avoid) }
         if zones.contains(where: { $0.level == .careful }) { items.append(.careful) }

@@ -23,19 +23,19 @@ struct CityFetch: Sendable {
         return address.compactMapValues { $0 as? String }
     }
 
-    // One Overpass query, trying each public server in turn.
+    // One Overpass query, to every public server at once: the first good answer wins and the rest are cancelled,
+    // so a hanging server can't hide police and hospitals (web/live/js/places.js overpass).
     func overpass(_ query: String, timeout: Double) async -> [OsmElement]? {
         let allowed = CharacterSet.alphanumerics.union(.init(charactersIn: "-._~"))
-        let body = "data=" + (query.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
-        for server in Overpass.servers {
+        let body = Data(("data=" + (query.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")).utf8)
+        return await Overpass.firstAnswer { server in
             var req = URLRequest(url: URL(string: server)!)
             req.httpMethod = "POST"; req.timeoutInterval = timeout
             req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            req.httpBody = Data(body.utf8)
-            if let (data, res) = try? await Self.session.data(for: req), (res as? HTTPURLResponse)?.statusCode == 200,
-               let reply = try? JSONDecoder().decode(OverpassReply.self, from: data) { return reply.elements }
+            req.httpBody = body
+            guard let (data, res) = try? await Self.session.data(for: req), (res as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return try? JSONDecoder().decode(OverpassReply.self, from: data)
         }
-        return nil
     }
 
     // The red zones for one ~2 km square, from the source that covers it. Only the zones are kept, never the reports.

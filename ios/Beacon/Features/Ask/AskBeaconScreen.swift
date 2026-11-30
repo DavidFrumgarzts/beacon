@@ -79,9 +79,11 @@ struct AskBeaconScreen: View {
         asked += 1
         typed = ""
         thinking = true
-        let pack = packs.pack, here = location.lastFix?.point
+        let here = location.lastFix?.point
+        var pack = packs.pack
+        pack.safePlaces = CityPlaces.helpNear(pack: pack.safePlaces, found: city.places, at: here)
         let areas = AvoidArea.lines(city.researched, at: here)   // researched for the city she is in (web: areaLines)
-        Task {
+        Task { [pack] in
             let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: pack, here: here, areas: areas)
             thinking = false
             lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice))

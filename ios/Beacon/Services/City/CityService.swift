@@ -49,8 +49,8 @@ final class CityService: ObservableObject {
     @Published var walkProblem: String?
     @Published var hotel: Place? { didSet { Self.write(hotel, Self.hotelKey) } }
     // A walk back to her hotel is the way back of a trip: FamilyAlerts may then tell her family when she stops
-    // for 5+ minutes on the way (web: the saved trip). Kept after the route card closes; the 12-hour limit and
-    // "not at the start, not at the hotel" are FamilyAlertRules.shouldAlertStill's.
+    // for 5+ minutes on the way (web: the saved trip). Ending the walk, or walking somewhere else, clears it, so
+    // family never hears about a walk she ended. The other limits are FamilyAlertRules.shouldAlertStill's.
     private(set) var wayBack: FamilyAlertRules.WayBack?
     // Screen state shared by the map and its sheets: the area she tapped, and the "where to" picker.
     @Published var selected: AvoidArea?
@@ -101,9 +101,11 @@ final class CityService: ObservableObject {
         lastArrive = here
         Task {
             await updateCity(here)
-            await updatePlaces(here)
+            let havePlaces = await updatePlaces(here)
             await research()
             await loadZones(around: here)
+            // The map servers were busy: ask again at the next fix a minute from now, even if she hasn't moved.
+            if !havePlaces { try? await Task.sleep(nanoseconds: 60_000_000_000); if lastArrive == here { lastArrive = nil } }
         }
     }
 
@@ -119,13 +121,14 @@ final class CityService: ObservableObject {
 
     private struct SavedPlaces: Codable { var center: [String: Double]; var savedAt: Double; var places: [SafePlace] }
 
-    private func updatePlaces(_ here: GeoPoint) async {
+    private func updatePlaces(_ here: GeoPoint) async -> Bool {
         if let saved = Self.read(SavedPlaces.self, Self.placesKey), let lat = saved.center["lat"], let lng = saved.center["lng"],
-           GeoPoint(lat: lat, lng: lng).meters(to: here) < CityPlaces.placesCoverMeters { return }
-        guard let elements = await fetch.overpass(CityPlaces.placesQuery(here), timeout: 15) else { return }
+           GeoPoint(lat: lat, lng: lng).meters(to: here) < CityPlaces.placesCoverMeters { return true }
+        guard let elements = await fetch.overpass(CityPlaces.placesQuery(here), timeout: 25) else { return false }
         let found = CityPlaces.oneEach(CityPlaces.places(from: elements))
         places = found
         Self.write(SavedPlaces(center: ["lat": here.lat, "lng": here.lng], savedAt: Date().timeIntervalSince1970 * 1000, places: found), Self.placesKey)
+        return true
     }
 
     // Once per city every 14 days: the areas to avoid at night, from the researchAreas Cloud Function.
@@ -222,7 +225,7 @@ final class CityService: ObservableObject {
                      stepsText: steps, avoidedAreas: avoided, note: steps, ranOnDevice: nil)
         walk = w
         policeSaved = police
-        wayBack = hotel.flatMap { $0.point.meters(to: place.point) < 50 ? FamilyAlertRules.WayBack(place: from, home: $0.point, savedAt: Clock.nowMillis) : nil }
+        wayBack = Self.wayBack(from: from, to: place, hotel: hotel, now: Clock.nowMillis)
         // The note: Apple's on-device model writes it when it can (her route never leaves the phone); else the plain steps.
         if let answer = await WalkNote.write(w) {
             w.note = answer.text; w.ranOnDevice = answer.ranOnDevice
@@ -230,7 +233,13 @@ final class CityService: ObservableObject {
         }
     }
 
-    func endWalk() { walk = nil; walkProblem = nil }
+    // Only a walk to her saved hotel is a way back.
+    nonisolated static func wayBack(from: GeoPoint, to place: Place, hotel: Place?, now: Millis) -> FamilyAlertRules.WayBack? {
+        guard let hotel, hotel.point.meters(to: place.point) < 50 else { return nil }
+        return FamilyAlertRules.WayBack(place: from, home: hotel.point, savedAt: now)
+    }
+
+    func endWalk() { walk = nil; walkProblem = nil; wayBack = nil }
 
     // MARK: storage (UserDefaults, JSON, like the web app's localStorage)
 

@@ -29,7 +29,7 @@ struct CityMapLayer: MapContent {
             Annotation(walk.to.name, coordinate: walk.to.point.coordinate) { WalkEndPin().accessibilityLabel("Walk ends at \(walk.to.name)") }
         }
         ForEach(researched + police) { area in
-            Annotation("", coordinate: area.middle.coordinate) { AreaPill(area: area) { onArea(area) } }
+            Annotation("", coordinate: area.middle.coordinate) { AreaPill(area: area, dotOnly: walk != nil && area.isPolice) { onArea(area) } }
         }
     }
 }
@@ -49,8 +49,12 @@ struct AreaPill: View {
     var voiceOver: String
     var action: () -> Void
 
-    init(area: AvoidArea, action: @escaping () -> Void) {
-        name = area.name.replacingOccurrences(of: "Rua ", with: "R. ")
+    var dotOnly = false   // during a walk, so the labels don't cover the route; still a button
+
+    init(area: AvoidArea, dotOnly: Bool = false, action: @escaping () -> Void) {
+        self.dotOnly = dotOnly
+        // Police zones with no street name all share one long name, which hides the zones around it: show the count.
+        name = area.isPolice && !area.name.hasPrefix("Around ") ? "\(area.count) reports" : area.name.replacingOccurrences(of: "Rua ", with: "R. ")
         voiceOver = "\(area.isPolice ? "Red zone from police data" : "Area to avoid"): \(area.name)"
         self.action = action
     }
@@ -63,9 +67,9 @@ struct AreaPill: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 8, height: 8)
-                Text(name).beaconFont(.inter(11, 600, .caption2)).foregroundStyle(BeaconColors.text).lineLimit(1)
+                if !dotOnly { Text(name).beaconFont(.inter(11, 600, .caption2)).foregroundStyle(BeaconColors.text).lineLimit(1) }
             }
-            .padding(.horizontal, 8).padding(.vertical, 5).background(.white).clipShape(Capsule()).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+            .padding(.horizontal, dotOnly ? 5 : 8).padding(.vertical, 5).background(.white).clipShape(Capsule()).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
             .frame(minHeight: 32).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

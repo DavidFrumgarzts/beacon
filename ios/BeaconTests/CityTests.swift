@@ -240,6 +240,56 @@ final class CityTests: XCTestCase {
         XCTAssertTrue(AskBeaconPrompt.build(question: "q", pack: pack, here: nil, hour: 22, areas: ["Loop: 300 m away"]).contains("Areas to avoid at night here:\n- Loop: 300 m away"))
     }
 
+    // web/tests/places-dedupe.test.js "overpass"
+    func testOverpassTakesTheFirstGoodAnswerPastAHangingServer() async {
+        let started = Date()
+        let found = await Overpass.firstAnswer { server in
+            if server == Overpass.servers[1] { return Self.reply(#"{"elements":[{"type":"node","id":1}]}"#) }
+            try? await Task.sleep(nanoseconds: 5_000_000_000) // hangs until it is cancelled
+            return nil
+        }
+        XCTAssertEqual(found?.count, 1)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+    }
+
+    func testOverpassSkipsATimedOutServerButKeepsARealEmptyAnswer() async {
+        let timedOut = await Overpass.firstAnswer { _ in Self.reply(#"{"elements":[],"remark":"runtime error: Query timed out"}"#) }
+        XCTAssertNil(timedOut)
+        let empty = await Overpass.firstAnswer { _ in Self.reply(#"{"elements":[]}"#) }
+        XCTAssertEqual(empty?.count, 0)
+    }
+
+    private static func reply(_ json: String) -> OverpassReply? { try? JSONDecoder().decode(OverpassReply.self, from: Data(json.utf8)) }
+
+    func testHelpNearNeverOffersAPlaceFromACitySheLeft() {
+        let pack = PackStore.bundled().safePlaces
+        let chicago = GeoPoint(lat: 41.8827, lng: -87.6278)
+        let police = SafePlace(name: "1st District", kind: "police", lat: 41.883, lng: -87.63, open24h: true)
+        let dayPharmacy = SafePlace(name: "Day pharmacy", kind: "pharmacy", lat: 41.8828, lng: -87.6279, open24h: false) // hours unknown: never "open now"
+        XCTAssertFalse(pack.isEmpty)
+        XCTAssertEqual(CityPlaces.helpNear(pack: pack, found: [police, dayPharmacy], at: chicago).map(\.name), ["1st District"])
+        XCTAssertEqual(CityPlaces.helpNear(pack: pack, found: [], at: chicago), [])
+        XCTAssertEqual(CityPlaces.helpNear(pack: pack, found: [police], at: nil), pack)
+    }
+
+    func testALongWalkNeverReadsAsJustThreeStreets() {
+        let steps = ["A St", "B St", "C St", "D St"].map { WalkRouter.Step(name: $0, m: 100) }
+        XCTAssertTrue(WalkRouter.stepsText(steps).hasSuffix("then C St 100 m, then follow the blue line."))
+        XCTAssertTrue(WalkRouter.stepsText(Array(steps.prefix(3))).hasSuffix("then C St 100 m."))
+    }
+
+    func testOnlyAWalkToHerHotelIsAWayBackThatCanAlertFamily() throws {
+        let start = GeoPoint(lat: 41.8827, lng: -87.6278)
+        let hotel = CityService.Place(name: "Hotel", lat: 41.8960, lng: -87.6220)
+        let other = CityService.Place(name: "Museum", lat: 41.8796, lng: -87.6237)
+        XCTAssertNil(CityService.wayBack(from: start, to: other, hotel: hotel, now: 1))
+        XCTAssertNil(CityService.wayBack(from: start, to: hotel, hotel: nil, now: 1))
+        let back = try XCTUnwrap(CityService.wayBack(from: start, to: hotel, hotel: hotel, now: 1))
+        let halfway = GeoPoint(lat: 41.8893, lng: -87.6249)
+        XCTAssertTrue(FamilyAlertRules.shouldAlertStill(trip: back, at: halfway, minutes: 6, now: 60_000, alertedThisStop: false))
+        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(trip: back, at: hotel.point, minutes: 6, now: 60_000, alertedThisStop: false))
+    }
+
     func testWalkNoteNeverGoesToTheCloud() {
         XCTAssertEqual(WalkNote.feature.mode, .onlyOnDevice)
         XCTAssertEqual(AiFeatures.named("walkNote")?.name, "Safe walk note")

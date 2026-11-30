@@ -26,7 +26,7 @@ struct HomeMap: View {
                 }
             }
             CityMapLayer(researched: city.researchedNow(hour: Clock.hour), police: city.policeShown(here: you), walk: city.walk) { city.selected = $0 }
-            ForEach(Array(pack.safePlaces.enumerated()), id: \.offset) { _, place in
+            ForEach(Array(helpPlaces.enumerated()), id: \.offset) { _, place in
                 Annotation(place.name, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng)) {
                     PlaceBadge(kind: place.kind, size: 28)
                         .accessibilityLabel("\(place.name), \(place.kind)")
@@ -43,6 +43,11 @@ struct HomeMap: View {
         .onAppear { recenter() }
         .onChange(of: you) { if !followed { recenter() } }
         .onChange(of: city.walk) { if let walk = city.walk { show(walk.path) } }
+    }
+
+    // The pack's places, and the closest few of each kind from OpenStreetMap.
+    private var helpPlaces: [SafePlace] {
+        CityPlaces.helpNear(pack: pack.safePlaces, found: CityPlaces.nearestPerKind(city.places.filter(\.open24h), at: you, n: 4), at: you)
     }
 
     // Starts on the pack's area; jumps to you once, the first time GPS answers. After that the map is hers to move.

@@ -26,7 +26,7 @@ struct HomeScreen: View {
         let here = location.lastFix?.point
         let hour = Clock.hour
         let redZone = here.flatMap { ZoneChecker.redZoneAhead($0, zones: pack.zones + city.warningZones, hour: hour) }
-        let place = here.flatMap { SafePlacePicker.pick(here: $0, places: pack.safePlaces, hour: hour) }
+        let place = here.flatMap { SafePlacePicker.pick(here: $0, places: CityPlaces.helpNear(pack: pack.safePlaces, found: city.places, at: here), hour: hour) }
 
         // The map runs edge to edge (under the Dynamic Island and the home indicator); everything else
         // stays inside the safe area. The map is told how much of it is covered, so "you" stay in view.
@@ -52,7 +52,7 @@ struct HomeScreen: View {
                           onSos: { incident.startSos(method: .sosButton) },
                           onEditContacts: onEditContacts, onFamily: onFamily,
                           onOpen: onOpen,
-                          maxHeight: geo.size.height * 0.68)
+                          maxHeight: geo.size.height * 0.68, walking: city.walk != nil)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { sheetHeight = $0 })
             }
             .cityOverlay(here: here, bannerShown: redZone != nil, bottomInset: sheetHeight)

@@ -57,7 +57,7 @@ struct SafeWalkPicker: View {
                             }) { onPick($0) }
                         }
                     }
-                    Text("Routes go around areas to avoid and red zones, on busier, lit streets.").style(.small)
+                    Text("Routes go around areas to avoid and red zones when they can, on busier, lit streets. Beacon says so when a route has to pass one.").style(.small)
                 }
             }
             .padding(.horizontal, BeaconSpacing.sheet).padding(.top, 8).padding(.bottom, 24)

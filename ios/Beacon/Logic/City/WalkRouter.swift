@@ -210,8 +210,9 @@ enum WalkRouter {
     }
 
     // "Rua do Lavradio 600 m, then Av. Mem de Sá 300 m" (the first three streets), for the route card.
+    // A longer walk ends with "then follow the blue line", so three streets never read as the whole way.
     static func stepsText(_ steps: [Step]) -> String {
-        steps.prefix(3).map { "\($0.name) \(NearbyFeed.distance($0.m))" }.joined(separator: ", then ") + (steps.isEmpty ? "" : ".")
+        steps.prefix(3).map { "\($0.name) \(NearbyFeed.distance($0.m))" }.joined(separator: ", then ") + (steps.count > 3 ? ", then follow the blue line." : steps.isEmpty ? "" : ".")
     }
 }
 

@@ -69,6 +69,14 @@ enum CityPlaces {
             .min { at.meters(to: $0.point) < at.meters(to: $1.point) }
     }
 
+    // The places to get help where she is: the pack's own and OpenStreetMap's, never ones from a city she left
+    // (the Rio pack's hospital is no help in Chicago). OpenStreetMap's only when open 24 hours: their other
+    // hours aren't read, so Beacon can't say they are open. With no position yet, the pack's.
+    static func helpNear(pack: [SafePlace], found: [SafePlace], at: GeoPoint?) -> [SafePlace] {
+        guard let at else { return pack }
+        return oneEach(pack + found.filter(\.open24h)).filter { at.meters(to: $0.point) < far }
+    }
+
     private static func key(_ p: SafePlace) -> String { "\(p.name)|\(p.lat)|\(p.lng)" }
 }
 
@@ -83,9 +91,23 @@ struct OsmElement: Decodable, Sendable {
     var geometry: [Point]?
 }
 
-struct OverpassReply: Decodable, Sendable { var elements: [OsmElement] }
+struct OverpassReply: Decodable, Sendable { var elements: [OsmElement]; var remark: String? }
 
-// The public Overpass servers are often busy; they are tried in turn.
+// The public Overpass servers are often busy; they are all asked at once.
 enum Overpass {
     static let servers = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+
+    // Asks every server at once and returns the first good answer, or nil when none has one.
+    static func firstAnswer(_ ask: @escaping @Sendable (String) async -> OverpassReply?) async -> [OsmElement]? {
+        await withTaskGroup(of: OverpassReply?.self) { group in
+            for server in servers { group.addTask { await ask(server) } }
+            for await reply in group {
+                // A server that ran out of time says so in "remark" and sends an empty list: not an answer.
+                guard let reply, reply.remark == nil || !reply.elements.isEmpty else { continue }
+                group.cancelAll()
+                return reply.elements
+            }
+            return nil
+        }
+    }
 }
