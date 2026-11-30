@@ -53,6 +53,9 @@ const BADGE = {
 };
 const icon = {
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.8-7 10-4-2.200-7-5.500-7-10V6z"/><path d="M12 8.500v6M9 11.500h6"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   chip: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>',
@@ -151,39 +154,60 @@ let map = null;
 function home(highlight = null, way = null, look = null) {
   const shown = here.places.find((p) => p.name === highlight) || null;
   const card = shown && where() ? { ...shown, meters: meters(where(), shown) } : helpPlace();
+  const areas = look ? lookAreas(look).length : 0;
+  // What she just asked to see (a city, a route, a place) sits in a card over the bar; otherwise the map is clear.
+  const ctx = [
+    look ? `<div class="card"><div class="grow"><div class="label">${esc(look.name)}: ${areas || "no"} ${areas === 1 ? "area" : "areas"} to avoid at night</div><p class="small">${areas ? "Tap a red area to see why and where it comes from." : "None named in travel advice or reports. That doesn't mean everywhere is safe."}</p></div><button class="link small" id="unlook">Back to you</button></div>` : "",
+    way?.drive ? `<div class="card route-card"><div class="label">Drive to ${esc(way.drive.name)}</div><p class="small">${esc(driveText(way.drive))} · saved for no signal · route © OpenStreetMap contributors</p></div>` : "",
+    way && !way.drive ? `<div class="card route-card"><div class="label">Back to ${homeName()}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p><p class="small">Saved for no signal · route © OpenStreetMap contributors</p>` : ""}</div>` : "",
+    shown && card ? `<div class="card"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></div>` : "",
+  ].join("");
+  const placeCard = card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours · tap to see it on the map</p></div></button>`
+    : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`;
+  const head = (title) => `<div class="drawer-head"><h2>${title}</h2><button class="drawer-x" id="closedrawer" aria-label="Close">${icon.close}</button></div>`;
+  const drawers = {
+    "": ctx ? `<div class="drawer">${ctx}</div>` : "",
+    help: `<div class="drawer">${head("Help near you")}${placeCard}<div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div></div>`,
+    more: `<div class="drawer">${head("More")}${hotelCard()}<button class="card slim" id="avoidstart"><div class="grow"><div class="label">Avoid an area</div><p class="small">Mark a place on the map and Beacon walks you around it.</p></div></button><button class="card slim" id="aihome"><div class="grow"><div class="label">AI in Beacon</div><p class="small">See where your answers come from.</p></div></button></div>`,
+  };
   app.innerHTML = `
     <div class="mapwrap homemap"><div id="map"></div>
-      <div class="map-tools"><button id="avoid">${avoiding ? `Tap corner ${avoiding.length + 1} of 4` : "Avoid an area"}</button></div>
-      ${here.at ? "" : `<div class="hint small">${here.denied ? "Turn on location so Beacon knows which city you're in." : "Finding where you are…"}</div>`}</div>
-    <div class="sheet"><div class="grab"></div>${city.name ? `<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span><span class="small">${esc(`${city.name}${city.country ? `, ${city.country}` : ""}`)}</span></div>` : '<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span></div>'}
-      <button class="askbar" id="ask"><span>Ask Beacon anything</span><i class="sq">${icon.arrow}</i></button>
-      <div class="chips">${[savedTrip() ? (savedTrip().homeIsHotel ? "Way back to my hotel" : "Way back to where I started") : "I'm going out tonight", "Where can I get help?", "I think I'm being followed"].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join("")}</div>
-      ${look ? `<div class="card"><div class="grow"><div class="label">${esc(look.name)}: ${lookAreas(look).length || "no"} ${lookAreas(look).length === 1 ? "area" : "areas"} to avoid at night</div><p class="small">${lookAreas(look).length ? "Tap a red area to see why and where it comes from." : "None named in travel advice or reports. That doesn't mean everywhere is safe."}</p></div><button class="link small" id="unlook">Back to you</button></div>` : ""}
-      ${way?.drive ? `<div class="card route-card"><div class="label">Drive to ${esc(way.drive.name)}</div><p class="small">${esc(driveText(way.drive))} · saved for no signal · route © OpenStreetMap contributors</p></div>` : ""}
-      ${way && !way.drive ? `<div class="card route-card"><div class="label">Back to ${homeName()}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p><p class="small">Saved for no signal · route © OpenStreetMap contributors</p>` : ""}</div>` : ""}
-      ${card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></button>`
-             : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`}
-      ${hotelCard()}
-      <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div>
-      <div class="two"><button id="scan">${icon.camera}Scan</button><button id="aihome">${icon.chip}AI in Beacon</button></div>
-      <button class="btn red hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. Works with no signal."><span>Hold for SOS<i class="sosnote"> · works with no signal</i></span></button>
-      <div class="foot small"><span>Goes to ${esc(joinNames(store.contacts.map((c) => c.name)))}</span><button class="link small" id="edit">Edit</button></div>
-      <button class="foot small famrow" id="family"><span>${icon.people}Family can ask how you are</span><span class="link">Open</span></button>
+      <div class="home-top">
+        <button class="askbar" id="ask"><img class="logo" src="/icons/mark.svg" alt=""><span>Ask Beacon anything</span><i class="sq">${icon.arrow}</i></button>
+        ${avoiding ? `<div class="map-tools"><button id="avoid">Tap corner ${avoiding.length + 1} of 4</button><button id="avoidstop">Cancel</button></div>` : ""}
+        ${here.at ? "" : `<div class="hint small">${here.denied ? "Turn on location so Beacon knows which city you're in." : "Finding where you are…"}</div>`}
+      </div></div>
+    <div class="sheet dock"><div id="drawer"></div>
+      <nav class="dockbar" aria-label="Beacon">
+        <button data-drawer="help">${icon.help}<span>Help</span></button>
+        <button id="family">${icon.people}<span>People</span></button>
+        <button class="sosfab hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. Works with no signal."><span class="sostip"></span><b>SOS</b><small>hold</small></button>
+        <button id="scan">${icon.camera}<span>Scan</span></button>
+        <button data-drawer="more">${icon.more}<span>More</span></button>
+      </nav>
     </div>`;
   drawMap(shown, way, look);
-  $("#unlook")?.addEventListener("click", () => home());
-  $("#avoid").onclick = () => { avoiding = avoiding ? null : []; home(highlight, way, look); };
-  $("#ask").onclick = () => ask("");
-  app.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => ask(b.dataset.q)));
-  $("#place")?.addEventListener("click", () => home(card.name));
   const okText = `${store.name || "I"} ${store.name ? "is" : "am"} OK · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : ""}`;
-  $("#ok").href = smsLink(store.contacts.map((c) => c.phone), okText);
+  // One drawer at a time over the bar: Help, More, or the card for what the map is showing. Tapping the same tab closes it.
+  const open = (kind) => {
+    const el = $("#drawer");
+    el.dataset.kind = kind; el.innerHTML = drawers[kind];
+    app.querySelectorAll("[data-drawer]").forEach((b) => b.classList.toggle("on", b.dataset.drawer === kind));
+    $("#closedrawer")?.addEventListener("click", () => open(""));
+    $("#unlook")?.addEventListener("click", () => home());
+    $("#place")?.addEventListener("click", () => home(card.name));
+    if ($("#ok")) $("#ok").href = smsLink(store.contacts.map((c) => c.phone), okText);
+    $("#aihome")?.addEventListener("click", () => aiScreen(app, { back: () => home(), backIcon: icon.back }));
+    $("#hotel")?.addEventListener("click", () => bookingScreen(app, { back: () => home(), backIcon: icon.back }));
+    $("#avoidstart")?.addEventListener("click", () => { avoiding = []; home(highlight, way, look); });
+  };
+  open("");
+  app.querySelectorAll("[data-drawer]").forEach((b) => (b.onclick = () => open($("#drawer").dataset.kind === b.dataset.drawer ? "" : b.dataset.drawer)));
+  $("#avoidstop")?.addEventListener("click", () => { avoiding = null; home(highlight, way, look); });
+  $("#ask").onclick = () => ask("");
   $("#scan").onclick = openScan;
   holdButton($("#sos"), sosNow);
-  $("#edit").onclick = setup;
-  $("#family").onclick = setup; // the family link, answers and alerts are on the same screen as the people
-  $("#aihome").onclick = () => aiScreen(app, { back: () => home(), backIcon: icon.back });
-  $("#hotel").onclick = () => bookingScreen(app, { back: () => home(), backIcon: icon.back });
+  $("#family").onclick = setup; // her people, the family link, answers and alerts are one screen
 }
 // "Check your hotel": travelers open the booking check from here (it isn't part of first launch).
 function hotelCard() {
@@ -416,7 +440,7 @@ function ask(question) {
       <div class="bubbles" id="bubbles">
         ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
         ${thinking ? '<div class="bubble beacon">…</div>' : ""}
-        ${chat.length || thinking ? "" : `<div class="stack center">${["Where can I get help?", "Is a ticket seller in Battery Park legit?", "What's the emergency number?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
+        ${chat.length || thinking ? "" : `<div class="stack center">${[savedTrip() ? (savedTrip().homeIsHotel ? "Way back to my hotel" : "Way back to where I started") : "I'm going out tonight", "Where can I get help?", "I think I'm being followed", "What's the emergency number?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
       </div>
       <form class="askbar" id="form"><input id="box" placeholder="Ask Beacon anything" autocomplete="off" aria-label="Your question"><button class="sq" aria-label="Send">${icon.arrow}</button></form>
     </div>`;
