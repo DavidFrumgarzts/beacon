@@ -45,7 +45,10 @@ final class FamilyServices {
     func onLocation(_ fix: LocationFix) {
         answering.onLocation(fix)
         guard let s = services else { return }
-        alerts.onLocation(fix, pack: s.packs.pack, trail: answering.trail, wayBack: nil) // nil until Safe Walk comes to iOS
+        // Researched areas with an official source may alert too (web/js/alerts.js); police data never does.
+        var pack = s.packs.pack
+        pack.zones += s.city.warningZones
+        alerts.onLocation(fix, pack: pack, trail: answering.trail, wayBack: s.city.wayBack) // set by a Safe Walk back to her hotel
     }
 
     func onNetwork(_ online: Bool) {

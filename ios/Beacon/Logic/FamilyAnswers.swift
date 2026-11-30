@@ -158,7 +158,7 @@ enum FamilyAlertRules {
         return Int((now - since) / 60_000)
     }
 
-    // A trip she saved: where she went, and home. (Safe Walk on iOS fills this in; until then there is none.)
+    // A trip she saved: where she went, and home. (On iOS: a Safe Walk back to her hotel, CityService.wayBack.)
     struct WayBack: Equatable, Sendable { var place: GeoPoint; var home: GeoPoint; var savedAt: Millis }
 
     // Only on the way back of a trip saved in the last 12 hours, away from the place she went to and from home.

@@ -19,7 +19,7 @@ final class AiInBeaconTests: XCTestCase {
 
     func testModesMatchTheWebFeatureMap() throws {
         let web = String(decoding: try Repo.data("web/js/ai.js"), as: UTF8.self)
-        for feature in AiFeatures.all {
+        for feature in AiFeatures.all where !AiFeatures.iPhoneOnly.contains(feature) {
             let mode = switch feature.mode { case .preferOnDevice: "PREFER_ON_DEVICE"; case .onlyOnDevice: "ONLY_ON_DEVICE"; case .onlyInCloud: "ONLY_IN_CLOUD" }
             XCTAssertTrue(web.contains("\(feature.key): { name: \"\(feature.name)\", mode: \(mode), why: \"\(feature.why)\" }"), feature.key)
         }

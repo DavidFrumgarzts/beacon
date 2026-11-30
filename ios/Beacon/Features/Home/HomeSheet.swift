@@ -16,6 +16,8 @@ struct HomeSheet: View {
     var onOpen: (Route) -> Void = { _ in }
     var maxHeight: CGFloat = .infinity   // with very large text the sheet scrolls instead of covering the whole map
 
+    var walking = false                  // a safe walk is on the map: only help and SOS stay, so its route has room
+
     @State private var contentHeight: CGFloat = 0
 
     var body: some View {
@@ -38,7 +40,7 @@ struct HomeSheet: View {
                 Text("Ask Beacon anything").style(.body, color: BeaconColors.textMuted)
             }
 
-            QuickPickChips(options: ["Is this area OK now?", "Where can I get help?"], onPick: onAsk).frame(maxWidth: .infinity, alignment: .leading)
+            if !walking { QuickPickChips(options: ["Is this area OK now?", "Where can I get help?"], onPick: onAsk).frame(maxWidth: .infinity, alignment: .leading) }
 
             if let place {
                 Button(action: onPlace) {
@@ -62,7 +64,7 @@ struct HomeSheet: View {
                 quick("I'm OK", "checkmark", BeaconColors.green, hint: "Texts your contacts that you're OK", onImOk)
                 quick("Police \(pack.police)", "phone", BeaconColors.red, hint: "Calls the police on \(pack.police)", onPolice)
             }
-            HomeExtrasRow(onOpen: onOpen)
+            if !walking { HomeExtrasRow(onOpen: onOpen) }
 
             // SOS: the biggest thing on the sheet, and the only red one.
             HoldButton(label: "Hold for SOS · works with no signal", voiceOverLabel: "Hold for SOS. Works with no signal", action: onSos)
@@ -81,7 +83,7 @@ struct HomeSheet: View {
             .accessibilityHint(contactNames.isEmpty ? "Add who gets your SOS" : "Change who gets your SOS")
 
             // Family link, answers and alerts (Features/Family; Figma "Home with Family row").
-            if let onFamily {
+            if let onFamily, !walking {
                 Button(action: onFamily) {
                     HStack(spacing: 8) {
                         Image(systemName: "person.2").font(.system(size: 13, weight: .semibold)).foregroundStyle(BeaconColors.primary).accessibilityHidden(true)
