@@ -23,5 +23,7 @@ class NearbyFeedTest {
     @Test fun clockAndDistance() {
         assertEquals("11pm", NearbyFeed.clock(23)); assertEquals("midnight", NearbyFeed.clock(0))
         assertEquals("250 m", NearbyFeed.distance(250)); assertEquals("1.2 km", NearbyFeed.distance(1200))
+        assertEquals("250 m", NearbyFeed.placeDistance(250)); assertEquals("9.9 km", NearbyFeed.placeDistance(9949)); assertEquals("10 km", NearbyFeed.placeDistance(10_000))
+        assertEquals("8,532 km", NearbyFeed.placeDistance(8_531_900)) // far from the saved city: whole km, no "8531.9 km"
     }
 }

@@ -15,7 +15,7 @@ final class CityLookState {
     var look: CityLook?
 }
 
-// The card at the top of Home: "Lisbon: 5 areas to avoid at night" and the way back to the normal map.
+// The card over Home's bar: "Lisbon: 5 areas to avoid at night" and the way back to the normal map.
 struct CityLookCard: View {
     var look: CityLook
     var onBack: () -> Void
@@ -33,8 +33,7 @@ struct CityLookCard: View {
             .buttonStyle(.plain)
         }
         .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 10)
-        .background(BeaconColors.surface).clipShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .pictureBox(BeaconRadius.card)
     }
 }
 
