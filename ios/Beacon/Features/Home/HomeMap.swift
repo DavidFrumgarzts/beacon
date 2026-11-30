@@ -16,6 +16,7 @@ struct HomeMap: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var tapped: MapFeature?   // Apple's place under her finger; handled and cleared at once
     @State private var followed = false
+    @EnvironmentObject private var location: LocationService // the compass, for the arrow
     @EnvironmentObject private var city: CityService   // Any city: researched areas, police data, the safe walk
 
     var body: some View {
@@ -45,7 +46,7 @@ struct HomeMap: View {
                 }
             }
             if let you {
-                Annotation("You", coordinate: CLLocationCoordinate2D(latitude: you.lat, longitude: you.lng)) { YouDot().accessibilityLabel("Your location") }
+                Annotation("You", coordinate: CLLocationCoordinate2D(latitude: you.lat, longitude: you.lng)) { YouArrow(heading: location.heading).accessibilityLabel("Your location") }
             }
         }
         .mapStyle(.standard(pointsOfInterest: .all))
@@ -129,12 +130,29 @@ struct PlaceBadge: View {
     }
 }
 
-private struct YouDot: View {
+// You on the map: a green circle with a white arrow that points where the phone points (up until the compass
+// answers), as on the website and in a maps app. Never a plain dot.
+private struct YouArrow: View {
+    var heading: Double?
     var body: some View {
         ZStack {
-            Circle().fill(BeaconColors.green.opacity(0.2)).frame(width: 34, height: 34)
-            Circle().fill(.white).frame(width: 20, height: 20)
-            Circle().fill(BeaconColors.green).frame(width: 14, height: 14)
+            Circle().fill(BeaconColors.green).frame(width: 34, height: 34)
+                .overlay(Circle().stroke(.white, lineWidth: 2))
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+            ArrowShape().stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineJoin: .round))
+                .frame(width: 34, height: 34)
+                .rotationEffect(.degrees(heading ?? 0))
+                .animation(.linear(duration: 0.2), value: heading)
         }
+    }
+}
+// The website's arrow path (34 x 34): tip at the top, a notch at the back.
+private struct ArrowShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let k = rect.width / 34
+        var p = Path()
+        p.move(to: CGPoint(x: 17 * k, y: 8.5 * k)); p.addLine(to: CGPoint(x: 24 * k, y: 25 * k))
+        p.addLine(to: CGPoint(x: 17 * k, y: 21 * k)); p.addLine(to: CGPoint(x: 10 * k, y: 25 * k)); p.closeSubpath()
+        return p
     }
 }

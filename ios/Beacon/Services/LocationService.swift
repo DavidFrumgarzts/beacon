@@ -8,6 +8,9 @@ import Foundation
 final class LocationService: NSObject, ObservableObject {
     @Published private(set) var lastFix: LocationFix?
     @Published private(set) var status: CLAuthorizationStatus = .notDetermined
+    // Which way the phone points, in degrees from north (the compass). nil until the phone says, or where there
+    // is no compass (the simulator): the arrow on the map then points up.
+    @Published private(set) var heading: Double?
     var onFix: ((LocationFix) -> Void)?
 
     private let manager = CLLocationManager()
@@ -28,12 +31,18 @@ final class LocationService: NSObject, ObservableObject {
         users.insert(user)
         // An SOS wants every move; the map is fine with a fix every 10 m.
         manager.distanceFilter = users.contains("sos") ? kCLDistanceFilterNone : 10
-        if allowed { manager.startUpdatingLocation() }
+        if allowed { manager.startUpdatingLocation(); startCompass() }
+    }
+
+    private func startCompass() {
+        guard CLLocationManager.headingAvailable() else { return }
+        manager.headingFilter = 3 // degrees: enough for the arrow to turn smoothly without redrawing all the time
+        manager.startUpdatingHeading()
     }
 
     func stop(for user: String) {
         users.remove(user)
-        if users.isEmpty { manager.stopUpdatingLocation() } else { start(for: users.first!) }
+        if users.isEmpty { manager.stopUpdatingLocation(); manager.stopUpdatingHeading() } else { start(for: users.first!) }
     }
 }
 
@@ -53,8 +62,14 @@ extension LocationService: CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.status = status
-            if self.allowed, !self.users.isEmpty { self.manager.startUpdatingLocation() }
+            if self.allowed, !self.users.isEmpty { self.manager.startUpdatingLocation(); self.startCompass() }
         }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        let degrees = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        guard newHeading.headingAccuracy >= 0 else { return } // the compass can't tell right now
+        Task { @MainActor in self.heading = degrees }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
