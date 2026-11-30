@@ -2,10 +2,9 @@ import { describe, it, expect } from "vitest";
 import { STEPS, nextStep, skipTo } from "../js/onboarding.js";
 
 describe("onboarding order", () => {
-  it("starts with the picture intro, then asks for one thing per screen, ending on the city getting ready", () => {
-    expect(STEPS).toEqual(["intro", "where", "people", "scan", "trip", "ready"]);
-    expect(nextStep("intro", { contacts: 0 })).toBe("where");
-    expect(nextStep("where", { contacts: 0 })).toBe("people");
+  it("starts with the picture intro (which asks for location itself), then her people, ending on the city getting ready", () => {
+    expect(STEPS).toEqual(["intro", "people", "scan", "trip", "ready"]);
+    expect(nextStep("intro", { contacts: 0 })).toBe("people");
     expect(nextStep("ready", { contacts: 1 })).toBeNull();
   });
   it("offers the booking check near the end, after the scam check and before the city gets ready", () => {
@@ -19,7 +18,6 @@ describe("onboarding order", () => {
   });
   it("Skip jumps to the trusted-people step, and after it to the next screen", () => {
     expect(skipTo("intro")).toBe("people");
-    expect(skipTo("where")).toBe("people");
     expect(skipTo("scan")).toBe("trip");
   });
 });
