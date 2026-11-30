@@ -53,8 +53,7 @@ class QuickWalkTest {
     @Test fun theQuickWalkSaysOnlyWhatWasChecked() {
         val route = QuickWalk.read("""{"code":"Ok","routes":[{"geometry":{"coordinates":[[-87.635,41.896],[-87.63,41.892]]},"distance":2912.4}]}""".byteInputStream())!!
         val walk = WalkWay(FoundPlace("Navy Pier", GeoPoint(41.892, -87.63)), route, null, quick = true)
-        assertEquals("2.9 km · 36 min. No areas to avoid on the way.", WalkTo.text(walk))
-        assertFalse(walk.showShortest) // one line, so no "Blue: … Grey dashes: …"
-        assertEquals("Walk to Navy Pier", WalkTo.cardTitle(walk))
+        assertEquals("2.9 km · 36 min", WalkTo.text(walk)) // no promise that the way is safe
+        assertFalse(walk.showShortest)
     }
 }

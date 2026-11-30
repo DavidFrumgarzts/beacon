@@ -1,6 +1,7 @@
 package app.homeward.features.walkroute
 
 import android.util.Log
+import app.homeward.app.AppServices
 import app.homeward.device.GeoPoint
 import app.homeward.device.MapSearch
 import app.homeward.features.osmplaces.OsmPlacesFetcher
@@ -11,19 +12,21 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-// NO AI, needs a connection: finds the place she typed into Ask Beacon (or tapped on Home's map) and works out the walk there.
+// NO AI: finds the place she typed into Ask Beacon (or tapped on Home's map) and works out the walk there.
 // 1. The place: OpenStreetMap's search (Nominatim, device/MapSearch.kt), near where she is. The words she typed and
 //    the box around her are sent.
 // 2. The quick walk: OpenStreetMap's routing server (QuickWalk, about a second). Where she is and the place are sent.
 //    Used as it is when its line touches no red area of the saved pack (checked on the phone).
-// 3. Otherwise (it touches one, or the server gave no route): the streets between her and the place from
+// 3. Otherwise (it touches one, the server gave no route, or there is no connection): the streets saved on the phone
+//    (SavedStreets), with no connection needed, and the route worked out on the phone (WalkRouter).
+// 4. Where none are saved: the streets between her and the place from
 //    OpenStreetMap (Overpass, osmplaces/OsmPlacesFetcher.kt; only the box is sent), and the route worked out on the
 //    phone (WalkRouter), around the red areas. This takes 20-40 seconds.
 // The result is kept only while the app is open, for Home's map. Never throws.
 object WalkToFinder {
     private const val TAG = "WalkToFinder"
 
-    // The last walk Ask Beacon worked out, for Home's map.
+    // The last walk worked out. CurrentWalk holds the one on the map.
     var last: WalkWay? = null
         private set
 
@@ -50,18 +53,25 @@ object WalkToFinder {
 
     // Works out the walk and keeps it for the map. Returns null when it worked, or the sentence to say when it didn't.
     suspend fun route(from: GeoPoint, place: FoundPlace, pack: SafetyPack): String? = withContext(Dispatchers.Default) {
-        val avoid = (pack.zones + app.homeward.app.AppServices.hereAreas.zonesNear(from)).filter { it.level == ZoneLevel.Avoid }.map { it.polygon }
-        val quick = withContext(Dispatchers.IO) { quickWalk(from, place.at) }
-        if (quick != null && !QuickWalk.touches(quick.path, avoid)) {
-            last = WalkWay(place, quick, null, quick = true)
-            return@withContext null
-        }
+        val avoid = (pack.zones + AppServices.hereAreas.zonesNear(from)).filter { it.level == ZoneLevel.Avoid }.map { it.polygon }
+        // The server's walk, only when the whole line touches no area, from her to the place: its own line stops at
+        // the nearest street.
+        suspend fun quick(): WalkWay? = withContext(Dispatchers.IO) { quickWalk(from, place.at) }
+            ?.takeIf { !QuickWalk.touches(WalkTo.line(from, it.path, place), avoid) }
+            ?.let { WalkWay(place, it, null, quick = true, from = from) }
+        fun around(found: Pair<WalkRoute, WalkRoute?>) = WalkWay(place, found.first, found.second, from = from)
+
+        val online = AppServices.network.hasInternet() // only a hint: "offline" can be wrong, so the network is still tried
+        val way = (if (online) quick() else null)
+            ?: AppServices.streets.walk(from, place.at, avoid)?.let { around(it) }
+            ?: if (online) null else quick()
+        if (way != null) { last = way; return@withContext null }
         val ways = withContext(Dispatchers.IO) { OsmPlacesFetcher.ask(WalkRouter.query(WalkRouter.box(from, place.at))) { WalkRouter.read(it) } }
-            ?: return@withContext WalkTo.SERVERS_BUSY
+            ?: return@withContext WalkTo.noStreets(online)
         val found = runCatching {
             WalkRouter.between(WalkRouter.graph(ways, avoid), from, place.at)
         }.onFailure { Log.w(TAG, "Route failed: ${it.message}") }.getOrNull() ?: return@withContext WalkTo.noRoute(place)
-        last = WalkWay(place, found.first, found.second)
+        last = around(found)
         null
     }
 

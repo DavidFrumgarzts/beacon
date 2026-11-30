@@ -42,10 +42,12 @@ import androidx.compose.ui.unit.dp
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.app.AppServices
+import app.homeward.device.GeoPoint
 import app.homeward.device.Speaker
 import app.homeward.features.cityareas.CityAreaLookup
 import app.homeward.features.cityareas.CityAreas
 import app.homeward.features.scancheck.RecommendedPlace
+import app.homeward.features.walkroute.FoundPlace
 import app.homeward.features.walkroute.WalkTo
 import app.homeward.features.walkroute.WalkToFinder
 import java.util.Calendar
@@ -97,10 +99,16 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
             suspend fun goTo(dest: String, quiet: Boolean): Boolean {
                 suspend fun sayNo(reply: String): Boolean { if (!quiet) say(reply); return !quiet }
                 val here = AppServices.location.lastKnown() ?: return sayNo(WalkTo.NO_LOCATION)
-                if (!AppServices.network.hasInternet()) return sayNo(WalkTo.NO_CONNECTION)
+                // Offline, only the saved places have names. That's a hint, so a name that isn't saved is still looked up.
+                val online = AppServices.network.hasInternet()
                 if (!quiet) lookingUp = WalkTo.finding(dest)
                 val pack = AppServices.packStore.load()
-                val found = WalkToFinder.place(dest, here, pack.city, quiet) ?: return sayNo(WalkTo.notFound(dest))
+                fun saved() = WalkTo.savedMatch(dest, listOfNotNull(AppServices.stay.place.value?.let { FoundPlace(it.name, it.at) }) +
+                    AppServices.packHere().safePlaces.map { FoundPlace(it.name, GeoPoint(it.lat, it.lng)) })
+                var place = if (online) null else saved()
+                if (place == null && (online || !quiet)) place = WalkToFinder.place(dest, here, pack.city, quiet)
+                if (place == null && online && !quiet) place = saved() // connected, but the lookup didn't answer
+                val found = place ?: return sayNo(if (online) WalkTo.notFound(dest) else WalkTo.OFFLINE)
                 val far = here.metersTo(found.at).toInt()
                 if (far > WalkTo.MAX_WALK_M) return sayNo(WalkTo.tooFar(found, far))
                 lookingUp = WalkTo.workingOut(found)

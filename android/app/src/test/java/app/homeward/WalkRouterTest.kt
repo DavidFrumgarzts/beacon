@@ -4,6 +4,7 @@ import app.homeward.device.GeoPoint
 import app.homeward.features.walkroute.FoundPlace
 import app.homeward.features.walkroute.StreetPoint
 import app.homeward.features.walkroute.StreetWay
+import app.homeward.features.walkroute.WalkRoute
 import app.homeward.features.walkroute.WalkRouter
 import app.homeward.features.walkroute.WalkTo
 import app.homeward.features.walkroute.WalkWay
@@ -30,10 +31,10 @@ class WalkRouterTest {
         assertEquals(listOf(a, c), listOf(safe.path.first(), safe.path.last()))
         assertTrue(fastest!!.metres in 221..223)
         assertEquals(fastest.metres, fastest.dangerMetres)
-        val walk = WalkWay(place, safe, fastest)
+        val walk = WalkWay(place.copy(at = c), safe, fastest, from = a)
         assertTrue(walk.showShortest)
-        assertEquals("Walk to Navy Pier", WalkTo.cardTitle(walk))
-        assertEquals("${safe.metres} m · 6 min on busy, lit streets. 3 min longer than the fastest way, and it stays on busier streets. It goes around the areas to avoid.", WalkTo.text(walk))
+        assertEquals("${safe.metres} m · 6 min", WalkTo.text(walk)) // nothing about safe or lit streets
+        assertEquals(emptyList<String>(), WalkTo.warnings(walk, red))
     }
 
     @Test fun withNoRedAreaTheTwoWaysAreTheSameAndOnlyOneIsShown() {
@@ -41,14 +42,28 @@ class WalkRouterTest {
         assertEquals(fastest!!.metres, safe.metres)
         val walk = WalkWay(place, safe, fastest)
         assertFalse(walk.showShortest)
-        assertEquals("${safe.metres} m · 3 min on busy, lit streets.", WalkTo.text(walk))
+        assertEquals("${safe.metres} m · 3 min", WalkTo.text(walk))
     }
 
     @Test fun saysSoWhenThereIsNoWayAroundARedArea() {
         val (safe, fastest) = WalkRouter.between(WalkRouter.graph(listOf(straight), red), a, c)!!
         assertTrue(safe.dangerMetres > 200)
-        assertEquals("${safe.metres} m · 3 min. There's no way around it: this route goes through an area to avoid for ${safe.dangerMetres} m. Stay on the main road and keep your phone ready.",
-            WalkTo.text(WalkWay(place, safe, fastest)))
+        val walk = WalkWay(place.copy(at = c), safe, fastest, from = a)
+        assertEquals("${safe.metres} m · 3 min", WalkTo.text(walk))
+        assertEquals(listOf("No way around it: ${safe.dangerMetres} m through an area to avoid."), WalkTo.warnings(walk, red))
+    }
+
+    // The streets stop outside the area; only the last bit to the place, or the first from where she is, goes in.
+    @Test fun warnsAboutTheEndsOfTheWalkToo() {
+        val street = WalkRoute(listOf(GeoPoint(0.0, 0.0), GeoPoint(0.0, 0.001)), 111, 1, 0)
+        val area = listOf(listOf(listOf(-0.001, 0.0015), listOf(-0.001, 0.003), listOf(0.001, 0.003), listOf(0.001, 0.0015)))
+        val into = WalkWay(FoundPlace("Navy Pier", GeoPoint(0.0, 0.002)), street, null, quick = true, from = GeoPoint(0.0, -0.0001))
+        assertEquals(listOf("This route goes through an area to avoid.", "Navy Pier itself is inside an area to avoid."), WalkTo.warnings(into, area))
+        val outOf = WalkWay(FoundPlace("Navy Pier", GeoPoint(0.0, -0.001)), street, null, quick = true, from = GeoPoint(0.0, 0.002))
+        assertEquals(listOf("This route goes through an area to avoid."), WalkTo.warnings(outOf, area))
+        // An area found only after the route was worked out counts the moment it is known.
+        assertEquals(emptyList<String>(), WalkTo.warnings(into, emptyList()))
+        assertEquals("80 m · 1 min", WalkTo.text(80, 0)) // never "0 min"
     }
 
     @Test fun anAddressOnABitOfPathJoinedToNothingStillGetsARoute() {

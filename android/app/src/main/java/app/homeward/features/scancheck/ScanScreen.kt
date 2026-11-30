@@ -27,10 +27,14 @@ import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.design.components.PrimaryButton
 import app.homeward.design.components.LinkButton
+import app.homeward.design.components.WithDetails
 import app.homeward.features.contacts.BackTitle
 import app.homeward.features.safetypack.DemoBucharestPack
 import java.io.File
 import kotlinx.coroutines.launch
+
+// What to photograph. A description (WithDetails): here beside "Take a photo", and beside "Scan" in More.
+const val SCAN_ABOUT = "Take a photo of the exchange board, taxi meter, ticket or price."
 
 private enum class Step { Start, AskCloud, Reading, Confirm, Verdict }
 
@@ -76,8 +80,7 @@ fun ScanScreen(onBack: () -> Unit, onShowPlace: (String) -> Unit) {
         BackTitle("Is this legit?", onBack)
         when (step) {
             Step.Start -> {
-                Text("Take a photo of the exchange board, taxi meter, ticket or price.", style = HomewardType.Body)
-                PrimaryButton("Take a photo", Modifier.fillMaxWidth()) { camera.launch(uri) }
+                WithDetails("the photo", SCAN_ABOUT) { PrimaryButton("Take a photo", Modifier.fillMaxWidth()) { camera.launch(uri) } }
                 LinkButton("Type it instead", color = HomewardColors.Primary) { step = Step.Confirm }
             }
             Step.AskCloud -> {

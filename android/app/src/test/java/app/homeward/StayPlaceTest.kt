@@ -43,7 +43,9 @@ class StayPlaceTest {
     }
 
     @Test fun theLineForEachResult() {
-        assertEquals("Saved. Beacon will use it as the place you are staying.", StayResult.Saved.message)
+        assertEquals("Saved.", StayResult.Saved.message)
+        assertEquals("Beacon will use it as the place you are staying.", StayResult.Saved.about)
+        StayResult.entries.filter { it != StayResult.Saved }.forEach { assertEquals(null, it.about) } // errors are always in view
         assertEquals("Beacon couldn't find that address on the map. Try adding the city and country.", StayResult.NotFound.message)
         assertEquals("Beacon needs a connection once to find the address.", StayResult.NoConnection.message)
         assertTrue(StayResult.NotSaved.message.isNotBlank())

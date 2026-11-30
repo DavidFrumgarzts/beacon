@@ -34,5 +34,7 @@ class HomewardApplication : Application() {
         val sendWaiting = { AppServices.incidentSync.signIn(); AppServices.flushAlerts() }
         ConnectivityWatcher(this).start { sendWaiting() }
         sendWaiting()
+        AppServices.keepSendingAlerts()
+        AppServices.familyWatch // follows the walk on the map from now on
     }
 }

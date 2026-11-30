@@ -1,6 +1,7 @@
 // What Beacon adds on top of the street map: areas to avoid, the saved route (and the fastest one, dashed),
 // her hotel, and after 9 p.m. blinking yellow rings on nearby places open 24 hours. Leaflet only, no network.
 import { nightRings } from "../../js/trip.js";
+import { withDetails } from "../../js/details.js";
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -30,10 +31,15 @@ export function drawAreas(map, areas) {
     map.on("zoomend", far); map.whenReady(far);
   }
   const group = L.layerGroup().addTo(map);
-  for (const a of areas) {
-    const tip = `<b>${esc(a.name)}</b>${a.why ? `<br>${esc(a.why)}` : ""}<br><span class="zone-src">${esc(a.origin === "Police data" ? `Police data, ${a.period || "last 12 months"}` : a.origin)}${
-      /^https:\/\//.test(a.source || "") ? ` · <a href="${esc(a.source)}" target="_blank" rel="noopener">Source</a>` : ""}${
-      (a.sources || []).map((s) => ` · <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site)}</a>`).join("")}</span>`;
+  areas.forEach((a, i) => {
+    // Why, and what kind of information it is, always show. The links to the sources open under that line (when there
+    // is no "why" they show too).
+    const links = [/^https:\/\//.test(a.source || "") && { url: a.source, site: "Source" }, ...(a.sources || [])].filter(Boolean)
+      .map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.site)}</a>`);
+    const origin = `<span class="zone-src">${esc(a.origin === "Police data" ? `Police data, ${a.period || "last 12 months"}` : a.origin)}`;
+    const tip = `<b>${esc(a.name)}</b>${a.why ? `<br>${esc(a.why)}${links.length
+      ? withDetails({ id: `zone-links-${i}`, about: "the sources", tapRow: true, open: false, row: `${origin}</span>`, details: `<div class="zone-src zone-links">${links.join("")}</div>` })
+      : `<br>${origin}</span>`}` : `<br>${origin}${links.map((l) => ` · ${l}`).join("")}</span>`}`;
     // Police zones are one square per busy cell: filled as one shape (nonzero), see-through as a whole (live.css),
     // so where squares meet there's no seam.
     const rings = a.rings || [a.ring];
@@ -42,6 +48,6 @@ export function drawAreas(map, areas) {
     const pts = rings.flat(), topPt = pts.reduce((t, p) => (p[0] > t[0] ? p : t), pts[0]);
     const mid = rings.filter((r) => r.some((p) => p[0] === topPt[0])).flat(), lng = mid.reduce((s, p) => s + p[1], 0) / mid.length;
     L.marker([topPt[0], lng], { icon: L.divIcon({ className: "zone-pin", html: `<span class="zone-label">${esc(a.name)}</span>`, iconSize: [0, 0], iconAnchor: [0, -6] }), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(group);
-  }
+  });
   return group;
 }

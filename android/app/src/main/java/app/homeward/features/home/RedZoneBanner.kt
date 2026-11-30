@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.homeward.design.components.picturePress
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
@@ -35,7 +36,7 @@ fun RedZoneBanner(zone: SafetyZone, meters: Int, onClick: () -> Unit, modifier: 
         }
         Column(Modifier.weight(1f)) {
             Text(if (meters == 0) "You're in a red zone" else "Red zone in $meters m", style = HomewardType.Label)
-            Text("${zone.name} · empty at night", style = HomewardType.Small, maxLines = 1)
+            Text("${zone.name} · risky from ${NearbyFeed.clock(zone.riskyFromHour)} to ${NearbyFeed.clock(zone.riskyToHour)}", style = HomewardType.Small, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = HomewardColors.TextMuted)
     }

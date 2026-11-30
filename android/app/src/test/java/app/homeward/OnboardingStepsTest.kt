@@ -28,7 +28,8 @@ class OnboardingStepsTest {
     @Test fun whereAreYouStayingSaysOnlyWhatTheAppDoes() {
         assertEquals("Where are\nyou staying?", OnboardingSteps.STAY_TITLE)
         assertEquals("Street and number, city, country", OnboardingSteps.STAY_PLACEHOLDER)
-        assertEquals("Saved. Beacon will use it as the place you are staying.", StayResult.Saved.message)
+        assertEquals("Saved.", StayResult.Saved.message)
+        assertEquals("Beacon will use it as the place you are staying.", StayResult.Saved.about)
         for (word in listOf("hospital", "email", "way back")) StayResult.entries.forEach { assertFalse(word, it.message.contains(word, ignoreCase = true)) }
     }
 

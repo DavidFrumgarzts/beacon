@@ -48,6 +48,14 @@ describe("late on a walk", () => {
     expect(routeIsLate(r, null, due)).toBe(true); // also when the GPS is lost
     expect(routeIsLate(r, mid, due + MIN)).toBe(false);
   });
+  it("a rough position can't say she arrived", () => {
+    const r = route();
+    routeIsLate(r, mid, T + MIN); routeIsLate(r, to, T + 9 * MIN, 101);
+    expect(routeIsLate(r, mid, due + MIN, 10)).toBe(true);
+    const there = route();
+    routeIsLate(there, mid, T + MIN); routeIsLate(there, to, T + 9 * MIN, 100);
+    expect(routeIsLate(there, mid, due + MIN)).toBe(false);
+  });
   it("not when she arrived, and not with no route", () => {
     const r = route();
     routeIsLate(r, mid, T + MIN); routeIsLate(r, to, T + 9 * MIN);

@@ -103,6 +103,23 @@ export function nearestNode(g, p) {
   return { i: best, m: bd };
 }
 
+// Returns p => the nearest point to p on the biggest connected set of streets in g (or null if g is empty).
+export function onMainStreets(g) {
+  const comp = new Int32Array(g.nodes.length).fill(-1);
+  let main = -1, mainSize = 0;
+  for (let i = 0; i < g.nodes.length; i++) {
+    if (comp[i] >= 0 || !g.adj[i].length) continue;
+    let size = 0; const stack = [i]; comp[i] = i;
+    while (stack.length) { const v = stack.pop(); size++; for (const e of g.adj[v]) if (comp[e[0]] < 0) { comp[e[0]] = i; stack.push(e[0]); } }
+    if (size > mainSize) { mainSize = size; main = i; }
+  }
+  return (p) => {
+    let best = null, bd = Infinity;
+    for (let i = 0; i < g.nodes.length; i++) { if (comp[i] !== main) continue; const d = Math.hypot(g.nodes[i][0] - p[0], (g.nodes[i][1] - p[1]) * Math.cos((p[0] * Math.PI) / 180)); if (d < bd) { bd = d; best = g.nodes[i]; } }
+    return best;
+  };
+}
+
 // Binary-heap Dijkstra. mode "fastest" = plain metres; "safe" = metres x safety factor x 25 inside areas to avoid.
 export function route(g, from, to, mode = "safe") {
   const s = nearestNode(g, from).i, t = nearestNode(g, to).i;
