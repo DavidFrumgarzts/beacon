@@ -14,7 +14,7 @@ extension IncidentEngine {
         self.sentence = sentence
         let fix = state.lastFix ?? location.lastFix
         return IncidentMessages.alert(profile: store.profile, sentence: sentence, fix: fix, fixTime: fix.map { Clock.timeText($0.takenAtMillis) },
-                                      police: help.police, familyLink: sync.familyLink)
+                                      police: help.police, familyLink: sync.linkForText)
     }
 
     func composeLatest() -> String {
@@ -46,7 +46,7 @@ extension IncidentEngine {
         case .sendAutoAlert:
             let fix = state.lastFix
             let text = IncidentMessages.autoAlert(profile: profile, checkTime: Clock.timeText(Clock.nowMillis), fix: fix, fixTime: fix.map { Clock.timeText($0.takenAtMillis) },
-                                                  reasons: state.input?.triggerReasons ?? [], police: help.police, familyLink: sync.familyLink)
+                                                  reasons: state.input?.triggerReasons ?? [], police: help.police, familyLink: sync.linkForText)
             dispatch(.messageWritten(forDescription: state.description, message: text, ranOnDevice: nil)) // so the screen shows what was sent
             saveStart(self.state, profile)
             openMessages(.alert, body: text)
