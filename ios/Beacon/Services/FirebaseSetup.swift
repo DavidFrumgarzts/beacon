@@ -71,6 +71,13 @@ enum FirebaseSetup {
 
     static var uid: String? { started ? Auth.auth().currentUser?.uid : nil }
 
+    // The sign-in at launch may still be running (or failed while offline): try again and wait up to 10 s.
+    static func waitForSignIn() async {
+        guard started else { return }
+        signIn()
+        for _ in 0..<20 where uid == nil { try? await Task.sleep(nanoseconds: 500_000_000) }
+    }
+
     #if DEBUG
     private static func printDebugTokenOnce() {
         let key = "appCheckDebugTokenPrinted"

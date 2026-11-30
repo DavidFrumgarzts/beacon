@@ -104,7 +104,11 @@ final class CityService: ObservableObject {
 
     // Called with every GPS fix while Home is open. Does real work only after she has moved 300 m.
     func arrive(at here: GeoPoint, online: Bool) {
-        if let last = lastArrive, last.meters(to: here) < 300 { return }
+        if let last = lastArrive, last.meters(to: here) < 300 {
+            // Same spot: only the areas to avoid are asked again, once their hour of waiting after a failed try is over.
+            if online, !researching { Task { await research() } }
+            return
+        }
         refreshPoliceSaved(near: [here])
         guard online else { return } // tried again on the next fix once there is signal
         lastArrive = here
@@ -117,6 +121,24 @@ final class CityService: ObservableObject {
             if !haveCity || !havePlaces { try? await Task.sleep(nanoseconds: 60_000_000_000); if lastArrive == here { lastArrive = nil } }
         }
     }
+
+    // The address she saved in setup ("Where are you staying?" or a pasted booking): its city's areas to avoid
+    // are asked for once and saved, so they are there when she arrives, signal or not. Where she is now (GPS)
+    // stays in charge of the map, the places to get help and the police data (arrive(at:)).
+    func scanStay(here: GeoPoint?, online: Bool) {
+        guard online, let stay = BookingStore.saved, !stay.sample, stay.at.count == 2 else { return }
+        let at = stay.hotelPoint
+        if let done = stayScanned, done.meters(to: at) < 300 { return }
+        stayScanned = at
+        Task {
+            var found = await fetch.reverse(at)
+            if found?["country_code"] == nil { found = await fetch.reverseApple(at) }
+            guard let address = found, let country = address["country"] else { stayScanned = nil; return }
+            let name = CityPlaces.cityName(address: address, at: at)
+            if !name.isEmpty { await research(name: name, country: country) }
+        }
+    }
+    private var stayScanned: GeoPoint?
 
     private func updateCity(_ here: GeoPoint) async -> Bool {
         if !city.name.isEmpty, !city.countryCode.isEmpty, let at = city.at, let lat = at["lat"], let lng = at["lng"], GeoPoint(lat: lat, lng: lng).meters(to: here) < CityPlaces.sameCityMeters { return true }
@@ -145,8 +167,9 @@ final class CityService: ObservableObject {
     }
 
     // Once per city every 14 days: the areas to avoid at night, from the researchAreas Cloud Function.
-    func research() async {
-        let name = city.name, country = city.country
+    func research() async { await research(name: city.name, country: city.country) }
+
+    private func research(name: String, country: String) async {
         guard !name.isEmpty, !country.isEmpty, !researchingCities.contains(name) else { return }
         let key = AreaResearch.key(name), now = Date().timeIntervalSince1970 * 1000
         let was = Self.read(AreaResearch.Saved.self, key)

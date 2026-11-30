@@ -123,11 +123,20 @@ struct CityFetch: Sendable {
     // without GoogleService-Info.plist it returns nil and Beacon uses what it saved (or nothing).
     @MainActor
     func researchAreas(city: String, country: String) async -> Researched? {
-        guard FirebaseSetup.started, FirebaseSetup.uid != nil else { return nil }
+        guard FirebaseSetup.started else { SyncLog.note("researchAreas: Firebase is off"); return nil }
+        if FirebaseSetup.uid == nil { await FirebaseSetup.waitForSignIn() }
+        guard FirebaseSetup.uid != nil else { SyncLog.note("researchAreas: not signed in"); return nil }
         let callable = Functions.functions(region: "us-central1").httpsCallable("researchAreas")
         callable.timeoutInterval = 200
-        guard let result = try? await callable.call(["city": city, "country": country]),
-              let data = result.data as? [String: Any], let raw = data["areas"] as? [[String: Any]] else { return nil }
-        return Researched(areas: AvoidArea.researched(raw), partial: data["partial"] as? Bool ?? false)
+        SyncLog.note("researchAreas: asking for \(city), \(country)")
+        do {
+            let result = try await callable.call(["city": city, "country": country])
+            guard let data = result.data as? [String: Any], let raw = data["areas"] as? [[String: Any]] else { SyncLog.note("researchAreas: odd answer"); return nil }
+            SyncLog.note("researchAreas: \(raw.count) areas for \(city)")
+            return Researched(areas: AvoidArea.researched(raw), partial: data["partial"] as? Bool ?? false)
+        } catch {
+            SyncLog.note("researchAreas failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 }

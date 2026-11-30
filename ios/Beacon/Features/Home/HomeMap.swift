@@ -31,7 +31,7 @@ struct HomeMap: View {
                     Button { city.selected = AvoidArea(zone: zone) } label: { ZonePill(zone: zone) }.buttonStyle(.plain).accessibilityHint("Shows why")
                 }
             }
-            CityMapLayer(researched: city.researchedNow(hour: Clock.hour), police: city.policeShown(here: you), walk: city.walk) { city.selected = $0 }
+            CityMapLayer(researched: city.researched, police: city.policeShown(here: you), walk: city.walk) { city.selected = $0 }
             ForEach(Array(helpPlaces.enumerated()), id: \.offset) { _, place in
                 Annotation(place.name, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng)) {
                     Button { onPlace(place.name, place.point) } label: { PlaceBadge(kind: place.kind, size: 28) }
