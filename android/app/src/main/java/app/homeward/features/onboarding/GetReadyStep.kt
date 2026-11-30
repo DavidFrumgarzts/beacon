@@ -25,7 +25,7 @@ import app.homeward.features.safetypack.SafetyPack
 import app.homeward.features.safetypack.ZoneLevel
 import kotlinx.coroutines.launch
 
-// Setup step 4 (Figma "06 Ready offline"): while on wifi, get everything needed offline: red zones and the
+// Setup step 3 (Figma "06 Ready offline"): while on wifi, get everything needed offline: red zones and the
 // safety pack (cloud AI), real places to get help (OpenStreetMap) and the AI model for the phone.
 // Shows live status. The button works any time; the rest keeps going in the background.
 @Composable

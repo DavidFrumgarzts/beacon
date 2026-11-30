@@ -230,13 +230,17 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .intro-shape.tri { width: 64px; height: 58px; right: 14%; top: 8%; clip-path: polygon(50% 100%, 0 0, 100% 12%); }
 .intro-shape.arc { width: 150px; height: 150px; right: -34px; bottom: 6%; border-radius: 50%; background: none; border: 21px solid var(--shape); clip-path: inset(0 0 52% 0); }
 .intro-shape.blob { width: 96px; height: 96px; left: -34px; bottom: 16%; border-radius: 50%; opacity: .7; }
-.intro-page:nth-child(even) .intro-shape.tri { right: auto; left: 12%; top: 12%; transform: rotate(40deg); }
-.intro-page:nth-child(even) .intro-shape.arc { right: auto; left: -30px; bottom: auto; top: 4%; clip-path: inset(48% 0 0 0); }
+.intro-page:nth-child(even) .intro-shape.tri { right: 13%; top: 20%; transform: rotate(-18deg); }
+.intro-page:nth-child(even) .intro-shape.arc { right: auto; left: -52px; bottom: auto; top: 2%; clip-path: inset(48% 0 0 0); }
 .intro-page:nth-child(even) .intro-shape.blob { left: auto; right: -30px; }
 .intro-dot { border-radius: 50%; background: var(--ink); }
 .intro-dot.a { width: 12px; height: 12px; left: 16%; top: 14%; }
 .intro-dot.b { width: 9px; height: 9px; right: 12%; top: 46%; }
 .intro-dot.c { width: 7px; height: 7px; left: 10%; top: 52%; }
+/* Every second screen: the shapes sit apart (half ring top left, triangle to the right, dots clear of both). */
+.intro-page:nth-child(even) .intro-dot.a { left: 46%; top: 7%; }
+.intro-page:nth-child(even) .intro-dot.b { right: 9%; top: 52%; }
+.intro-page:nth-child(even) .intro-dot.c { left: 8%; top: 58%; }
 .intro-text h1 { font: 700 32px/38px var(--display); letter-spacing: -.4px; margin: 0 0 14px; text-wrap: balance; }
 .intro-text p { color: var(--muted); font-size: 15px; line-height: 22px; max-width: 320px; min-height: 66px; }
 .intro-foot { position: absolute; left: 28px; right: 28px; bottom: 40px; display: flex; justify-content: space-between; align-items: center; }

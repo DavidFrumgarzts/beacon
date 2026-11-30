@@ -11,7 +11,7 @@ import app.homeward.navigation.AppNavGraph
 import kotlinx.coroutines.launch
 
 // The app's only Activity. Starts the on-device model download and pack update (returning users;
-// first launch does this in onboarding), then shows the screens. Permissions are asked in onboarding step 3.
+// first launch does this in onboarding), then shows the screens. Permissions are asked in onboarding.
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -18,8 +18,13 @@ enum BeaconColors {
     static let yellow = Color(hex: 0xE0A10F)       // "careful" zones
     static let amber = Color(hex: 0xE07A2B)        // warm accent icon color
     static let amberTint = Color(hex: 0xFFEBDA)
+    // One step deeper than the tints: the flat shapes behind the intro's pictures (the tints are its backgrounds).
+    static let primaryShape = Color(hex: 0xC9D8FF)
+    static let amberShape = Color(hex: 0xFFD5AE)
+    static let greenShape = Color(hex: 0xBFE6D2)
+    static let redShape = Color(hex: 0xF9C6C6)     // ONLY on the intro's SOS screen
 
-    // Night colors: only for the picture on the Welcome step.
+    // Night colors: the dark Home Screen widgets.
     static let night = Color(hex: 0x0A1630)
     static let nightLine = Color(hex: 0x22396B)
 

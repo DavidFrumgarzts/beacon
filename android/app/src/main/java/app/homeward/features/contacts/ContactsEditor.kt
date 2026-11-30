@@ -22,7 +22,7 @@ import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.design.components.WhiteCard
 
-// The list + "add person" form, shared by the Contacts screen and onboarding step 2.
+// The list + "add person" form, shared by the Contacts screen and onboarding.
 // Saves on every change. `onChange` reports the new count so onboarding can enable "Continue".
 @Composable
 fun ContactsEditor(onChange: (Int) -> Unit = {}) {
