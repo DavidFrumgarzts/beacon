@@ -209,7 +209,8 @@ private struct VerdictCard: View {
                     Circle().fill(dot).frame(width: 12, height: 12).accessibilityHidden(true)
                     Text(title).style(.title).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
-                    InferenceBadge(ranOnDevice: ranOnDevice, noAiLabel: "No AI: saved rules")
+                    InferenceBadge(ranOnDevice: ranOnDevice, noAiLabel: "Saved rules")
+                        .fixedSize()
                 }
                 if let w = verdict.warning {
                     Text("Looks like: \(w.title)").style(.heading).fixedSize(horizontal: false, vertical: true)
@@ -229,7 +230,7 @@ private struct VerdictCard: View {
     }
 
     private func labeled(_ label: String, _ text: String) -> some View {
-        (Text(label + " ").bold() + Text(text)).style(.body).fixedSize(horizontal: false, vertical: true)
+        (Text(label + " ").font(TextLook.label.font) + Text(text)).style(.body).fixedSize(horizontal: false, vertical: true)
     }
 }
 
