@@ -139,7 +139,6 @@ struct RouteCard: View {
                 if !walk.note.isEmpty { Text(walk.note).style(.small, color: BeaconColors.text).fixedSize(horizontal: false, vertical: true) }
                 if !walk.shortest.isEmpty { Text(Destination.linesKey).style(.small).fixedSize(horizontal: false, vertical: true) }
                 HStack {
-                    if walk.way.isEmpty { InferenceBadge(ranOnDevice: walk.ranOnDevice, noAiLabel: "No AI: street list") }
                     Spacer(minLength: 8)
                     Button("Open in Apple Maps") { openInMaps() }
                         .beaconFont(.label).foregroundStyle(BeaconColors.primary).frame(minHeight: BeaconSize.minTap)

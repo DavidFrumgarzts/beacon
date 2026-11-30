@@ -32,7 +32,7 @@ struct SosComposeScreen: View {
                         HStack {
                             Text(names.isEmpty ? "Your message" : "Message to \(names)").style(.label)
                             Spacer()
-                            if view.writingMessage { ProgressView().controlSize(.small) } else { InferenceBadge(ranOnDevice: view.contactMessageRanOnDevice, noAiLabel: "No AI: plain text") }
+                            if view.writingMessage { ProgressView().controlSize(.small) }
                         }
                         TextEditor(text: $draft).font(TextLook.body.font).foregroundStyle(BeaconColors.text).scrollContentBackground(.hidden)
                             .frame(minHeight: 190).focused($editingDraft)

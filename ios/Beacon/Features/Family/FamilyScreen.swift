@@ -11,6 +11,7 @@ struct FamilyScreen: View {
     @EnvironmentObject private var answering: FamilyAnswering
     @EnvironmentObject private var alerts: FamilyAlerts
     @State private var popup: String?
+    @State private var testLink: String?   // test mode never opens Messages, so the link can be copied instead
     @State private var compose: ComposeRequest?
     @State private var confirmOff = false
 
@@ -37,7 +38,10 @@ struct FamilyScreen: View {
         }
         .background(BeaconColors.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .alert("Beacon", isPresented: .constant(popup != nil), actions: { Button("OK") { popup = nil } }, message: { Text(popup ?? "") })
+        .alert("Beacon", isPresented: .constant(popup != nil), actions: {
+            if let link = testLink { Button("Copy link") { UIPasteboard.general.string = link; testLink = nil; popup = nil } }
+            Button("OK") { testLink = nil; popup = nil }
+        }, message: { Text(popup ?? "") })
         .confirmationDialog("Turn off their link?", isPresented: $confirmOff, titleVisibility: .visible) {
             Button("Turn off their link", role: .destructive) { sync.turnOffFamilyLink(); AppServices.shared.family.linkChanged() }
             Button("Cancel", role: .cancel) {}
@@ -92,7 +96,6 @@ struct FamilyScreen: View {
                     HStack(alignment: .center) {
                         Text("\(answer.who) asked at \(Clock.timeText(answer.askedAt))").style(.label).lineLimit(2)
                         Spacer(minLength: 8)
-                        InferenceBadge(ranOnDevice: answer.source == "on_device" ? true : nil)
                     }
                     Text(answer.text).style(.inter(15, 400, .subheadline)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 }
@@ -134,6 +137,7 @@ struct FamilyScreen: View {
         case .text(let text):
             if incident.testMode {
                 sync.familyLinkSentAt = Date()
+                testLink = text.split(separator: " ").last.map(String.init) // the text ends with the link
                 popup = "\(TestMode.noTexts) The text would be:\n\n\(text)"
             } else if incident.canSendText() {
                 compose = ComposeRequest(kind: .checkIn, recipients: store.contacts.map(\.phone), body: text)

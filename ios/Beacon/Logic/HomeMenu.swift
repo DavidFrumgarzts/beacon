@@ -19,15 +19,16 @@ enum HomeMenu {
     }
 
     // `savedHotel` is the name of the hotel she checked (nil = none yet); `planning` is "Finding the streets…"
-    // while a safe walk is being worked out.
-    static func more(savedHotel: String?, hasContacts: Bool, planning: String? = nil) -> [Item] {
-        [
+    // while a safe walk is being worked out. "AI in Beacon" is for debugging, so it's hidden unless `showAi`.
+    static func more(savedHotel: String?, hasContacts: Bool, planning: String? = nil, showAi: Bool = false) -> [Item] {
+        let items = [
             Item(row: .safeWalk, label: planning ?? "Safe walk"),
             Item(row: .hotel, label: savedHotel.flatMap { $0.isEmpty ? nil : $0 } ?? "Check your hotel"),
             Item(row: .scams, label: "Scams here"),
             Item(row: .ai, label: "AI in Beacon"),
             Item(row: .contacts, label: hasContacts ? "Who gets your SOS" : "Add who gets your SOS"),
         ]
+        return showAi ? items : items.filter { $0.row != .ai }
     }
 
     // The place card's two lines: "17ª DP · 250 m" and "Police · open 24 hours".

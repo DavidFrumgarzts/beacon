@@ -25,9 +25,7 @@ struct BookingResultView: View {
         Text(b.hotel).style(.title).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
 
         ResultRow(icon: typed ? "house" : "bed.double", tint: BeaconColors.primary, tile: BeaconColors.primaryTint,
-                  title: typed ? StayPage.resultDetail : b.cityLine, detail: typed ? (b.cityLine.isEmpty ? nil : b.cityLine) : b.checkIn.isEmpty ? nil : Booking.when(b)) {
-            if !typed { InferenceBadge(ranOnDevice: result.ranOnDevice, noAiLabel: "No AI: plain reading").padding(.top, 6) }
-        }
+                  title: typed ? StayPage.resultDetail : b.cityLine, detail: typed ? (b.cityLine.isEmpty ? nil : b.cityLine) : b.checkIn.isEmpty ? nil : Booking.when(b))
 
         ResultRow(icon: w.warn ? "exclamationmark" : w.unknown ? "cross" : "checkmark",
                   tint: w.warn ? BeaconColors.amber : w.unknown ? BeaconColors.textMuted : BeaconColors.green,

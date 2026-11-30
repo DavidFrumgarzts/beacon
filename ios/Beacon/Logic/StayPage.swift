@@ -28,7 +28,7 @@ enum StayPage {
     static let description = "The traveler arrives with a suitcase at a small hotel next to a house, under a map pin with a home on it."
 
     static let choices = StayChoice.allCases
-    static let pasteNote = "Paste the confirmation email. Beacon reads it on this iPhone."
+    static let pasteNote = "Paste the confirmation email."
     static let placeholder = "Street and number, city, country"
     static let fieldLabel = "Your address"
     static let save = "Save this address"

@@ -41,7 +41,7 @@ struct ScanScreen: View {
                 case .start: startCard
                 case .checking: checkingCard
                 case .describe(let note): describeCard(note: note)
-                case .verdict(let verdict, let ranOnDevice): VerdictCard(verdict: verdict, ranOnDevice: ranOnDevice, city: city)
+                case .verdict(let verdict, _): VerdictCard(verdict: verdict, city: city)
                 }
             }
             .padding(.horizontal, BeaconSpacing.screen).padding(.top, 4).padding(.bottom, 16)
@@ -76,7 +76,7 @@ struct ScanScreen: View {
         WhiteCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
                 IconTile(systemName: "camera")
-                Text("Take a photo of what's in front of you: an ATM, a taxi offer, a ticket seller, a menu or a sign. Cloud AI checks the photo.")
+                Text("Take a photo of what's in front of you: an ATM, a taxi offer, a ticket seller, a menu or a sign. Beacon sends the photo online to check it.")
                     .style(.body).fixedSize(horizontal: false, vertical: true)
                 Text(scams.isEmpty ? "Beacon has no scams saved for \(city) yet." : "Beacon checks it against \(scams.count) scams reported in \(city).")
                     .style(.small).fixedSize(horizontal: false, vertical: true)
@@ -179,11 +179,10 @@ struct ScanScreen: View {
     }
 }
 
-// The answer (Figma "Scan 03 / 04"): a colored dot and the verdict, where it was written, the scam it looks
-// like, what happens, what to do, a better option, and where the warning comes from.
+// The answer (Figma "Scan 03 / 04"): a colored dot and the verdict, the scam it looks like,
+// what happens, what to do, a better option, and where the warning comes from.
 private struct VerdictCard: View {
     var verdict: ScamVerdict
-    var ranOnDevice: Bool?
     var city: String
 
     var body: some View {
@@ -197,9 +196,6 @@ private struct VerdictCard: View {
                 HStack(spacing: 10) {
                     Circle().fill(dot).frame(width: 12, height: 12).accessibilityHidden(true)
                     Text(title).style(.title).accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 8)
-                    InferenceBadge(ranOnDevice: ranOnDevice, noAiLabel: "Saved rules")
-                        .fixedSize()
                 }
                 if let w = verdict.warning {
                     Text("Looks like: \(w.title)").style(.heading).fixedSize(horizontal: false, vertical: true)

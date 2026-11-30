@@ -2,7 +2,8 @@ import Foundation
 
 // Loads and saves the safety pack. This is what makes Beacon work offline.
 // A saved pack (built on the phone or downloaded later) wins; otherwise the bundled Lapa, Rio pack
-// from shared/fixtures/rio-lapa-pack.json is used, the same demo pack as Android and web.
+// from shared/fixtures/rio-lapa-pack.json is used, the same demo pack as Android and web, with its zones
+// and places moved to where they really are (RioStreets).
 @MainActor
 final class PackStore: ObservableObject {
     @Published private(set) var pack: SafetyPack
@@ -31,6 +32,6 @@ final class PackStore: ObservableObject {
               let pack = try? JSONDecoder().decode(SafetyPack.self, from: Data(contentsOf: url)) else {
             fatalError("rio-lapa-pack.json is missing from the app bundle (see the Shared group in the Xcode project)")
         }
-        return pack
+        return RioStreets.onRealStreets(pack)
     }
 }

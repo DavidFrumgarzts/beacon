@@ -17,7 +17,6 @@ struct CityScamsScreen: View {
                     if store.researching { ProgressView().controlSize(.small) }
                     Text(store.status).style(.small).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    if let source = store.lastSource, !store.researching { InferenceBadge(ranOnDevice: source == "on_device") }
                 }
                 NavigationLink(value: Route.scan) { CheckPhotoRow() }.buttonStyle(PictureButtonStyle())
                 if scams.isEmpty && !store.researching {
