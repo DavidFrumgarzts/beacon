@@ -25,7 +25,7 @@ export async function aiScreen(app, { back, backIcon }) {
       <div class="card col"><h2>Last answers</h2>
         ${log.length ? `<div class="rows">${log.map((a) => `<div class="row-between"><div><div class="label">${esc(FEATURES[a.feature]?.name || "AI answer")}</div><p class="small">${esc(when(a.at))}</p></div>${aiBadge(sourceLabel(a.source))}</div>`).join("")}</div>` : '<p class="small">No AI answers on this device yet. Ask Beacon something first.</p>'}
         <p class="small">Kept on this device only. Questions and answers are not stored here.</p></div>
-      <div class="card col"><h2>How each feature decides</h2>
+      <div class="card col"><h2>How each feature decides</h2><p class="small">With a connection, Ask Beacon first asks Gemini with Google Search through Beacon's server, so answers can use today's information. With no signal, or if that doesn't answer, the rule below applies.</p>
         ${Object.values(FEATURES).map((f) => `<div><div class="label">${esc(f.name)}</div><p class="small" style="color:var(--ink)">${esc(modeText(f.mode))}</p><p class="small">${esc(f.why)}</p></div>`).join("")}</div>
       <div class="grow"></div></div>`;
     $("#back").onclick = () => { open = false; back(); };

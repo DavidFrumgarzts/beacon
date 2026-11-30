@@ -393,3 +393,4 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .sugg .pin { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--blue); border: 2px solid var(--ink); box-sizing: border-box; }
 @media (max-width: 899px) { .homemap .leaflet-bottom { bottom: 92px; } }
 @media (min-width: 900px) { .home-top { width: 420px; } }
+.drawer.answer .srcs { margin: 0; }

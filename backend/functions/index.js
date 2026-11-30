@@ -225,3 +225,52 @@ export const researchAreas = onCall({ secrets: [GEMINI], enforceAppCheck: true, 
   // partial: Google Search didn't run (cap reached or it failed), so the phone asks again in an hour, not 14 days.
   return { areas, cached: false, partial: searched === null, info: { sources: sources.map((x) => x.url), found: found.map((x) => x.name), kept: areas.length } };
 });
+
+// ---------- Ask Beacon online: Gemini with Google Search (David said yes to the paid key for this, 2026-11-30) ----------
+// askBeacon: {question, city, country, facts, earlier} -> {text, searched, sources: [{title, url}]}.
+// Each answer makes a few Google searches, which cost money past the monthly free amount, so: at most
+// ASK_PER_PERSON answers a day each and ASK_PER_DAY for everyone together (askLimits/). Over a cap, or when the
+// call fails, it throws and the app answers with its own hybrid model instead. Nothing is stored but the counts.
+const ASK_PER_PERSON = 30, ASK_PER_DAY = 100;
+async function countAsk(uid) {
+  const day = new Date().toISOString().slice(0, 10), db = getFirestore(), mine = db.doc(`askLimits/${uid}`), all = db.doc(`askLimits/_all-${day}`);
+  await db.runTransaction(async (t) => {
+    const [m, a] = await Promise.all([t.get(mine), t.get(all)]);
+    const used = m.data()?.day === day ? m.data().count : 0, total = a.data()?.count || 0;
+    if (used >= ASK_PER_PERSON || total >= ASK_PER_DAY) throw new HttpsError("resource-exhausted", "Enough searched answers for today.");
+    t.set(mine, { day, count: used + 1 }); t.set(all, { count: total + 1 });
+  });
+}
+export function askPrompt({ question, city, country, facts, earlier, today }) {
+  return `You are Beacon, a calm, practical companion for someone traveling${city ? ` in ${city}${country ? `, ${country}` : ""}` : ""}. Today is ${today}.
+Use Google Search for anything that depends on what is true now or locally: whether a place or neighbourhood is safe, opening hours, transport, strikes, events, scams, local rules.
+- For places to get help near her, phone numbers, distances and areas to avoid, use the FACTS below: copy names and numbers exactly and never invent one.
+- Be specific and practical: say what to do. 2 to 5 short sentences or steps, plain words, no headings, no markdown, no links.
+- Only when she asks how to get to a place: tell her to type its name and Beacon shows the walking route around areas to avoid.
+- Never refuse a travel or safety question. Talk to her directly and never mention "the facts" or that you searched.
+FACTS
+${facts || "(none saved)"}
+EARLIER
+${earlier || "(nothing yet)"}
+QUESTION: ${question}`;
+}
+export const askBeacon = onCall({ secrets: [GEMINI], enforceAppCheck: true, region: "us-central1", maxInstances: 5, timeoutSeconds: 60 }, async (req) => {
+  if (!req.auth?.uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const cut = (v, n) => String(v || "").trim().slice(0, n);
+  const question = cut(req.data?.question, 400);
+  if (!question) throw new HttpsError("invalid-argument", "A question, please.");
+  await countAsk(req.auth.uid);
+  const prompt = askPrompt({ question, city: cut(req.data?.city, 80), country: cut(req.data?.country, 80), facts: cut(req.data?.facts, 4000), earlier: cut(req.data?.earlier, 1500), today: new Date().toISOString().slice(0, 10) });
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${SEARCH_MODEL}:generateContent?key=${encodeURIComponent(GEMINI.value())}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(40000),
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }] }),
+  }).catch(() => null);
+  const d = r?.ok ? await r.json().catch(() => null) : null;
+  if (!d) { console.warn("ask failed", r?.status); throw new HttpsError("unavailable", "The AI didn't answer."); }
+  const c = d.candidates?.[0], meta = c?.groundingMetadata || {};
+  const text = (c?.content?.parts || []).map((p) => p.text || "").join("").replace(/\s*\[\d+(?:,\s*\d+)*\]/g, "").trim();
+  if (!text) throw new HttpsError("unavailable", "The AI didn't answer.");
+  const sources = (meta.groundingChunks || []).map((g) => ({ title: String(g.web?.title || "").slice(0, 80), url: String(g.web?.uri || "") })).filter((s) => s.title && /^https:\/\//.test(s.url)).slice(0, 3);
+  console.log("ask " + JSON.stringify({ queries: (meta.webSearchQueries || []).length, pages: (meta.groundingChunks || []).length, chars: text.length }));
+  return { text, searched: (meta.webSearchQueries || []).length > 0, sources };
+});
