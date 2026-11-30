@@ -88,7 +88,10 @@ button.card { width: 100%; text-align: left; }
 @media (prefers-reduced-motion: reduce) { .onb-ping, .onb-steps li.now i, .onb-spin, .onb-steps li.done i { animation: none; } }
 /* Red zones (routemap.js drawAreas): the patch see-through as a whole, David's label in Sora 10/12 caps. */
 .zone-patch { opacity: .7; }
-.zone-label { font: 600 10px/12px Sora, var(--display); letter-spacing: .7px; color: #B4282D; text-align: center; white-space: nowrap; pointer-events: none; }
+/* A zone's name: a white pill with a red dot, centered over the top of the patch (the iPhone app's zone label). */
+.zone-pin { overflow: visible; pointer-events: none; }
+.zone-label { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); display: block; max-width: 220px; padding: 5px 12px 5px 24px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(16,26,51,.15); font: 500 13px/18px var(--body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zone-label::before { content: ""; position: absolute; left: 10px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--red); }
 .zone-pop .zone-src { color: #5E6880; font-size: 12px; }
 .note-amber { border-left: 3px solid #E07A2B; padding-left: 8px; }
 .zones-far .zone-label { display: none; }
@@ -156,3 +159,26 @@ button.card { width: 100%; text-align: left; }
   radial-gradient(circle at 175px 229px, rgba(255,255,255,0.5) 1.2px, transparent 1.7999999999999998px),
   radial-gradient(circle at 60px 262px, rgba(255,255,255,0.35) 1.2px, transparent 1.7999999999999998px),
   radial-gradient(circle at 175px 77px, rgba(255,255,255,0.35) 1.5px, transparent 2.1px); background-size: 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 370px 370px, 370px 370px, 370px 370px, 370px 370px, 370px 370px, 370px 370px, 370px 370px; }
+/* Home's sheet, laid out like the iPhone app: two rows of two quick actions, the SOS button with its note,
+   then who it goes to and the family row. */
+.sheet .two > * { min-height: 52px; padding: 0 8px; white-space: nowrap; }
+.sosnote { font-style: normal; }
+.btn.red.hold { font-size: 17px; }
+.famrow { width: 100%; align-items: center; min-height: 44px; margin-top: -14px; text-align: left; color: var(--muted); }
+.famrow span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.famrow svg { width: 16px; height: 16px; }
+.chat-top .cop { width: 56px; height: 63px; }
+@media (min-width: 900px) { .sosnote { display: none; } }
+@media (max-width: 380px) { .sosnote { display: none; } }
+/* On a phone the whole sheet, SOS included, should fit on the screen with the map above it (as on the iPhone):
+   the quick questions sit on one row that scrolls sideways, and the hotel hint is one line. */
+.homemap { min-height: 320px; }
+@media (max-width: 899px) {
+  .homemap { min-height: 200px; }
+  .sheet .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -20px; padding-right: 20px; }
+  .sheet .chips::-webkit-scrollbar { display: none; }
+  .sheet .chip { flex: none; }
+  .sheet .card.slim { padding: 10px 14px; }
+  .sheet .card.slim p { display: none; }
+}
+

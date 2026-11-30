@@ -20,7 +20,7 @@ export function drawExtras(map, { areas = [], way = null, home = null, homeLabel
 }
 
 // Red zones as in David's map (DESIGN.md): a soft rounded patch (#F4C3BC; a wide round-joined edge in the same
-// color rounds the corners) under the routes, "RED ZONE" in #B4282D at its top. Tap: why, and where it comes from.
+// color rounds the corners) under the routes, and its name in a white pill with a red dot at its top (as in the iPhone app). Tap: why, and where it comes from.
 // Returns the layer group, so app.js can redraw just the zones when she moves.
 export function drawAreas(map, areas) {
   if (!map.getPane("zones")) {
@@ -41,7 +41,7 @@ export function drawAreas(map, areas) {
       .bindPopup(tip, { className: "zone-pop", maxWidth: 240 }).addTo(group);
     const pts = rings.flat(), topPt = pts.reduce((t, p) => (p[0] > t[0] ? p : t), pts[0]);
     const mid = rings.filter((r) => r.some((p) => p[0] === topPt[0])).flat(), lng = mid.reduce((s, p) => s + p[1], 0) / mid.length;
-    L.marker([topPt[0], lng], { icon: L.divIcon({ className: "zone-label", html: "RED ZONE", iconSize: [64, 12], iconAnchor: [32, -4] }), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(group);
+    L.marker([topPt[0], lng], { icon: L.divIcon({ className: "zone-pin", html: `<span class="zone-label">${esc(a.name)}</span>`, iconSize: [0, 0], iconAnchor: [0, -6] }), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(group);
   }
   return group;
 }

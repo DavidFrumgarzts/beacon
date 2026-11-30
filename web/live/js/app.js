@@ -17,6 +17,7 @@ import { researchedAreas, researchAreas, findCity, areaState } from "./areasearc
 import { cityAsked } from "../../js/arearesearch.js";
 import { areaLines } from "../../js/areas.js";
 import { holdButton } from "./holdbutton.js";
+import { copSvg } from "../../js/cop.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
 import { addBaseMap, loadVectorMap, GLOBE_BELOW } from "./basemap.js";
@@ -53,6 +54,8 @@ const BADGE = {
 const icon = {
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  chip: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.8 5 4.5"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="#22A06B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg>',
@@ -144,7 +147,7 @@ function home(highlight = null, way = null, look = null) {
   const shown = here.places.find((p) => p.name === highlight) || null;
   const card = shown && where() ? { ...shown, meters: meters(where(), shown) } : helpPlace();
   app.innerHTML = `
-    <div class="mapwrap" style="min-height:320px"><div id="map"></div>
+    <div class="mapwrap homemap"><div id="map"></div>
       <div class="map-tools"><button id="avoid">${avoiding ? `Tap corner ${avoiding.length + 1} of 4` : "Avoid an area"}</button></div>
       ${here.at ? "" : `<div class="hint small">${here.denied ? "Turn on location so Beacon knows which city you're in." : "Finding where you are…"}</div>`}</div>
     <div class="sheet"><div class="grab"></div>${city.name ? `<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span><span class="small">${esc(`${city.name}${city.country ? `, ${city.country}` : ""}`)}</span></div>` : '<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span></div>'}
@@ -156,9 +159,11 @@ function home(highlight = null, way = null, look = null) {
       ${card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></button>`
              : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`}
       ${hotelCard()}
-      <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><button id="scan">${icon.camera}Scan</button><a href="tel:${police()}">${icon.phone}${police()}</a></div>
-      <button class="btn red hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself."><span>Hold for SOS</span></button>
+      <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div>
+      <div class="two"><button id="scan">${icon.camera}Scan</button><button id="aihome">${icon.chip}AI in Beacon</button></div>
+      <button class="btn red hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. Works with no signal."><span>Hold for SOS<i class="sosnote"> · works with no signal</i></span></button>
       <div class="foot small"><span>Goes to ${esc(joinNames(store.contacts.map((c) => c.name)))}</span><button class="link small" id="edit">Edit</button></div>
+      <button class="foot small famrow" id="family"><span>${icon.people}Family can ask how you are</span><span class="link">Open</span></button>
     </div>`;
   drawMap(shown, way, look);
   $("#unlook")?.addEventListener("click", () => home());
@@ -171,13 +176,15 @@ function home(highlight = null, way = null, look = null) {
   $("#scan").onclick = openScan;
   holdButton($("#sos"), sosNow);
   $("#edit").onclick = setup;
+  $("#family").onclick = setup; // the family link, answers and alerts are on the same screen as the people
+  $("#aihome").onclick = () => aiScreen(app, { back: () => home(), backIcon: icon.back });
   $("#hotel").onclick = () => bookingScreen(app, { back: () => home(), backIcon: icon.back });
 }
 // "Check your hotel": travelers open the booking check from here (it isn't part of first launch).
 function hotelCard() {
   const b = savedBooking();
   return b ? `<button class="card" id="hotel"><div class="grow"><div class="label">${esc(b.booking.hotel)}</div><p class="small">${esc(b.warning.text)}</p></div><span class="link small">See</span></button>`
-    : '<button class="card" id="hotel"><div class="grow"><div class="label">Traveling? Check your hotel</div><p class="small">Beacon finds the nearest hospital and the drive there.</p></div><span class="link small">Check</span></button>';
+    : '<button class="card slim" id="hotel"><div class="grow"><div class="label">Traveling? Check your hotel</div><p class="small">Beacon finds the nearest hospital and the drive there.</p></div><span class="link small">Check</span></button>';
 }
 
 // The scan check, with the scams saved for the city you're in (and whether they're being updated).
@@ -400,7 +407,7 @@ function ask(question) {
   let thinking = false;
   const draw = () => {
     panel().innerHTML = `<div class="screen" style="gap:0;padding-top:12px">
-      <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button><h2>Ask Beacon</h2></div>
+      <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button>${copSvg(thinking)}</div>
       <div class="bubbles" id="bubbles">
         ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
         ${thinking ? '<div class="bubble beacon">…</div>' : ""}
