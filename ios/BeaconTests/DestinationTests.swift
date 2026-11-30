@@ -59,6 +59,19 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(Destination.notFound("Nvy Pir"), "I couldn't find \"Nvy Pir\" on the map. Try the full address with the city.")
     }
 
+    // A place tapped on the map: its name, and what stops the route before the map servers are asked.
+    func testTappedPlace() {
+        XCTAssertEqual(Destination.tappedName(" Navy\nPier  "), "Navy Pier")
+        XCTAssertNil(Destination.tappedName(nil))
+        XCTAssertNil(Destination.tappedName("  "))
+        let here = GeoPoint(lat: 41.896, lng: -87.635), near = GeoPoint(lat: 41.8917, lng: -87.6086), far = GeoPoint(lat: 41.9742, lng: -87.9073)
+        XCTAssertNil(Destination.tapProblem(name: "Navy Pier", from: here, to: near, online: true))
+        XCTAssertEqual(Destination.tapProblem(name: "Navy Pier", from: nil, to: near, online: true), Destination.noLocation)
+        XCTAssertEqual(Destination.tapProblem(name: "Navy Pier", from: here, to: near, online: false), Destination.offline)
+        XCTAssertEqual(Destination.tapProblem(name: "O'Hare", from: here, to: far, online: true),
+                       Destination.tooFar("O'Hare", metres: Int(here.meters(to: far))))
+    }
+
     private func route(metres: Int, minutes: Int, danger: Int = 0) -> WalkRouter.Route {
         WalkRouter.Route(path: [], metres: metres, minutes: minutes, dangerMetres: danger, steps: [], quiet: .init())
     }

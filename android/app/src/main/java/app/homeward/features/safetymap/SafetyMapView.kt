@@ -14,6 +14,8 @@ import app.homeward.features.offlinemap.MapStyle
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
@@ -46,6 +48,8 @@ fun SafetyMapView(
     shortest: List<GeoPoint>? = null,  // the shortest way, grey dashes (pass it only when it differs)
     destination: GeoPoint? = null,     // where the walk ends: a dark dot
     destinationLabel: String = "",     // shown when she taps that dot
+    // A single tap on the map itself (not on a zone or a pin, which keep their own taps), with the zoom at that moment.
+    onMapTap: ((GeoPoint, Double) -> Unit)? = null,
 ) {
     AndroidView(modifier = modifier, factory = { ctx ->
         MapView(ctx).apply {
@@ -71,6 +75,11 @@ fun SafetyMapView(
             }
         }
         map.overlays.clear() // map credit is drawn by HomeScreen, above the bottom bar
+        // Under everything else, so zones and pins get the tap first. Only a single tap: a double tap still zooms.
+        if (onMapTap != null) map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(p: OsmPoint): Boolean { onMapTap(GeoPoint(p.latitude, p.longitude), map.zoomLevelDouble); return true }
+            override fun longPressHelper(p: OsmPoint) = false
+        }))
         zones.forEach { zone -> map.overlays.add(zoneShape(zone).apply { if (onZoneTap != null) setOnClickListener { _, _, _ -> onZoneTap(zone); true } }) }
         zones.filter { it.level != ZoneLevel.Safer }.forEach { zone ->
             map.overlays.add(zoneLabel(map, zone).apply { if (onZoneTap != null) setOnMarkerClickListener { _, _ -> onZoneTap(zone); true } })

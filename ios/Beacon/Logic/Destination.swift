@@ -62,6 +62,21 @@ enum Destination {
         return "\(NearbyFeed.distance(r.metres)) · \(r.minutes) min on busy, lit streets.\(extra)\((f?.dangerMetres ?? 0) > 0 ? " It goes around the areas to avoid." : "")"
     }
 
+    // A place she tapped on the map (a shop, a museum, a police badge): its name on one line. nil = it has no name.
+    static func tappedName(_ title: String?) -> String? {
+        let name = (title ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return name.isEmpty ? nil : name
+    }
+
+    // What stops the route to a tapped place before the map servers are asked (the same sentences as for a typed
+    // place); nil = work out the way.
+    static func tapProblem(name: String, from here: GeoPoint?, to place: GeoPoint, online: Bool) -> String? {
+        guard let here else { return noLocation }
+        guard online else { return offline }
+        let far = Int(here.meters(to: place))
+        return far > maxWalkMetres ? tooFar(name, metres: far) : nil
+    }
+
     static let linesKey = "Blue: around the red areas. Grey dashes: the shortest way."
 
     // Nominatim search for a place near her. nearOnly: only places inside the box around her (±0.25°).

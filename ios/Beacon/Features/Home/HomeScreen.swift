@@ -51,7 +51,8 @@ struct HomeScreen: View {
                     if let look = looking.look {
                         CityLookMap(look: look, topCovered: geo.safeAreaInsets.top + topHeight, bottomCovered: dockHeight + geo.safeAreaInsets.bottom)
                     } else {
-                        HomeMap(pack: pack, you: here, topCovered: geo.safeAreaInsets.top + topHeight, bottomCovered: dockHeight + geo.safeAreaInsets.bottom, shown: shown?.place)
+                        HomeMap(pack: pack, you: here, topCovered: geo.safeAreaInsets.top + topHeight, bottomCovered: dockHeight + geo.safeAreaInsets.bottom, shown: shown?.place,
+                                onPlace: { name, at in walk(to: name, at: at, from: here) })
                     }
                 }
                 .ignoresSafeArea()
@@ -158,6 +159,13 @@ struct HomeScreen: View {
                 ShownPlaceCard(pick: shown) { self.shown = nil }
             }
         }
+    }
+
+    // She tapped a place on the map: the walk there around the areas to avoid, as when she types its name in Ask Beacon.
+    private func walk(to name: String, at point: GeoPoint, from here: GeoPoint?) {
+        guard city.planning == nil else { return }
+        withAnimation(.easeOut(duration: 0.15)) { drawer = nil }   // so the progress card and then the route card show
+        Task { await city.showWay(to: name, at: point, from: here, packZones: packs.pack.zones, online: network.isOnline) }
     }
 
     private func pick(_ row: HomeMenu.Row) {

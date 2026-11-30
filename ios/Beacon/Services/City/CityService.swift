@@ -295,6 +295,21 @@ final class CityService: ObservableObject {
         return .shown
     }
 
+    // A place she tapped on Home's map: the same walk as for a typed place, with no name lookup (the map already
+    // knows where it is). Home shows `planning` while it runs; what went wrong is said in the "Safe walk" alert.
+    func showWay(to name: String, at point: GeoPoint, from here: GeoPoint?, packZones: [SafetyZone], online: Bool) async {
+        guard planning == nil else { return }   // one route at a time
+        if let problem = Destination.tapProblem(name: name, from: here, to: point, online: online) { walkProblem = problem; return }
+        guard let here else { return }
+        planning = Destination.working(name)
+        defer { planning = nil }
+        switch await showWay(from: here, to: Place(name: name, lat: point.lat, lng: point.lng), packZones: packZones) {
+        case .busy: walkProblem = Destination.busy
+        case .noRoute: walkProblem = Destination.noRoute(name)
+        case .shown: break
+        }
+    }
+
     // Only a walk to her saved hotel is a way back.
     nonisolated static func wayBack(from: GeoPoint, to place: Place, hotel: Place?, now: Millis) -> FamilyAlertRules.WayBack? {
         guard let hotel, hotel.point.meters(to: place.point) < 50 else { return nil }

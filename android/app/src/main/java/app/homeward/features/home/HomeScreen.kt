@@ -48,6 +48,9 @@ import app.homeward.features.safetymap.ZoneChecker
 import app.homeward.features.safetymap.ZoneWarningWriter
 import app.homeward.features.safetypack.ZoneLevel
 import app.homeward.features.stay.StayPlaces
+import app.homeward.features.walkroute.FoundPlace
+import app.homeward.features.walkroute.TapPlace
+import app.homeward.features.walkroute.WalkTo
 import app.homeward.features.walkroute.WalkToCard
 import app.homeward.features.walkroute.WalkToFinder
 import kotlinx.coroutines.launch
@@ -62,6 +65,8 @@ import java.util.Calendar
 // with a card over the bottom bar with "Back to you". Everything else on Home stays about where you are.
 // `showWalk` = Ask Beacon just worked out the walk to a place she typed (walkroute/): the map shows that route,
 // with a card over the bottom bar with "Close". It is only shown, never saved.
+// A tap on a named place on the street map (a shop, a restaurant, a station: walkroute/TapPlace), or "Walk there" on
+// the card of a place to get help, works out the same walk right here.
 // The place she is staying (stay/, typed in onboarding) is a small blue home pin on the real street map.
 // This file only wires the pieces together.
 @Composable
@@ -128,6 +133,24 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
     var walk by remember(showWalk) { mutableStateOf(if (showWalk) WalkToFinder.last else null) } // null = the normal Home
     // The place the map is pointing at (Beacon recommended it, or she tapped it in Help): its card sits over the bar.
     val pointed = shown?.let { sheetPlace } ?: safePlace?.takeIf { showSafePlace }
+    // A walk Home works out itself, one at a time: taps are ignored until it is done.
+    var seeking by remember { mutableStateOf(false) }
+    var workingOut by remember { mutableStateOf<String?>(null) } // "Working out the way to …", in a card over the bar
+    // `loud` = she asked for a walk ("Walk there"): say why when it can't start. A tap on the map may be on nothing, so it stays quiet.
+    fun walkThere(loud: Boolean, find: suspend () -> FoundPlace?) {
+        if (seeking) return
+        if (!located) { if (loud) popup = WalkTo.NO_LOCATION; return }
+        if (!AppServices.network.hasInternet()) { if (loud) popup = WalkTo.NO_CONNECTION; return }
+        seeking = true
+        scope.launch {
+            try {
+                val place = find() ?: return@launch // nothing named there: nothing happens
+                workingOut = WalkTo.workingOut(place)
+                val sorry = WalkToFinder.walkTo(here, place, pack)
+                if (sorry != null) popup = sorry else { showRecommended = false; showSafePlace = false; walk = WalkToFinder.last }
+            } finally { workingOut = null; seeking = false }
+        }
+    }
     BackHandler(drawer != HomeDrawer.None) { drawer = HomeDrawer.None }
 
     Box(Modifier.fillMaxSize()) {
@@ -158,7 +181,14 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
             val center = shown?.let { GeoPoint((here.lat + it.lat) / 2, (here.lng + it.lng) / 2) } ?: here
             SafetyMapView(center, pack.zones, Modifier.fillMaxSize(), you = here, highlight = shown ?: if (showSafePlace) safePlace?.place else null,
                 bottomCoveredPx = restPx, topCoveredPx = topPx, highlightRing = shown != null && ringOn,
-                stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty())
+                stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty(),
+                // A tap on a place drawn on the map: the walk to it. Not zoomed out, not with a card or drawer open,
+                // and not inside an area to avoid.
+                onMapTap = { at, zoom ->
+                    if (drawer == HomeDrawer.None && pointed == null && TapPlace.readable(zoom) &&
+                        pack.zones.none { it.level == ZoneLevel.Avoid && ZoneChecker.isInside(at, it.polygon) }
+                    ) walkThere(loud = false) { WalkToFinder.placeAt(at) }
+                })
         }
 
         // Map credit, required by the OpenStreetMap license (map tiles and safe places). Sits just above the bar.
@@ -213,12 +243,20 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
                     )
                 }
                 HomeDrawer.None -> when {
+                    workingOut != null -> HomeDrawerBox(null, onClose = {}) {
+                        Text(workingOut.orEmpty(), style = HomewardType.Small, color = HomewardColors.Text,
+                            modifier = Modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp)).padding(14.dp))
+                    }
                     looking != null -> HomeDrawerBox(null, onClose = {}) { CityLookCard(looking, onBack = { look = null }) }
                     walking != null -> HomeDrawerBox(null, onClose = {}) { WalkToCard(walking, onClose = { walk = null }) }
                     pointed != null -> HomeDrawerBox(null, onClose = {}) {
                         PlaceCard(pointed, Modifier.pictureBox(RoundedCornerShape(22.dp))) {
-                            Text("Close", style = HomewardType.Label, color = HomewardColors.Primary,
-                                modifier = Modifier.clickable { showRecommended = false; showSafePlace = false }.padding(horizontal = 8.dp, vertical = 12.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Walk there", style = HomewardType.Label, color = HomewardColors.Primary,
+                                    modifier = Modifier.clickable { walkThere(loud = true) { FoundPlace(pointed.place.name, GeoPoint(pointed.place.lat, pointed.place.lng)) } }.padding(horizontal = 8.dp, vertical = 8.dp))
+                                Text("Close", style = HomewardType.Label, color = HomewardColors.Primary,
+                                    modifier = Modifier.clickable { showRecommended = false; showSafePlace = false }.padding(horizontal = 8.dp, vertical = 8.dp))
+                            }
                         }
                     }
                 }
