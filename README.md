@@ -161,8 +161,8 @@ Until a token is registered the apps still work: answers come from the plain rul
 
 - **Android:** opening story, setup, safety pack, illustrated and street maps, red-zone warning, Ask Beacon, Hold for SOS with the incident engine, honest SMS delivery with an outbox, location updates, the family link, Firestore sync, "I'm OK", safety photos, police call. Checked on an emulator; not yet on a real phone.
 - **Web:** the traveler flow, the family view and `/demo`.
-- **iOS:** setup, Home on Apple Maps, Ask Beacon, SOS through Messages with Firestore sync.
-- **Not built yet:** the Quick Settings tile, widget, Safe Walk, listening and safety checks (the state machine already handles them), the web trip planner, iOS Live Activity and Action Button, walking routes.
+- **iOS:** setup, Home on Apple Maps, Ask Beacon, SOS through Messages with Firestore sync, Family and alerts, areas to avoid and police red zones in any city, Safe Walk, hotel booking check, city scams and a scam photo check (photos go to cloud AI), the AI in Beacon log, Live Activities with the Dynamic Island, widgets, a Control Center control and app shortcuts. Built; not every part has been tested on a real iPhone or against live Firebase.
+- **Not built yet:** Android's Quick Settings tile, widget and Safe Walk; listening and safety checks (the state machine already handles them); the web trip planner.
 - **Needs real hardware to prove:** Gemini Nano on Android and the "On device" badge, real SMS sending and delivery reports, Apple's on-device model and the Messages composer on an iPhone.
 
 The plan, what was verified and how, and what is still open are in [docs/specs/2026-11-25-beacon-full-app-plan.md](docs/specs/2026-11-25-beacon-full-app-plan.md).

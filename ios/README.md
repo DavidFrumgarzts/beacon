@@ -105,8 +105,9 @@ xcrun simctl spawn booted log stream --info --predicate 'subsystem == "app.homew
 - **An iPhone app cannot send a text by itself.** She presses send in Messages. iOS never tells an app that a text was delivered, so the screen says "Sent to …" at most, never "… knows".
 - **The simulator cannot open Messages.** Debug builds show "Test mode: Messages is not available in the simulator" with the text instead (on a phone, "Test mode: no real texts."; see Safe demo above).
 - **The simulator cannot run Apple's on-device model.** It reports the model as available but refuses every request ("Simulator is not supported"), so on the simulator the pass is the "Cloud" badge (after the debug token is registered). "On device" needs a real iPhone with Apple Intelligence (iPhone 15 Pro or later).
-- **Location is "While Using the App" only.** Updates go out while Beacon is on screen during an SOS; background updates (and the Live Activity that goes with them) are a later phase.
-- Not built yet: Live Activity and Dynamic Island, Action Button and Control Center control, Siri shortcut, Safe Walk, listening and safety checks, home base, safe phrase, pack download by pairing code, building a pack on the phone (the cloud research model is wired but no screen calls it).
+- **Location is "While Using the App" only.** Updates go out while Beacon is on screen during an SOS; background updates are a later phase. Live Activities show the last state Beacon set; only their timers keep moving while iOS has Beacon suspended.
+- Built, but not yet checked on a real iPhone: Live Activities and the Dynamic Island, widgets, the Control Center control and app shortcuts. Opening `beacon://sos` never starts an SOS; she still holds the button.
+- Not built yet: listening and safety checks, home base, safe phrase, pack download by pairing code, building a pack on the phone (the cloud research model is wired but no screen calls it).
 - The pack is the one bundled from `shared/fixtures/rio-lapa-pack.json`.
 - Minimum iOS 18.1. Swift 6 language mode. Firebase Apple SDK 12.19.3 (12.13.0 or later is required for hybrid inference).
 

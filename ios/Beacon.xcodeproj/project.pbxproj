@@ -16,6 +16,9 @@
 		AA0000000000000000000053 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000000B4 /* FirebaseAuth */; };
 		AA0000000000000000000054 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000000B5 /* FirebaseFirestore */; };
 		AA00000000000000000000F0 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000000F1 /* FirebaseFunctions */; };
+		AA0000000000000000000043 /* inter.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000031 /* inter.ttf */; };
+		AA0000000000000000000044 /* sora.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000032 /* sora.ttf */; };
+		AA0000000000000000000057 /* BeaconWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* BeaconWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,11 +29,33 @@
 			remoteGlobalIDString = AA0000000000000000000060;
 			remoteInfo = Beacon;
 		};
+		AA0000000000000000000083 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000062;
+			remoteInfo = BeaconWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA0000000000000000000079 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA0000000000000000000057 /* BeaconWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AA0000000000000000000020 /* Beacon.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Beacon.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000021 /* BeaconTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BeaconTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000022 /* BeaconWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BeaconWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000030 /* rio-lapa-pack.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "rio-lapa-pack.json"; path = "../shared/fixtures/rio-lapa-pack.json"; sourceTree = SOURCE_ROOT; };
 		AA0000000000000000000031 /* inter.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = inter.ttf; path = ../android/app/src/main/res/font/inter.ttf; sourceTree = SOURCE_ROOT; };
 		AA0000000000000000000032 /* sora.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = sora.ttf; path = ../android/app/src/main/res/font/sora.ttf; sourceTree = SOURCE_ROOT; };
@@ -68,6 +93,22 @@
 			);
 			target = AA0000000000000000000061 /* BeaconTests */;
 		};
+		AA0000000000000000000016 /* Exceptions for "BeaconWidgets" folder in "BeaconWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA0000000000000000000062 /* BeaconWidgets */;
+		};
+		AA0000000000000000000017 /* Exceptions for "Beacon" folder in "BeaconWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Design/Colors.swift,
+				Design/Theme.swift,
+				Design/Type.swift,
+			);
+			target = AA0000000000000000000062 /* BeaconWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -75,6 +116,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				AA0000000000000000000012 /* Exceptions for "Beacon" folder in "Beacon" target */,
+				AA0000000000000000000017 /* Exceptions for "Beacon" folder in "BeaconWidgets" target */,
 			);
 			path = Beacon;
 			sourceTree = "<group>";
@@ -85,6 +127,19 @@
 				AA0000000000000000000013 /* Exceptions for "BeaconTests" folder in "BeaconTests" target */,
 			);
 			path = BeaconTests;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000014 /* BeaconShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BeaconShared;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000015 /* BeaconWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA0000000000000000000016 /* Exceptions for "BeaconWidgets" folder in "BeaconWidgets" target */,
+			);
+			path = BeaconWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -110,6 +165,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000077 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -117,6 +179,8 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000010 /* Beacon */,
+				AA0000000000000000000014 /* BeaconShared */,
+				AA0000000000000000000015 /* BeaconWidgets */,
 				AA0000000000000000000011 /* BeaconTests */,
 				AA0000000000000000000004 /* Shared with Android and web */,
 				AA0000000000000000000003 /* Products */,
@@ -128,6 +192,7 @@
 			children = (
 				AA0000000000000000000020 /* Beacon.app */,
 				AA0000000000000000000021 /* BeaconTests.xctest */,
+				AA0000000000000000000022 /* BeaconWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -152,13 +217,16 @@
 				AA0000000000000000000070 /* Sources */,
 				AA0000000000000000000071 /* Frameworks */,
 				AA0000000000000000000072 /* Resources */,
+				AA0000000000000000000079 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				AA0000000000000000000082 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000010 /* Beacon */,
+				AA0000000000000000000014 /* BeaconShared */,
 			);
 			name = Beacon;
 			packageProductDependencies = (
@@ -196,6 +264,29 @@
 			productReference = AA0000000000000000000021 /* BeaconTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		AA0000000000000000000062 /* BeaconWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000093 /* Build configuration list for PBXNativeTarget "BeaconWidgets" */;
+			buildPhases = (
+				AA0000000000000000000076 /* Sources */,
+				AA0000000000000000000077 /* Frameworks */,
+				AA0000000000000000000078 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000014 /* BeaconShared */,
+				AA0000000000000000000015 /* BeaconWidgets */,
+			);
+			name = BeaconWidgets;
+			packageProductDependencies = (
+			);
+			productName = BeaconWidgets;
+			productReference = AA0000000000000000000022 /* BeaconWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -212,6 +303,9 @@
 					AA0000000000000000000061 = {
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = AA0000000000000000000060;
+					};
+					AA0000000000000000000062 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -234,6 +328,7 @@
 			targets = (
 				AA0000000000000000000060 /* Beacon */,
 				AA0000000000000000000061 /* BeaconTests */,
+				AA0000000000000000000062 /* BeaconWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -256,6 +351,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000078 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000043 /* inter.ttf in Resources */,
+				AA0000000000000000000044 /* sora.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -273,6 +377,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000076 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -281,6 +392,11 @@
 			target = AA0000000000000000000060 /* Beacon */;
 			targetProxy = AA0000000000000000000080 /* PBXContainerItemProxy */;
 		};
+		AA0000000000000000000082 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000062 /* BeaconWidgets */;
+			targetProxy = AA0000000000000000000083 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -288,6 +404,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				BEACON_BUNDLE_ID = app.homeward;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
@@ -321,6 +438,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				BEACON_BUNDLE_ID = app.homeward;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
@@ -357,6 +475,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Beacon uses the camera only when you take a photo to check for a scam.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Beacon uses your location to warn you before red zones and to add where you are to an SOS. It is only read while Beacon is open or an SOS you started is running.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -366,7 +485,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.homeward;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BEACON_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -389,6 +508,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Beacon uses the camera only when you take a photo to check for a scam.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Beacon uses your location to warn you before red zones and to add where you are to an SOS. It is only read while Beacon is open or an SOS you started is running.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -398,7 +518,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.homeward;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BEACON_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -415,7 +535,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.homeward.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BEACON_BUNDLE_ID).tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -432,12 +552,62 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = app.homeward.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BEACON_BUNDLE_ID).tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Beacon.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Beacon";
+			};
+			name = Release;
+		};
+		AA00000000000000000000A6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BeaconWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Beacon;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BEACON_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		AA00000000000000000000A7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BeaconWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Beacon;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BEACON_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -467,6 +637,15 @@
 			buildConfigurations = (
 				AA00000000000000000000A4 /* Debug */,
 				AA00000000000000000000A5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000093 /* Build configuration list for PBXNativeTarget "BeaconWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA00000000000000000000A6 /* Debug */,
+				AA00000000000000000000A7 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

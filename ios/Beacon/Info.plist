@@ -4,6 +4,18 @@
      is in the target's INFOPLIST_KEY_ build settings and is merged with this file. -->
 <plist version="1.0">
 <dict>
+	<!-- beacon:// links (BeaconShared/DeepLink.swift). They only open a screen; none can start an SOS. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>beacon</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>inter.ttf</string>

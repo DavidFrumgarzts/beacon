@@ -20,16 +20,31 @@ struct HomeSheet: View {
 
     var walking = false                  // a safe walk is on the map: only help and SOS stay, so its route has room
 
+    var visit: DeepLinkInbox.Visit? = nil   // a link brought her here: scroll to its button and ring it for a moment
+
+    @State private var pointing: DeepLink?
+    @State private var pointed: UUID?
     @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         // The sheet is exactly as tall as its content; only when that is taller than maxHeight does it scroll.
         // (ViewThatFits picked the scrolling version on iOS 27 and stretched it, leaving an empty band on top.)
-        ScrollView {
-            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { contentHeight = $0 })
+        ScrollViewReader { proxy in
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { contentHeight = $0 })
+            }
+            .scrollIndicators(.hidden)
+            .scrollDisabled(contentHeight <= maxHeight)
+            .task(id: visit) {
+                // Once per link, not again each time she comes back to Home.
+                guard let visit, visit.id != pointed, visit.link == .sos || visit.link == .ok else { return }
+                pointed = visit.id
+                try? await Task.sleep(nanoseconds: 350_000_000) // once Home is back on screen
+                withAnimation { proxy.scrollTo(visit.link, anchor: .bottom); pointing = visit.link }
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                withAnimation { pointing = nil }
+            }
         }
-        .scrollIndicators(.hidden)
-        .scrollDisabled(contentHeight <= maxHeight)
         .frame(height: contentHeight == 0 ? nil : min(contentHeight, maxHeight))
         .background(BeaconColors.background.clipShape(UnevenRoundedRectangle(topLeadingRadius: BeaconRadius.sheet, topTrailingRadius: BeaconRadius.sheet, style: .continuous)).ignoresSafeArea(edges: .bottom))
     }
@@ -66,12 +81,14 @@ struct HomeSheet: View {
 
             HStack(spacing: BeaconSpacing.cards) {
                 quick("I'm OK", "checkmark", BeaconColors.green, hint: "Texts your contacts that you're OK", onImOk)
+                    .overlay(ring(.ok, BeaconColors.green, BeaconRadius.button)).id(DeepLink.ok)
                 quick("Police \(pack.police)", "phone", BeaconColors.red, hint: "Calls the police on \(pack.police)", onPolice)
             }
             if !walking { HomeExtrasRow(onOpen: onOpen) }
 
             // SOS: the biggest thing on the sheet, and the only red one.
             HoldButton(label: "Hold for SOS · works with no signal", voiceOverLabel: "Hold for SOS. Works with no signal", action: onSos)
+                .overlay(ring(.sos, BeaconColors.red, BeaconRadius.holdButton)).id(DeepLink.sos)
 
             // Who gets the SOS, with a way to change it.
             Button(action: onEditContacts) {
@@ -104,6 +121,12 @@ struct HomeSheet: View {
             }
         }
         .padding(.horizontal, BeaconSpacing.sheet).padding(.top, 12).padding(.bottom, 8)
+    }
+
+    // Shows which button the link is about. It only draws; she still taps or holds the button herself.
+    private func ring(_ link: DeepLink, _ color: Color, _ radius: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: radius + 5, style: .continuous).stroke(color, lineWidth: 3).padding(-5)
+            .opacity(pointing == link ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
     }
 
     private func quick(_ label: String, _ icon: String, _ tint: Color, hint: String, _ action: @escaping () -> Void) -> some View {

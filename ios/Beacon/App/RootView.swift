@@ -11,12 +11,20 @@ enum Route: Hashable {
     case scan          // "Is this legit?": the scam photo check
 }
 
+// The screens a beacon:// link opens on top of Home. A link gets a screen and nothing else: there is no way
+// from here to the incident, so beacon://sos can't start an SOS.
+extension DeepLink {
+    var screens: [Route] { self == .ask ? [.ask("")] : [] }
+}
+
 // Decides what is on screen: setup on first launch, then Home (the map). The SOS screens cover
 // everything whenever an SOS is active, however it was started.
 struct RootView: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var incident: IncidentEngine
+    @ObservedObject private var inbox = DeepLinkInbox.shared
     @State private var path: [Route] = []
+    @State private var pointAt: DeepLinkInbox.Visit?   // Home closes its sheets and points at the button the link is about
 
     var body: some View {
         Group {
@@ -26,11 +34,22 @@ struct RootView: View {
         // Text follows the size picked in Settings (Dynamic Type), up to the third accessibility size,
         // where the SOS screens and Home's sheet still fit on a 6.1-inch iPhone.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .onOpenURL { url in if let link = DeepLink(url) { inbox.open(link) } }
+        .onChange(of: inbox.visit, initial: true) { show(inbox.visit) }
+    }
+
+    // During setup or an SOS a link changes nothing: those screens stay.
+    private func show(_ visit: DeepLinkInbox.Visit?) {
+        guard let visit else { return }
+        inbox.done()
+        guard store.onboardingDone, incident.view.phase == .inactive else { return }
+        path = visit.link.screens
+        pointAt = visit
     }
 
     private var main: some View {
         NavigationStack(path: $path) {
-            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onFamily: { path.append(.family) }, onOpen: { path.append($0) })
+            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onFamily: { path.append(.family) }, onOpen: { path.append($0) }, visit: pointAt)
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
