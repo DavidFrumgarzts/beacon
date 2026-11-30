@@ -20,7 +20,7 @@ import { phoneFit } from "../../js/phonefit.js";
 import { holdButton } from "./holdbutton.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
-import { addBaseMap, loadVectorMap, GLOBE_BELOW } from "./basemap.js";
+import { addBaseMap, loadVectorMap, GLOBE_BELOW, placeAt } from "./basemap.js";
 import { recordTrail, startAnswering, startSaving, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
 import { sendAlert, alertsSent } from "./notify.js";
 import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
@@ -269,6 +269,15 @@ function drawMap(shown, way = null, look = null) {
   map.on("zoomstart", () => map.getContainer().classList.add("no-glide"));
   map.on("zoomend", () => setTimeout(() => map?.getContainer().classList.remove("no-glide"), 80));
   // Double tap: zoomed out, it flies back to where she is, at street level; close in, it zooms one step as usual.
+  // Tap a place drawn on the map (a shop, a restaurant, a station): the walking route to it, around the red areas.
+  // Waits a moment, so the first tap of a double tap doesn't start a route.
+  let tapTimer = null;
+  map.on("click", (e) => {
+    clearTimeout(tapTimer);
+    if (avoiding || look) return;
+    tapTimer = setTimeout(() => { const place = placeAt(map, e.containerPoint); if (place && !thinking && $("#map")) send(place.name, place); }, 280);
+  });
+  map.on("dblclick", () => clearTimeout(tapTimer));
   map.doubleClickZoom.disable();
   map.on("dblclick", (e) => {
     if (avoiding) return;
@@ -287,7 +296,8 @@ function drawMap(shown, way = null, look = null) {
   for (const p of oneEach(here.places)) {
     if (!p.open24h) continue;
     const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: `place-badge ${p.kind}`, html: `<i>${BADGE[p.kind] || ""}</i><b>${esc(p.name)}</b>`, iconSize: [24, 24] }), keyboard: false })
-      .bindTooltip(esc(p.name)).addTo(map); // OSM names are outside data: escaped
+      .bindTooltip(esc(p.name)).addTo(map) // OSM names are outside data: escaped
+      .on("click", () => { if (!avoiding && !thinking) send(p.name, { name: p.name, at: [p.lat, p.lng] }); }); // tap a badge: the way there
     badges.push({ p, m });
   }
   if (shown) {

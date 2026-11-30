@@ -51,6 +51,7 @@ export function addBaseMap(map) {
     try {
       layer = L.maplibreGL({ style: STYLE, attributionControl: { customAttribution: OFM_CREDIT } }).addTo(map);
       const gl = layer.getMaplibreMap();
+      map._beaconGl = gl; // placeAt() asks it which named place is under a tap
       // Zoomed far out, the map turns into a globe (like Apple Maps); from zoom 6 in it is the flat map that
       // Leaflet's drawings line up with. Beacon's own drawings are hidden on the globe (app.js, "globe-view").
       // The globe is drawn in the same map colors as the city map (map-style.json), with a soft blue edge
@@ -94,4 +95,19 @@ export function addBaseMap(map) {
       timer = setTimeout(fail, 20000); // nothing after 20 s: the pictures instead
     } catch { fail(); }
   });
+}
+
+// The named place (shop, restaurant, station...) drawn at a tapped point of the map, or null.
+// point: Leaflet container point. Returns { name, at: [lat, lng] }.
+export function placeAt(map, point) {
+  const gl = map._beaconGl;
+  try {
+    if (!gl?.isStyleLoaded()) return null;
+    const ll = map.containerPointToLatLng(point), p = gl.project([ll.lng, ll.lat]); // the GL canvas is bigger than the Leaflet box
+    const layers = gl.getStyle().layers.filter((l) => l.id.startsWith("poi-")).map((l) => l.id);
+    const hit = gl.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers }).find((f) => f.properties?.name && f.geometry?.type === "Point");
+    if (!hit) return null;
+    const [lng, lat] = hit.geometry.coordinates;
+    return { name: hit.properties["name:en"] || hit.properties.name, at: [lat, lng] };
+  } catch { return null; }
 }
