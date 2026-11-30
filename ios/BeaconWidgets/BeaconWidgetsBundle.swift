@@ -6,5 +6,6 @@ import WidgetKit
 struct BeaconWidgetsBundle: WidgetBundle {
     var body: some Widget {
         SosLiveActivity()
+        WalkLiveActivity()
     }
 }
