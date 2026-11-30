@@ -14,6 +14,7 @@ import { writeSos, checkInText, smsLink, endedText } from "./sos.js";
 import { esc, aiBadge } from "./html.js";
 import { route } from "./router.js";
 import { familyScreen } from "./family.js";
+import { phoneFit } from "./phonefit.js";
 import { watchShare } from "./familydata.js";
 import { watchDemo } from "./demo.js";
 import { prepareIncident, saveIncident, endIncident, flushPending, resumeSync } from "./incident.js";
@@ -25,6 +26,7 @@ import { recommends } from "./scams.js";
 if (new URLSearchParams(location.search).get("frame") === "phone") await import("/phone/frame.js");
 
 const app = document.getElementById("app");
+phoneFit(app, (a) => (matchMedia("(max-width: 899px)").matches && a.querySelector(".fam-hero:not([hidden])") ? "#E4F4EC" : null)); // the family page's green covers the whole phone screen
 const $ = (selector) => app.querySelector(selector);
 
 // Where you are on the drawn map. Starts at the demo spot; real GPS takes over if you are in Lapa.

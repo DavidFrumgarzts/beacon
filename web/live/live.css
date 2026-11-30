@@ -361,3 +361,10 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .hotel-art img { width: 100%; max-width: 380px; height: auto; display: block; }
 @media (min-width: 900px) { .onb > .hotel-art { position: absolute; left: calc(50% - (var(--art) + var(--gap) + var(--col)) / 2); top: max(110px, calc(50% - var(--art) / 2)); width: var(--art); height: var(--art); border-radius: 28px; box-sizing: border-box; place-items: center; }
   .onb:has(> .hotel-art) > :not(.hotel-art) { margin-left: calc(50% + (var(--art) + var(--gap) - var(--col)) / 2); margin-right: 0; } }
+/* You on the map: the dot glides to each new position and the arrow turns smoothly, as in a maps app.
+   Paused while the map zooms (.no-glide), or the dot would drift behind the streets. */
+.leaflet-container:not(.no-glide):not(.leaflet-zoom-anim) .me-dot { transition: transform 1s linear; }
+.me-dot svg { transition: transform .2s linear; }
+@media (prefers-reduced-motion: reduce) { .leaflet-container .me-dot, .me-dot svg { transition: none !important; } }
+/* A picture screen fills the phone from edge to edge, under the notch and the home bar too. */
+.intro { min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
