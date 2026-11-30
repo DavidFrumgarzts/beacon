@@ -3,6 +3,7 @@
 import { askAi } from "../../js/ai.js";
 import { bookingPrompt, BOOKING_SCHEMA, readBooking, readBookingPlain, hospitalWarning, SAMPLE_BOOKING } from "../../js/booking.js";
 import { hospitalsAround, saveHospitalDrive } from "./drive.js";
+import { scanStay } from "./city.js";
 
 const KEY = "beacon.booking";
 export const savedBooking = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
@@ -30,6 +31,7 @@ export async function checkAddress(address, onStep = () => {}) {
   const warning = hospitalWarning(nearest && { name: nearest.name, minutes: nearest.minutes }, { failed: hospitals === null, found: hospitals?.length || 0 });
   const result = { booking: { hotel: typed, address: typed, city: "", country: "" }, typed: true, at: [at.lat, at.lng], countryCode: at.countryCode, hospitals: hospitals ? hospitals.slice(0, 20) : null, nearest, warning, aiSource: null, sample: false, savedAt: Date.now() };
   try { localStorage.setItem(KEY, JSON.stringify(result)); } catch { /* full */ }
+  scanStay(at); // its city's areas to avoid, saved before she gets there
   return result;
 }
 
@@ -51,6 +53,6 @@ export async function checkBooking(text, onStep = () => {}) {
   const nearest = hospitals?.length ? await saveHospitalDrive(at, hospitals, { save: !sample }) : null;
   const warning = hospitalWarning(nearest && { name: nearest.name, minutes: nearest.minutes }, { failed: hospitals === null, found: hospitals?.length || 0 });
   const result = { booking, at: [at.lat, at.lng], countryCode: at.countryCode, hospitals: hospitals ? hospitals.slice(0, 20) : null, nearest, warning, aiSource: ai?.source || null, sample, savedAt: Date.now() };
-  if (!sample) try { localStorage.setItem(KEY, JSON.stringify(result)); } catch { /* full */ }
+  if (!sample) { try { localStorage.setItem(KEY, JSON.stringify(result)); } catch { /* full */ } scanStay(at); }
   return result;
 }

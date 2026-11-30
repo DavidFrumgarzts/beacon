@@ -50,7 +50,7 @@ object WalkToFinder {
 
     // Works out the walk and keeps it for the map. Returns null when it worked, or the sentence to say when it didn't.
     suspend fun route(from: GeoPoint, place: FoundPlace, pack: SafetyPack): String? = withContext(Dispatchers.Default) {
-        val avoid = pack.zones.filter { it.level == ZoneLevel.Avoid }.map { it.polygon }
+        val avoid = (pack.zones + app.homeward.app.AppServices.hereAreas.zonesNear(from)).filter { it.level == ZoneLevel.Avoid }.map { it.polygon }
         val quick = withContext(Dispatchers.IO) { quickWalk(from, place.at) }
         if (quick != null && !QuickWalk.touches(quick.path, avoid)) {
             last = WalkWay(place, quick, null, quick = true)

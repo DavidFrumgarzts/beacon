@@ -16,6 +16,7 @@ struct HomeMap: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var tapped: MapFeature?   // Apple's place under her finger; handled and cleared at once
     @State private var followed = false
+    @State private var mapTurn: Double = 0    // how far she turned the map from north-up; the arrow turns back by as much
     @EnvironmentObject private var location: LocationService // the compass, for the arrow
     @EnvironmentObject private var city: CityService   // Any city: researched areas, police data, the safe walk
 
@@ -46,9 +47,10 @@ struct HomeMap: View {
                 }
             }
             if let you {
-                Annotation("You", coordinate: CLLocationCoordinate2D(latitude: you.lat, longitude: you.lng)) { YouArrow(heading: location.heading).accessibilityLabel("Your location") }
+                Annotation("You", coordinate: CLLocationCoordinate2D(latitude: you.lat, longitude: you.lng)) { YouArrow(heading: location.heading.map { $0 - mapTurn }).accessibilityLabel("Your location") }
             }
         }
+        .onMapCameraChange(frequency: .continuous) { mapTurn = $0.camera.heading }
         .mapStyle(.standard(pointsOfInterest: .all))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }   // not cities, rivers or hills
         .onChange(of: tapped) {

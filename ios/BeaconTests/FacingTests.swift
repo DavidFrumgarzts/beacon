@@ -29,3 +29,23 @@ final class FacingTests: XCTestCase {
         XCTAssertNil(Facing.degrees(top: up, back: up, gravityZ: 0))
     }
 }
+
+final class FacingCalibrationTests: XCTestCase {
+    func testPicksTheReadingThatAgreesWithTheCompassWhileFlat() {
+        // On this phone the columns reading is right but half turned: it says 270 when the compass says 90.
+        var c = Facing.Calibration()
+        for compass in stride(from: 0.0, to: 360, by: 20) {
+            let truth = compass
+            c.vote(rows: (360 - truth).truncatingRemainder(dividingBy: 360), columns: (truth + 180).truncatingRemainder(dividingBy: 360), compass: compass)
+        }
+        XCTAssertEqual(c.chosen, 3)
+        XCTAssertEqual(Facing.Calibration.turned(270, 3), 90, accuracy: 0.01)
+    }
+
+    func testWaitsWhileReadingsCannotBeToldApart() {
+        // Facing north only: rows and columns agree, so nothing is chosen yet.
+        var c = Facing.Calibration()
+        for _ in 0..<20 { c.vote(rows: 0, columns: 0, compass: 0) }
+        XCTAssertNil(c.chosen)
+    }
+}
