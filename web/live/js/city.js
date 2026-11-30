@@ -52,6 +52,19 @@ export async function arriveAt(at, onChange) {
   research(onChange);
 }
 
+// The address she saved in setup (typed or a booking): its city's areas to avoid are asked for once and saved,
+// so they are there when she arrives. Where she is now stays in charge of the map.
+export async function scanStay(at, onChange = () => {}) {
+  if (!at || !navigator.onLine) return;
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${at.lat}&lon=${at.lng}`, { signal: AbortSignal.timeout(10000) });
+    const a = (await res.json()).address || {};
+    let name = cleanCity(a.city || a.town || a.village || a.municipality || a.county || a.state || "");
+    if (meters(at, NYC) < 50000 && a.country_code === "us") name = "New York";
+    if (name && a.country) await researchAreas(name, a.country, onChange);
+  } catch { /* offline or busy: asked again when she gets there */ }
+}
+
 // Once a day per city, while online: look up scams reported here and save them.
 export async function research(onChange) {
   if (!city.name) return;

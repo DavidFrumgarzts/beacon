@@ -3,6 +3,7 @@
 // Screens: setup -> home -> (ask | scan | sos -> sent). Each builds its HTML into #app and wires its buttons.
 // Works offline once opened: the page is saved by sw.js, nearby places are saved in the browser,
 // and Ask, Scan and SOS need no signal. The map's street tiles need a connection (the tile provider doesn't allow saving them).
+import { facingFrom } from "../../js/facing.js";
 import { store, cleanPhone, joinNames } from "../../js/store.js";
 import { askAi, sourceLabel, warmUp } from "../../js/ai.js";
 import { aiBadge } from "../../js/html.js";
@@ -384,12 +385,13 @@ function turnMe() {
 // The phone's compass. An iPhone asks her once ("motion and orientation"), and only after a tap, so this
 // starts on her first tap on Home. Without it (desktop, or she says no) the arrow follows her walking direction.
 let compassAsked = false;
+const facingState = {};
 function startCompass() {
   const D = window.DeviceOrientationEvent;
   if (compassAsked || !D || !app.querySelector(".dock")) return;
   compassAsked = true;
   const on = (e) => {
-    const h = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+    const h = facingFrom(e, facingState); // flat: the compass; held upright: where the back of the phone points
     if (h == null || (here.compass != null && Math.abs(h - here.compass) < 1)) return;
     here.compass = h; turnMe();
   };
