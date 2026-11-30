@@ -44,7 +44,10 @@ enum Destination {
 
     // What Beacon says in the chat (the same sentences as the website).
     static let noLocation = "Turn on location first, so Beacon knows where the route starts."
-    static let offline = "Beacon needs a connection to find a new route."
+    // With no connection: a name that isn't one of the saved places, and streets that aren't saved.
+    static let offline = "Beacon can't look up new places without internet. Tap a place on the map, or Home."
+    static let notSaved = "The streets for this walk aren't saved yet. With internet, Beacon saves the streets around you and where you're staying by itself."
+    static func noStreets(online: Bool) -> String { online ? busy : notSaved }
     static let busy = "The map servers are busy. Try again in a minute."
     static func finding(_ dest: String) -> String { "Finding \(dest)…" }
     static func notFound(_ dest: String) -> String { "I couldn't find \"\(dest)\" on the map. Try the full address with the city." }
@@ -76,11 +79,28 @@ enum Destination {
 
     // What stops the route to a tapped place before the map servers are asked (the same sentences as for a typed
     // place); nil = work out the way.
-    static func tapProblem(name: String, from here: GeoPoint?, to place: GeoPoint, online: Bool) -> String? {
+    static func tapProblem(name: String, from here: GeoPoint?, to place: GeoPoint) -> String? {
         guard let here else { return noLocation }
-        guard online else { return offline }
         let far = Int(here.meters(to: place))
         return far > maxWalkMetres ? tooFar(name, metres: far) : nil
+    }
+
+    // Any route to a place in a red area has to end in it, whatever the rest of the card says.
+    static func insideText(_ name: String) -> String { "\(name) itself is inside an area to avoid." }
+
+    // Under a route made from saved streets. The map behind the line can be blank with no connection, so it also
+    // lists the streets, in order.
+    static func savedWayText(_ steps: [WalkRouter.Step]) -> String {
+        let list = steps.prefix(8).map { "\($0.name) \(NearbyFeed.distance($0.m))" }.joined(separator: ", then ")
+        return "Made from streets saved on your phone." + (list.isEmpty ? "" : " \(list)" + (steps.count > 8 ? ", then follow the blue line." : "."))
+    }
+
+    // Which saved place she means by name (no connection): the same name, or one containing what she typed.
+    static func savedMatch(_ typed: String, in names: [String]) -> Int? {
+        func plain(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).trimmingCharacters(in: .whitespacesAndNewlines) }
+        let t = plain(typed), all = names.map(plain)
+        guard !t.isEmpty else { return nil }
+        return all.firstIndex(of: t) ?? (t.count >= 4 ? all.firstIndex { $0.contains(t) } : nil)
     }
 
     static let linesKey = "Blue: around the red areas. Grey dashes: the shortest way."

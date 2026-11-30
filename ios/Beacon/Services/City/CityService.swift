@@ -60,6 +60,8 @@ final class CityService: ObservableObject {
     private var busySquares = Set<String>()
     private var researchingCities = Set<String>()
     private let fetch = CityFetch()
+    private let streets = StreetStore()
+    private var savingStreets = false, streetsFailedAt: Double = 0
 
     static let cityKey = "beacon.city", placesKey = "beacon.live.places", zonesKey = "beacon.redzones", hotelKey = "beacon.hotel"
 
@@ -103,6 +105,7 @@ final class CityService: ObservableObject {
 
     // Called with every GPS fix while Home is open. Does real work only after she has moved 300 m.
     func arrive(at here: GeoPoint, online: Bool) {
+        if online { saveStreets(near: here) }
         if let last = lastArrive, last.meters(to: here) < 300 {
             // Same spot: only the areas to avoid are asked again, once their hour of waiting after a failed try is over.
             if online, !researching { Task { await research() } }
@@ -118,6 +121,26 @@ final class CityService: ObservableObject {
             await loadZones(around: here)
             // The map servers were busy (the country decides which emergency numbers she sees): ask again at the next fix a minute from now, even if she hasn't moved.
             if !haveCity || !havePlaces { try? await Task.sleep(nanoseconds: 60_000_000_000); if lastArrive == here { lastArrive = nil } }
+        }
+    }
+
+    // Saves the streets around her and around where she's staying, so routes work with no connection. One download
+    // at a time; after a failed one it waits 3 minutes (the map servers are free and often busy).
+    private func saveStreets(near here: GeoPoint) {
+        let now = Date().timeIntervalSince1970 * 1000
+        guard !savingStreets, now - streetsFailedAt > 180_000 else { return }
+        let home = (hotel ?? BookingStore.saved.flatMap { BookingStore.hotel(for: $0) })?.point
+        let places = [here] + (home.map { [$0] } ?? [])
+        savingStreets = true
+        Task {
+            defer { savingStreets = false }
+            guard let place = SavedStreets.needed(places, areas: await streets.areas(), now: now) else { return }
+            for radius in SavedStreets.radii {
+                let box = SavedStreets.box(around: place, radius: radius)
+                guard let ways = await fetch.overpass(WalkRouter.streetsQuery(box: box), timeout: 60), !ways.isEmpty else { continue }
+                if await streets.save(ways, box: box, now: Date().timeIntervalSince1970 * 1000, keep: places) { return }
+            }
+            streetsFailedAt = Date().timeIntervalSince1970 * 1000
         }
     }
 
@@ -232,11 +255,10 @@ final class CityService: ObservableObject {
         let straight = from.meters(to: place.point)
         if straight < 60 { walkProblem = "You're already there."; return }
         if straight > 6000 { walkProblem = "\(place.name) is \(NearbyFeed.distance(Int(straight))) away. That's too far to walk: take a taxi."; return }
-        guard online else { walkProblem = "No signal: the streets for this walk aren't saved yet."; return }
         planning = "Finding the streets…"
         defer { planning = nil }
         guard let found = await routes(from: from, to: place, packZones: packZones, onStreets: { self.planning = "Walking around the areas to avoid…" }) else {
-            walkProblem = "The map servers are busy. Try again in a minute."; return
+            walkProblem = Destination.noStreets(online: online); return
         }
         if let quick = found.quick { show(quick, from: from, to: place, police: found.police); return }
         let (g, fastest, areas, police) = (found.graph, found.fastest, found.areas, found.police)
@@ -267,6 +289,7 @@ final class CityService: ObservableObject {
         var fastest: WalkRouter.Route?
         var areas: [AvoidArea]
         var police: [AvoidArea]
+        var saved = false          // made from saved streets, because nothing came from the network
         var quick: Quick?          // set = Apple's route touches no area to avoid: show it; the graph is empty and unused
     }
 
@@ -284,24 +307,35 @@ final class CityService: ObservableObject {
 
     // The way between two points. Apple's walking route first (a second or two): when it touches no area to avoid
     // it is the answer (`quick`). Only when it touches one, or Apple has no route, the slow way: every street around
-    // both ends from OpenStreetMap, and Beacon's own routes between them, around every area to avoid and the shortest.
-    // Those start from the main street network (WalkRouter.onMainStreets). nil = the map servers didn't answer.
+    // both ends, and Beacon's own routes between them, around every area to avoid and the shortest. The streets saved on
+    // the phone are used first (no connection needed, and faster), then OpenStreetMap's servers. Those routes start from
+    // the main street network (WalkRouter.onMainStreets). "Offline" is only a hint: with no saved streets the network
+    // is tried anyway. nil = no saved streets there, and nothing from the network.
     private func routes(from: GeoPoint, to place: Place, packZones: [SafetyZone], onStreets: () -> Void = {}) async -> Routes? {
         let a = [from.lat, from.lng], b = [place.lat, place.lng]
-        // Apple's route and the police data for both ends are asked for at the same time.
-        async let apple = fetch.appleWalk(from: from, to: place.point)
-        async let zonesHere: Void = loadZones(around: from)
-        async let zonesThere: Void = loadZones(around: place.point)
-        _ = await (zonesHere, zonesThere)
+        let online = AppServices.shared.network.isOnline
+        // Apple's route and the police data for both ends are asked for at the same time. On a weak signal the police
+        // data gets 4 seconds; what is saved is used meanwhile, and the new data is saved when it comes.
+        async let first = online ? fetch.appleWalk(from: from, to: place.point) : nil
+        if online {
+            let zones = Task { await self.loadZones(around: from); await self.loadZones(around: place.point) }
+            await Self.wait(for: zones, atMost: 4)
+        }
         let police = Self.zonesAround([from, place.point])
         let areas = packZones.filter { $0.level == .avoid }.map(AvoidArea.init(zone:)) + researched
         let rings = (areas + police).flatMap(\.rings)
-        if let found = await apple {
+        func clean(_ found: (path: [[Double]], metres: Int)?) -> Routes? {
+            guard let found else { return nil }
             let path = [a] + found.path + [b]
-            if !QuickWalk.touches(path, rings: rings) {
-                return Routes(graph: WalkRouter.Graph(), areas: areas, police: police, quick: Quick(path: path, metres: found.metres))
-            }
+            guard !QuickWalk.touches(path, rings: rings) else { return nil }
+            return Routes(graph: WalkRouter.Graph(), areas: areas, police: police, quick: Quick(path: path, metres: found.metres))
         }
+        let apple = await first
+        if let quick = clean(apple) { return quick }
+        if let found = await streets.walk(from: from, to: place.point, avoid: rings) {
+            return Routes(graph: found.graph, safe: found.safe, fastest: found.fastest, areas: areas, police: police, saved: apple == nil)
+        }
+        if !online, let quick = clean(await fetch.appleWalk(from: from, to: place.point)) { return quick }
         guard let ways = await fetch.overpass(WalkRouter.streetsQuery(box: WalkRouter.boxFor(a, b)), timeout: 30) else { return nil }
         onStreets()
         return await Task.detached {
@@ -310,6 +344,26 @@ final class CityService: ObservableObject {
             return Routes(graph: g, safe: WalkRouter.route(g, from: ends[0], to: ends[1], mode: .safe),
                           fastest: WalkRouter.route(g, from: ends[0], to: ends[1], mode: .fastest), areas: areas, police: police)
         }.value
+    }
+
+    // Waits for `work`, but not longer than this; the work itself goes on.
+    private static func wait(for work: Task<Void, Never>, atMost seconds: Double) async {
+        let gate = Gate()
+        await withCheckedContinuation { (next: CheckedContinuation<Void, Never>) in
+            gate.next = next
+            Task { @MainActor in await work.value; gate.open() }
+            Task { @MainActor in try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)); gate.open() }
+        }
+    }
+    @MainActor private final class Gate {
+        var next: CheckedContinuation<Void, Never>?
+        func open() { next?.resume(); next = nil }
+    }
+
+    // A saved place with this name (the places to get help, or where she's staying), for when names can't be looked up.
+    func savedPlace(named typed: String, also places: [SafePlace]) -> Place? {
+        let all = (hotel.map { [$0] } ?? []) + places.map { Place(name: $0.name, lat: $0.lat, lng: $0.lng) }
+        return Destination.savedMatch(typed, in: all.map(\.name)).map { all[$0] }
     }
 
     // MARK: a place typed into Ask Beacon
@@ -329,12 +383,14 @@ final class CityService: ObservableObject {
         guard let safe = found.safe, safe.path.count > 1 else { return .noRoute }
         let a = [from.lat, from.lng], b = [place.lat, place.lng]
         let longer = found.fastest.map { safe.metres > $0.metres } ?? false
+        let inside = (found.areas + found.police).flatMap(\.rings).contains { WalkRouter.inside(b, $0) }
+        let words = [inside ? Destination.insideText(place.name) : "", Destination.wayText(safe, fastest: found.fastest), found.saved ? Destination.savedWayText(safe.steps) : ""]
         graph = found.graph
         walkProblem = nil
         walk = Walk(to: place, path: [a] + safe.path + [b], metres: safe.metres, minutes: max(1, safe.minutes),
                     zoneLine: Hotspots.zoneLine(safe: safe, fastest: found.fastest, zones: found.police), quietNote: Hotspots.quietNote(safe),
                     stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
-                    way: Destination.wayText(safe, fastest: found.fastest), shortest: longer ? [a] + (found.fastest?.path ?? []) + [b] : [])
+                    way: words.filter { !$0.isEmpty }.joined(separator: " "), shortest: longer ? [a] + (found.fastest?.path ?? []) + [b] : [])
         policeSaved = found.police
         return .shown
     }
@@ -343,12 +399,12 @@ final class CityService: ObservableObject {
     // knows where it is). Home shows `planning` while it runs; what went wrong is said in the "Safe walk" alert.
     func showWay(to name: String, at point: GeoPoint, from here: GeoPoint?, packZones: [SafetyZone], online: Bool) async {
         guard planning == nil else { return }   // one route at a time
-        if let problem = Destination.tapProblem(name: name, from: here, to: point, online: online) { walkProblem = problem; return }
+        if let problem = Destination.tapProblem(name: name, from: here, to: point) { walkProblem = problem; return }
         guard let here else { return }
         planning = Destination.working(name)
         defer { planning = nil }
         switch await showWay(from: here, to: Place(name: name, lat: point.lat, lng: point.lng), packZones: packZones) {
-        case .busy: walkProblem = Destination.busy
+        case .busy: walkProblem = Destination.noStreets(online: online)
         case .noRoute: walkProblem = Destination.noRoute(name)
         case .shown: break
         }

@@ -134,7 +134,6 @@ extension AskBeaconScreen {
     fileprivate func goToHelp(_ pick: SafePlacePicker.Pick, police: String, from here: GeoPoint) async {
         lines.append(ChatLine(fromYou: false, text: FollowedHelp.text(pick, police: police), plain: true))
         defer { lookingUp = nil; thinking = false }
-        guard AppServices.shared.network.isOnline else { return }
         lookingUp = Destination.working(pick.place.name)
         let place = CityService.Place(name: pick.place.name, lat: pick.place.lat, lng: pick.place.lng)
         guard case .shown = await city.showWay(from: here, to: place, packZones: packs.pack.zones) else { return }
@@ -148,17 +147,21 @@ extension AskBeaconScreen {
         func say(_ reply: String) { lookingUp = nil; thinking = false; lines.append(ChatLine(fromYou: false, text: reply, plain: true)) }
         func sayNo(_ reply: String) -> Bool { if !quiet { say(reply) }; return !quiet }
         guard let here else { return sayNo(Destination.noLocation) }
-        guard AppServices.shared.network.isOnline else { return sayNo(Destination.offline) }
+        // Offline, only the saved places have names. That's a hint, so a name that isn't saved is still looked up.
+        let online = AppServices.shared.network.isOnline
         if !quiet { lookingUp = Destination.finding(dest) }
-        var place = await city.findPlace(dest, near: here, nearOnly: true)
+        func saved() -> CityService.Place? { city.savedPlace(named: dest, also: city.help(packs.pack, at: here).pack.safePlaces) }
+        var place = online ? nil : saved()
+        if place == nil && (online || !quiet) { place = await city.findPlace(dest, near: here, nearOnly: true) }
         if place == nil && !quiet { place = await city.findPlace(dest, near: here, nearOnly: false) }
+        if place == nil && online && !quiet { place = saved() }   // connected, but the lookup didn't answer
         lookingUp = nil
-        guard let place else { return sayNo(Destination.notFound(dest)) }
+        guard let place else { return sayNo(online ? Destination.notFound(dest) : Destination.offline) }
         let far = Int(here.meters(to: place.point))
         if far > Destination.maxWalkMetres { return sayNo(Destination.tooFar(place.name, metres: far)) }
         lookingUp = Destination.working(place.name)
         switch await city.showWay(from: here, to: place, packZones: packs.pack.zones) {
-        case .busy: say(Destination.busy)
+        case .busy: say(Destination.noStreets(online: online))
         case .noRoute: say(Destination.noRoute(place.name))
         case .shown:   // straight to the map, as a maps app does
             lookingUp = nil; thinking = false

@@ -81,8 +81,8 @@ enum CityPlaces {
 }
 
 // One OpenStreetMap element from Overpass: a place (lat/lon or center) or a street (geometry).
-struct OsmElement: Decodable, Sendable {
-    struct Point: Decodable, Sendable { var lat: Double; var lon: Double }
+struct OsmElement: Codable, Sendable {
+    struct Point: Codable, Sendable { var lat: Double; var lon: Double }
     var type: String?
     var lat: Double?
     var lon: Double?

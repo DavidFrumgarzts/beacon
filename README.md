@@ -120,7 +120,7 @@ The two functions call Gemini from the server, not through Firebase AI Logic.
 ### Saved facts and code do the rest
 
 - **The city:** Beacon saves emergency numbers when known and places to get help. All three apps can save areas to avoid. If she saves a real booking or address on iPhone, Beacon can also research that city's areas before she gets there. In a new city, it needs a connection once to recognize where she is before it can use those areas offline. If iPhone or web doesn't know the local number, it shows 112.
-- **Walking routes:** most new routes start with a ready-made one. If it crosses an area to avoid, Beacon uses its own router to avoid it when possible. New routes need a connection. Only the web app can save streets for an offline way back.
+- **Walking routes:** most new routes start with a ready-made one. If it crosses an area to avoid, Beacon uses its own router to avoid it when possible. On iPhone, Beacon saves the streets around her and where she's staying while she's online (about 2 km each way), so new walks between saved streets work with no connection. The web app can save streets for an offline way back. Other new routes need a connection.
 - **Message status:** Beacon says an alert was sent only when at least one phone was sent it. It can't tell if anyone saw it.
 
 **Know the limits:**

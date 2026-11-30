@@ -233,7 +233,7 @@ HOW IT SCALES
 LIMITS
 
 - **Safety:** An unmarked street isn't always safe. AI can make mistakes, and scams from a model's general knowledge may not be checked. Emergency numbers can be wrong near a border or when saved data is out of date, so check them before a trip.
-- **Offline:** AI needs a supported device and a ready model. Without one, Beacon uses saved facts and pre-written help. Beacon sends no text messages. Alerts to family, new walks, live SOS updates and "How is she?" need internet. An SOS made offline waits until Beacon is running and online.
+- **Offline:** AI needs a supported device and a ready model. Without one, Beacon uses saved facts and pre-written help. Beacon sends no text messages. Alerts to family, live SOS updates and "How is she?" need internet. On iPhone, new walks work offline where Beacon has saved the streets. Other new walks need internet. An SOS made offline waits until Beacon is running and online.
 - **Privacy:** "Device only" describes where AI runs. Maps and address searches still use online services. When Ask Beacon, SOS or a photo check uses cloud AI, it sends what that job needs, such as recent chat, nearby places, her name or the photo. On the Gemini Developer API's free tier, Google may use what's sent to improve its products.
 - **Family sharing:** Live SOS updates aren't end-to-end encrypted. Anyone with the full family link can open saved updates.
 
