@@ -1,12 +1,21 @@
 import Foundation
 
-// "I'm OK": the calm text for every trusted contact, with her location only if she allowed that
-// in setup. Peace of mind for family without live tracking. The text itself is CheckInMessage (pure).
+// "I'm OK": a push alert to her people, with her location unless she paused location sharing.
+// The words are fixed on the server (backend/functions/texts.js).
 @MainActor
 enum CheckIn {
-    static func request(store: LocalStore, pack: SafetyPack, here: GeoPoint?) -> ComposeRequest {
-        let text = CheckInMessage.build(name: store.profile.displayName, city: pack.city, time: Clock.timeText(Clock.nowMillis),
-                                        here: here, shareLocation: store.shareLocationOnCheckIn)
-        return ComposeRequest(kind: .checkIn, recipients: store.contacts.map(\.phone), body: text)
+    static func fields(store: LocalStore, here: GeoPoint?, paused: Bool) -> FamilyAlerts.Fields {
+        let at = paused ? nil : here
+        return FamilyAlerts.Fields(name: store.profile.displayName, lat: at?.lat, lng: at?.lng)
+    }
+
+    // What she sees after tapping it. It never says someone has seen it.
+    static func result(_ outcome: FamilyAlerts.Outcome, testMode: Bool) -> String {
+        if testMode { return "\(TestMode.noAlerts) \"I'm OK\" was not sent." }
+        switch outcome {
+        case .sent(let count) where count > 0: return "\"I'm OK\" was sent to \(count) \(count == 1 ? "phone" : "phones")."
+        case .offline, .waiting: return "Not sent. Beacon needs internet to send \"I'm OK\"."
+        case .sent, .nobody: return "Not sent. None of your people has turned on Beacon alerts yet."
+        }
     }
 }

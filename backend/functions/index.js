@@ -1,53 +1,26 @@
-// sendText: Beacon's automatic text messages (SOS, walked into a dangerous area, stopped on the way back,
-// "you've been added"), sent with Twilio so she doesn't have to press send.
-// Only this app can call it (App Check), only signed-in travelers, at most LIMIT_PER_DAY texts each a day,
-// and only the fixed wording in texts.js. The text itself isn't stored; the daily count is.
-// Twilio keys live in Secret Manager: firebase functions:secrets:set TWILIO_SID / TWILIO_TOKEN / TWILIO_FROM
+// Beacon's server: push alerts to family (alertFamily), city research (researchAreas) and searched answers (askBeacon).
+// Beacon sends no text messages. Only this app can call these (App Check), only signed-in travelers, with daily caps.
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
-import { buildText, buildPush, LIMIT_PER_DAY } from "./texts.js";
+import { OFF_TOPIC, SCOPE, isOffTopic, isUrgent } from "./scope.js";
+import { buildPush, countAlert } from "./texts.js";
 import { staySafe, plainText, extractPrompt, readAreas, ringFrom, slugOf, searchQuestion, listPrompt, readSearched, mergeAreas } from "./areas.js";
 
 initializeApp();
 // Google AI Studio key, never sent to browsers. Since 2026-11-28 its project has billing (David added it for
 // Google Search lookups), so every call with it costs a little: the only callers are researchAreas' two steps.
 const GEMINI = defineSecret("GEMINI_KEY");
-const SID = defineSecret("TWILIO_SID"), TOKEN = defineSecret("TWILIO_TOKEN"), FROM = defineSecret("TWILIO_FROM");
-
-export const sendText = onCall({ secrets: [SID, TOKEN, FROM], enforceAppCheck: true, region: "us-central1", maxInstances: 5 }, async (req) => {
-  const uid = req.auth?.uid;
-  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
-  const { kind, ...fields } = req.data || {};
-  const text = buildText(kind, fields);
-  if (text.error) throw new HttpsError("invalid-argument", `Bad ${text.error}.`);
-
-  await countToday(uid, text.to.length);
-
-  const auth = "Basic " + Buffer.from(`${SID.value()}:${TOKEN.value()}`).toString("base64");
-  const sent = [], failed = [];
-  for (const to of text.to) {
-    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${SID.value()}/Messages.json`, {
-      method: "POST", headers: { Authorization: auth, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ To: to, From: FROM.value(), Body: text.body }),
-    }).catch(() => null);
-    (r?.ok ? sent : failed).push(to);
-    if (!r?.ok) console.warn("twilio", r?.status, (await r?.json().catch(() => ({})))?.code);
-  }
-  if (!sent.length) throw new HttpsError("unavailable", "The text service didn't take it.");
-  return { sent, failed };
-});
 
 // Daily cap, counted before sending (textLimits/{uid}; the Firestore rules give apps no access to it).
-async function countToday(uid, n) {
+async function countToday(uid, kind, n) {
   const day = new Date().toISOString().slice(0, 10), ref = getFirestore().doc(`textLimits/${uid}`);
   await getFirestore().runTransaction(async (t) => {
-    const d = (await t.get(ref)).data();
-    const used = d?.day === day ? d.count : 0;
-    if (used + n > LIMIT_PER_DAY) throw new HttpsError("resource-exhausted", "Too many alerts today.");
-    t.set(ref, { day, count: used + n, updated: FieldValue.serverTimestamp() });
+    const next = countAlert((await t.get(ref)).data(), day, kind, n);
+    if (!next) throw new HttpsError("resource-exhausted", "Too many alerts today.");
+    t.set(ref, { ...next, updated: FieldValue.serverTimestamp() });
   });
 }
 
@@ -71,7 +44,7 @@ export const alertFamily = onCall({ enforceAppCheck: true, region: "us-central1"
     if (share.exists && share.data().tripId === tripId && !share.data().revoked) live.push(w);
   }
   if (!live.length) return { sent: 0 };
-  await countToday(uid, live.length);
+  await countToday(uid, kind, live.length);
   const res = await getMessaging().sendEach(live.map((w) => ({
     token: w.data().token,
     webpush: {
@@ -241,14 +214,18 @@ async function countAsk(uid) {
     t.set(mine, { day, count: used + 1 }); t.set(all, { count: total + 1 });
   });
 }
-export function askPrompt({ question, city, country, facts, earlier, today }) {
+// The rules go in the system instruction, apart from her words, so a question can't rewrite them.
+export function askRules({ city, country, today }) {
   return `You are Beacon, a calm, practical companion for someone traveling${city ? ` in ${city}${country ? `, ${country}` : ""}` : ""}. Today is ${today}.
-Use Google Search for anything that depends on what is true now or locally: whether a place or neighbourhood is safe, opening hours, transport, strikes, events, scams, local rules.
+${SCOPE}
+Use Google Search, only for those subjects, for anything that depends on what is true now or locally: whether a place or neighbourhood is safe, opening hours, transport, strikes, events, scams, local rules.
 - For places to get help near her, phone numbers, distances and areas to avoid, use the FACTS below: copy names and numbers exactly and never invent one.
 - Be short: the answer first, then what to do. At most 2 short sentences, 40 words in all. Plain words, no headings, no markdown, no links, no lists.
 - Only when she asks how to get to a place: tell her to type its name and Beacon shows the walking route around areas to avoid.
-- Never refuse a travel or safety question. Talk to her directly and never mention "the facts" or that you searched.
-FACTS
+- Never refuse one of those subjects. Talk to her directly and never mention "the facts" or that you searched.`;
+}
+export function askInput({ question, facts, earlier }) {
+  return `FACTS
 ${facts || "(none saved)"}
 EARLIER
 ${earlier || "(nothing yet)"}
@@ -260,16 +237,22 @@ export const askBeacon = onCall({ secrets: [GEMINI], enforceAppCheck: true, regi
   const question = cut(req.data?.question, 400);
   if (!question) throw new HttpsError("invalid-argument", "A question, please.");
   await countAsk(req.auth.uid);
-  const prompt = askPrompt({ question, city: cut(req.data?.city, 80), country: cut(req.data?.country, 80), facts: cut(req.data?.facts, 4000), earlier: cut(req.data?.earlier, 1500), today: new Date().toISOString().slice(0, 10) });
+  const rules = askRules({ city: cut(req.data?.city, 80), country: cut(req.data?.country, 80), today: new Date().toISOString().slice(0, 10) });
+  const input = askInput({ question, facts: cut(req.data?.facts, 4000), earlier: cut(req.data?.earlier, 1500) });
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${SEARCH_MODEL}:generateContent?key=${encodeURIComponent(GEMINI.value())}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(40000),
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }] }),
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: rules }] }, contents: [{ role: "user", parts: [{ text: input }] }], tools: [{ google_search: {} }] }),
   }).catch(() => null);
   const d = r?.ok ? await r.json().catch(() => null) : null;
   if (!d) { console.warn("ask failed", r?.status); throw new HttpsError("unavailable", "The AI didn't answer."); }
   const c = d.candidates?.[0], meta = c?.groundingMetadata || {};
   const text = (c?.content?.parts || []).map((p) => p.text || "").join("").replace(/\s*\[\d+(?:,\s*\d+)*\]/g, "").trim();
   if (!text) throw new HttpsError("unavailable", "The AI didn't answer.");
+  if (isOffTopic(text)) {
+    // Never a refusal to someone who may be in trouble: the app then answers with its own model or safety rules.
+    if (isUrgent(question)) throw new HttpsError("unavailable", "The AI didn't answer.");
+    return { text: OFF_TOPIC, searched: false, sources: [] };
+  }
   const sources = (meta.groundingChunks || []).map((g) => ({ title: String(g.web?.title || "").slice(0, 80), url: String(g.web?.uri || "") })).filter((s) => s.title && /^https:\/\//.test(s.url)).slice(0, 3);
   console.log("ask " + JSON.stringify({ queries: (meta.webSearchQueries || []).length, pages: (meta.groundingChunks || []).length, chars: text.length }));
   return { text, searched: (meta.webSearchQueries || []).length > 0, sources };

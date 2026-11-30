@@ -18,7 +18,7 @@ Beacon is a travel safety app that prepares while she's online and keeps helping
 |---|---|---|
 | **City research** | Finds areas to avoid and common scams | The cloud researches while she's online. She can use the saved results later, even offline |
 | **Ask Beacon** | Answers safety questions | With no signal, on-device AI can answer using saved areas, numbers and places. Online, Google Search can add current information |
-| **SOS** | Turns a few words into a message for family, steps for her and a local phrase | On-device AI can make her message clear without internet. She can send it as a text if she has cell service |
+| **SOS** | Turns a few words into a message for family, steps for her and a local phrase | On-device AI can make her message clear without internet. The alert to her family waits on the phone until Beacon is running and online |
 | **Scam check** | Checks a photo, or compares a description with saved scams | Online, cloud AI can check a photo. Offline, she can still check against scams the cloud found earlier |
 | **Hotel check** | Finds her hotel in a pasted booking and checks the distance to emergency care | On-device AI reads the private booking. Cloud area research only needs the city and country, so Beacon can prepare before she arrives |
 | **Safe Walk** | Plans a walk around areas to avoid when possible | When Beacon's router plans the walk, on-device AI can shorten the directions, so she can spend less time looking at her phone |
@@ -52,7 +52,7 @@ We created this example after learning about a real incident involving a travele
 
 - Ask, "Where can I get help?" and get an answer based on the saved places
 - Type "I think someone is following me" in SOS and get a clear message, steps to follow and a Portuguese phrase to show someone nearby
-- Send the message as a text if she still has cell service
+- Keep the alert on the phone and send it once Beacon is running and online. If she has cell service, she can call
 
 **When she's back online,** waiting SOS updates sync, and her family can follow them on a live map.
 
@@ -202,7 +202,7 @@ ONE NOTE, THREE KINDS OF HELP
 CLEAR UNDER PRESSURE
 
 - **No waiting:** Her own words are ready to send while hybrid AI makes them clearer.
-- **Clear status:** "Not sent yet" and the number of waiting location points show that her family may not have the update. She can call or text instead.
+- **Clear status:** "Not sent yet" and the number of waiting location points show that her family may not have the update. She can call instead.
 - **No app for family:** A private link opens the map, summary and next steps in a browser.
 
 WHAT THE DEMO SHOWS
@@ -233,7 +233,7 @@ HOW IT SCALES
 LIMITS
 
 - **Safety:** An unmarked street isn't always safe. AI can make mistakes, and scams from a model's general knowledge may not be checked. Emergency numbers can be wrong near a border or when saved data is out of date, so check them before a trip.
-- **Offline:** AI needs a supported device and a ready model. Without one, Beacon uses saved facts and pre-written help. Texts need cell service. New walks, live SOS updates and "How is she?" need internet.
+- **Offline:** AI needs a supported device and a ready model. Without one, Beacon uses saved facts and pre-written help. Beacon sends no text messages. Alerts to family, new walks, live SOS updates and "How is she?" need internet. An SOS made offline waits until Beacon is running and online.
 - **Privacy:** "Device only" describes where AI runs. Maps and address searches still use online services. When Ask Beacon, SOS or a photo check uses cloud AI, it sends what that job needs, such as recent chat, nearby places, her name or the photo. On the Gemini Developer API's free tier, Google may use what's sent to improve its products.
 - **Family sharing:** Live SOS updates aren't end-to-end encrypted. Anyone with the full family link can open saved updates.
 
@@ -344,7 +344,7 @@ firebase-ai-logic, gemini, gemini-nano, google-search, firebase, cloud-firestore
 **Test hybrid AI in Chrome (nothing to build)**
 
 1. In desktop Chrome 139 or later, open `chrome://flags`. Turn on `#prompt-api-for-gemini-nano-multimodal-input` and, if you see it, `#prompt-api-for-gemini-nano`. Restart Chrome. Make sure you have enough free space for the model.
-2. Open the [live app with the AI log turned on](https://homeward-6999c.web.app/live/?showAi). Enter a name and the test number +1 212 555 0100, then allow location. Don't tap **Text them the link**.
+2. Open the [live app with the AI log turned on](https://homeward-6999c.web.app/live/?showAi). Enter a name and the test number +1 212 555 0100, then allow location. You don't need to copy or share the link.
 3. Go to **More → AI in Beacon** and download the model if asked. Wait until it says the model is ready. If the screen doesn't update, close it and open it again.
 4. Keep Beacon open, turn off Wi-Fi and ask, "What should I do if someone follows me?"
 5. Open **AI in Beacon** again. The new answer should say **On this computer**.

@@ -31,7 +31,8 @@ class IncidentSyncTest {
         val writes = mutableListOf<Pair<String, Map<String, Any?>>>(); var signIns = 0
         override fun uid() = uid
         override fun signIn() { signIns++ }
-        override fun set(path: String, data: Map<String, Any?>) { writes += path to data }
+        val saved = mutableListOf<() -> Unit>()
+        override fun set(path: String, data: Map<String, Any?>, onSaved: () -> Unit) { writes += path to data; saved += onSaved }
         override val status = MutableStateFlow(app.homeward.features.sync.SyncStatus())
     }
     private val fix = LocationFix(GeoPoint(-22.9095, -43.18421), 900, 8f)
@@ -73,6 +74,17 @@ class IncidentSyncTest {
         sync(cloud).record(MessageKind.Update, state, fix, 2, 80, UserProfile("Noa"), DemoRioPack.pack, 9_000)
         assertFalse(cloud.writes[2].second.containsKey("alertSentAtMillis"))
         assertEquals(2, cloud.writes[3].second["pointsHeld"])
+    }
+
+    @Test fun sharingTheLinkSavesTheTripAndSaysSoOnlyWhenTheServerHasIt() {
+        val cloud = FakeCloud("u1"); var tripSaved = 0
+        val sync = IncidentSync(cloud, { "trip-1" }, { "a".repeat(32) }, { 500 }, { tripSaved++ })
+        assertEquals("https://homeward-6999c.web.app/f/${"a".repeat(32)}", sync.makeFamilyLink(UserProfile("Noa"), DemoRioPack.pack))
+        assertEquals(listOf("trips/trip-1", "shares/${"a".repeat(32)}"), cloud.writes.map { it.first })
+        assertEquals(0, tripSaved)
+        cloud.saved.forEach { it() }
+        assertEquals(1, tripSaved)
+        assertNull(sync(FakeCloud(uid = null)).makeFamilyLink(UserProfile("Noa"), DemoRioPack.pack))
     }
 
     @Test fun neverSignedInMeansNoLinkAndNoWrites() {

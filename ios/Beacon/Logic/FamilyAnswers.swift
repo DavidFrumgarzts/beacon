@@ -132,17 +132,23 @@ enum FamilyAnswers {
     }
 }
 
-// PURE LOGIC: when Beacon alerts her trusted people by itself (no tap). The same rules as web/js/alerts.js.
+// PURE LOGIC: when Beacon alerts her trusted people by itself (no tap): every red area she walks into, every stop of
+// 5 minutes away from where she's staying, and every walk not finished in time (RouteWatch).
 enum FamilyAlertRules {
-    // The areas that may alert her people by themselves: the pack's "Avoid" zones (a person reviewed them),
-    // only while they are risky. Returns the zones she is inside now, and the ones to alert about:
-    // walked into since the last fix, and not alerted about in the last hour. lastAlerted is updated.
+    // GPS wobbles at an area's edge: going out and in again within 5 minutes is still the same visit.
+    static let sameVisit: Millis = 5 * 60_000
+
+    // The zones she is inside now, and the ones to alert about: walked into since the last fix. Zones with the same
+    // name are one area. lastAlerted is updated.
     static func dangerAlerts(at: GeoPoint, zones: [SafetyZone], hour: Int, wasInside: Set<String>,
                              lastAlerted: inout [String: Millis], now: Millis) -> (inside: Set<String>, alert: [SafetyZone]) {
         let insideNow = zones.filter { $0.level == .avoid && ZoneChecker.isRisky($0, hour: hour) && ZoneChecker.isInside(at, polygon: $0.polygon) }
-        let entered = insideNow.filter { !wasInside.contains($0.name) }
-        let alert = entered.filter { now - (lastAlerted[$0.name] ?? 0) >= FamilyAnswers.hour }
-        for zone in alert { lastAlerted[zone.name] = now }
+        var alert: [SafetyZone] = []
+        for zone in insideNow where !wasInside.contains(zone.name) {
+            if let last = lastAlerted[zone.name], now - last < sameVisit { continue }
+            lastAlerted[zone.name] = now
+            alert.append(zone)
+        }
         return (Set(insideNow.map(\.name)), alert)
     }
 
@@ -152,18 +158,49 @@ enum FamilyAlertRules {
         guard let last = trail.last, now - last.t <= 4 * 60_000 else { return 0 }
         var since = last.t
         for p in trail.dropLast().reversed() {
-            if p.point.meters(to: last.point) > radiusM { break }
+            // Farther away, or a gap of 5 minutes with no position (she may have left and come back): not this stop.
+            if p.point.meters(to: last.point) > radiusM || since - p.t > 5 * 60_000 { break }
             since = p.t
         }
         return Int((now - since) / 60_000)
     }
 
-    // A trip she saved: where she went, and home. (On iOS: a Safe Walk back to her hotel, CityService.wayBack.)
-    struct WayBack: Equatable, Sendable { var place: GeoPoint; var home: GeoPoint; var savedAt: Millis }
+    // Once per stop, anywhere but within 100 m of where she's staying.
+    static func shouldAlertStill(at: GeoPoint, home: GeoPoint?, minutes: Int, alertedThisStop: Bool) -> Bool {
+        guard !alertedThisStop, minutes >= 5 else { return false }
+        return home.map { at.meters(to: $0) > 100 } ?? true
+    }
+}
 
-    // Only on the way back of a trip saved in the last 12 hours, away from the place she went to and from home.
-    static func shouldAlertStill(trip: WayBack?, at: GeoPoint, minutes: Int, now: Millis, alertedThisStop: Bool) -> Bool {
-        guard let trip, !alertedThisStop, minutes >= 5, now - trip.savedAt <= 12 * FamilyAnswers.hour else { return false }
-        return at.meters(to: trip.place) > 150 && at.meters(to: trip.home) > 100
+// PURE LOGIC: the walk Beacon is showing, and whether she is late. The time starts when the route is shown, but it
+// only counts once she has walked 50 m: looking at a route alerts nobody. Closing the route or arriving ends it.
+struct RouteWatch: Equatable, Sendable {
+    static let graceMinutes = 5, startedMeters = 50.0, arrivedMeters = 100.0
+
+    var id: String
+    var name: String
+    var to: GeoPoint
+    var minutes: Int
+    var startedAt: Millis
+    var from: GeoPoint?
+    private(set) var walking = false
+    private(set) var done = false
+
+    init(id: String, name: String, to: GeoPoint, minutes: Int, startedAt: Millis, from: GeoPoint?) {
+        self.id = id; self.name = name; self.to = to; self.minutes = minutes; self.startedAt = startedAt; self.from = from
+    }
+
+    mutating func onFix(_ at: GeoPoint, accuracyMeters: Double?) {
+        guard !done else { return }
+        if from == nil { from = at }
+        if let from, at.meters(to: from) >= Self.startedMeters { walking = true }
+        if at.meters(to: to) < Self.arrivedMeters, (accuracyMeters ?? 0) <= Self.arrivedMeters { done = true }
+    }
+
+    // True once, when the planned time plus 5 minutes has passed and she hasn't arrived.
+    mutating func becameLate(now: Millis) -> Bool {
+        guard walking, !done, now >= startedAt + Millis(minutes + Self.graceMinutes) * 60_000 else { return false }
+        done = true
+        return true
     }
 }

@@ -3,7 +3,6 @@ import SwiftUI
 // Every screen in the app that Home can open, and how to get there.
 enum Route: Hashable {
     case ask(String)   // Ask Beacon; the string is a question to ask straight away ("" = empty chat)
-    case contacts
     case family        // family link, answers and alerts (Features/Family)
     case aiInBeacon    // "AI in Beacon": where the AI runs and its last answers
     case cityScams     // scams reported in the city you're in
@@ -56,12 +55,11 @@ struct RootView: View {
 
     private var main: some View {
         NavigationStack(path: $path) {
-            HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onFamily: { path.append(.family) }, onOpen: { path.append($0) }, visit: pointAt)
+            HomeScreen(onAsk: { path.append(.ask($0)) }, onFamily: { path.append(.family) }, onOpen: { path.append($0) }, visit: pointAt)
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .ask(let question): AskBeaconScreen(firstQuestion: question)
-                    case .contacts: ContactsScreen()
                     case .family: FamilyScreen()
                     case .aiInBeacon: AiInBeaconScreen()
                     case .cityScams: CityScamsScreen()

@@ -21,11 +21,11 @@ final class LiveActivities {
             .store(in: &watching)
 
         let incident = services.incident
-        incident.$view.combineLatest(incident.$messages, services.sync.$link, services.store.$contacts)
-            .sink { [weak self, weak incident] view, messages, link, contacts in
+        incident.$view.combineLatest(incident.$alert, services.sync.$link, services.store.$contacts)
+            .sink { [weak self, weak incident] view, alert, link, contacts in
                 guard let self, let incident else { return }
                 let content = SosActivityWording.content(phase: view.phase, alertSent: view.alertSent, testMode: view.testMode,
-                                                         names: contacts.map(\.name), messages: messages, link: link)
+                                                         names: contacts.map(\.name), alert: alert, link: link)
                 // The engine sets `state` before it publishes `view`, so this is the same SOS.
                 guard let content, let startedAt = incident.state.input?.startedAtMillis else { self.sos.end(); return }
                 self.sos.show(content, id: "\(startedAt)", staleAt: Date().addingTimeInterval(Self.sosStale), importance: 100) { SosActivityAttributes(startedAt: Date(millis: startedAt)) }

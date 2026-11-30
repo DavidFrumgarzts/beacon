@@ -22,10 +22,10 @@ class FirestoreCloud : IncidentCloud {
         Firebase.auth.signInAnonymously().addOnFailureListener { Log.w(TAG, "Anonymous sign-in failed (offline, or not enabled in the console): ${it.message}") }
     }
 
-    override fun set(path: String, data: Map<String, Any?>) {
+    override fun set(path: String, data: Map<String, Any?>, onSaved: () -> Unit) {
         state.value = state.value.copy(pending = state.value.pending + 1)
         Firebase.firestore.document(path).set(data, SetOptions.merge())
-            .addOnSuccessListener { state.value = state.value.copy(pending = state.value.pending - 1) }
+            .addOnSuccessListener { state.value = state.value.copy(pending = state.value.pending - 1); onSaved() }
             .addOnFailureListener { state.value = SyncStatus(state.value.pending - 1, refused = true); Log.w(TAG, "Write to $path was refused: ${it.message}") }
     }
 

@@ -70,7 +70,7 @@ struct HelpDrawer: View {
                 .pictureBox(BeaconRadius.card)
         }
         HStack(spacing: BeaconSpacing.cards) {
-            quick("I'm OK", "checkmark", BeaconColors.green, hint: "Texts your contacts that you're OK", onImOk)
+            quick("I'm OK", "checkmark", BeaconColors.green, hint: "Alerts your contacts that you're OK", onImOk)
                 .overlay(RoundedRectangle(cornerRadius: BeaconRadius.button + 5, style: .continuous).stroke(BeaconColors.green, lineWidth: 3)
                     .padding(-5).padding(.bottom, PictureLook.step).opacity(pointAtOk ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true))
             quick("Police \(police)", "phone", BeaconColors.red, hint: "Calls the police on \(police)", onPolice)
@@ -110,7 +110,6 @@ struct PlaceLines: View {
 // "More": one line each (HomeMenu.more decides what is listed).
 struct MoreDrawer: View {
     var items: [HomeMenu.Item]
-    var busy: Bool                 // a safe walk is being worked out
     var hotelNote: String?         // her saved hotel's summary, under its name
     var onPick: (HomeMenu.Row) -> Void
 
@@ -118,7 +117,6 @@ struct MoreDrawer: View {
         ForEach(items) { item in
             Button { onPick(item.row) } label: {
                 HStack(spacing: 10) {
-                    if item.row == .safeWalk, busy { ProgressView().controlSize(.small).tint(BeaconColors.primary) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.label).style(.label).lineLimit(1).minimumScaleFactor(0.7)
                         if item.row == .hotel, let hotelNote { Text(hotelNote).style(.small).lineLimit(2) }
@@ -129,18 +127,16 @@ struct MoreDrawer: View {
                 .frame(minHeight: BeaconSize.minTap)
             }
             .buttonStyle(PictureButtonStyle())
-            .disabled(item.row == .safeWalk && busy)
             .accessibilityHint(Self.hint(item.row))
         }
     }
 
     static func hint(_ row: HomeMenu.Row) -> String {
         switch row {
-        case .safeWalk: "Walk to a place around the areas to avoid"
+        case .scan: "Check a photo for a scam"
         case .hotel: "Opens Check your hotel"
         case .scams: "Scams travelers report in this city"
         case .ai: "Where Beacon's AI runs, and its last answers"
-        case .contacts: "Change who gets your SOS"
         }
     }
 }

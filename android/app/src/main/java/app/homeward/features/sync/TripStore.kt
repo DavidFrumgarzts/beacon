@@ -12,6 +12,11 @@ class TripStore(context: Context) {
     val shareId: String get() = remembered("share_id") { FamilyLink.newShareId() }
     val createdAtMillis: Long get() = prefs.getLong("created", 0).takeIf { it > 0 } ?: System.currentTimeMillis().also { prefs.edit().putLong("created", it).apply() }
 
+    // True once the server has the trip: only then will it send push alerts for it.
+    var saved: Boolean
+        get() = prefs.getBoolean("saved", false)
+        set(value) = prefs.edit().putBoolean("saved", value).apply()
+
     private fun remembered(key: String, make: () -> String): String =
         prefs.getString(key, null) ?: make().also { prefs.edit().putString(key, it).apply() }
 }

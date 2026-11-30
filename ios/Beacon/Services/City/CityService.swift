@@ -51,10 +51,6 @@ final class CityService: ObservableObject {
     @Published private(set) var planning: String?               // "Finding the streets…" while a walk is worked out
     @Published var walkProblem: String?
     @Published var hotel: Place? { didSet { Self.write(hotel, Self.hotelKey) } }
-    // A walk back to her hotel is the way back of a trip: FamilyAlerts may then tell her family when she stops
-    // for 5+ minutes on the way (web: the saved trip). Ending the walk, or walking somewhere else, clears it, so
-    // family never hears about a walk she ended. The other limits are FamilyAlertRules.shouldAlertStill's.
-    private(set) var wayBack: FamilyAlertRules.WayBack?
     // Screen state shared by the map and its sheets: the area she tapped, and the "where to" picker.
     @Published var selected: AvoidArea?
     @Published var choosingWalk = false
@@ -71,7 +67,7 @@ final class CityService: ObservableObject {
         city = Self.read(City.self, Self.cityKey) ?? City()
         hotel = Self.read(Place.self, Self.hotelKey)
         places = Self.read(SavedPlaces.self, Self.placesKey)?.places ?? []
-        researched = city.name.isEmpty ? [] : (Self.read(AreaResearch.Saved.self, AreaResearch.key(city.name))?.areas ?? [])
+        researched = DebugRedArea.added(to: city.name.isEmpty ? [] : (Self.read(AreaResearch.Saved.self, AreaResearch.key(city.name))?.areas ?? []))
     }
 
     // MARK: what the map shows
@@ -90,8 +86,11 @@ final class CityService: ObservableObject {
     }
     private var shownCache: (key: String, zones: [AvoidArea])?
 
-    // Researched areas with an official source behind them may warn her like the pack's red zones. Police data never does.
+    // Every researched or marked red area warns her, at its own hours, like the pack's red zones.
     var warningZones: [SafetyZone] { AreaAlerts.warningZones(researched) }
+
+    // Every red area on the map may alert her people, at any hour, police data too (as one area, however many overlap).
+    func alertZones(here: GeoPoint) -> [SafetyZone] { AreaAlerts.alertZones(researched + policeShown(here: here)) }
 
     // The numbers, places and areas that are right for where she is (Logic/LocalHelp.swift).
     func help(_ pack: SafetyPack, at here: GeoPoint?) -> LocalHelp {
@@ -150,7 +149,7 @@ final class CityService: ObservableObject {
         guard !name.isEmpty else { return false }
         city = City(name: name, country: address["country"] ?? "", countryCode: address["country_code"] ?? "", at: ["lat": here.lat, "lng": here.lng])
         Self.write(city, Self.cityKey)
-        researched = Self.read(AreaResearch.Saved.self, AreaResearch.key(name))?.areas ?? []
+        researched = DebugRedArea.added(to: Self.read(AreaResearch.Saved.self, AreaResearch.key(name))?.areas ?? [])
         return true
     }
 
@@ -182,7 +181,7 @@ final class CityService: ObservableObject {
         guard let answer = await fetch.researchAreas(city: name, country: country) else { return } // tried again in an hour
         let next = AreaResearch.afterAnswer(saved, areas: answer.areas, partial: answer.partial, now: Date().timeIntervalSince1970 * 1000)
         Self.write(next, key)
-        if city.name == name { researched = next.areas }
+        if city.name == name { researched = DebugRedArea.added(to: next.areas) }
     }
 
     // MARK: red zones from police data
@@ -255,7 +254,6 @@ final class CityService: ObservableObject {
                      stepsText: steps, avoidedAreas: avoided, note: steps, ranOnDevice: nil)
         walk = w
         policeSaved = police
-        wayBack = Self.wayBack(from: from, to: place, hotel: hotel, now: Clock.nowMillis)
         // The note: Apple's on-device model writes it when it can (her route never leaves the phone); else the plain steps.
         if let answer = await WalkNote.write(w) {
             w.note = answer.text; w.ranOnDevice = answer.ranOnDevice
@@ -282,7 +280,6 @@ final class CityService: ObservableObject {
                     zoneLine: "", quietNote: "", stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
                     way: Destination.quickWayText(metres: quick.metres), quick: true)
         policeSaved = police
-        wayBack = Self.wayBack(from: from, to: place, hotel: hotel, now: Clock.nowMillis)
     }
 
     // The way between two points. Apple's walking route first (a second or two): when it touches no area to avoid
@@ -339,7 +336,6 @@ final class CityService: ObservableObject {
                     stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
                     way: Destination.wayText(safe, fastest: found.fastest), shortest: longer ? [a] + (found.fastest?.path ?? []) + [b] : [])
         policeSaved = found.police
-        wayBack = Self.wayBack(from: from, to: place, hotel: hotel, now: Clock.nowMillis)
         return .shown
     }
 
@@ -358,19 +354,13 @@ final class CityService: ObservableObject {
         }
     }
 
-    // Only a walk to her saved hotel is a way back.
-    nonisolated static func wayBack(from: GeoPoint, to place: Place, hotel: Place?, now: Millis) -> FamilyAlertRules.WayBack? {
-        guard let hotel, hotel.point.meters(to: place.point) < 50 else { return nil }
-        return FamilyAlertRules.WayBack(place: from, home: hotel.point, savedAt: now)
-    }
-
     // She picked her hotel on the map (the Safe walk picker).
     func pickHotel(_ place: Place) {
         hotel = place
         BookingStore.hotelPicked(place)
     }
 
-    func endWalk() { walk = nil; walkProblem = nil; wayBack = nil }
+    func endWalk() { walk = nil; walkProblem = nil }
 
     // MARK: storage (UserDefaults, JSON, like the web app's localStorage)
 

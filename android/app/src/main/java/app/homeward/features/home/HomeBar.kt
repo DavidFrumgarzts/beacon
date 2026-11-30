@@ -114,7 +114,7 @@ private fun SosButton(active: Boolean, onSos: () -> Unit, onTip: (Boolean) -> Un
     val fill = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val label = if (active) "SOS is on · tap to open" else "Hold for SOS · works with no signal"
+    val label = if (active) "SOS is on · tap to open" else "Hold for SOS · needs internet"
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier.size(72.dp)

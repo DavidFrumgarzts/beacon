@@ -27,7 +27,7 @@ data class IncidentViewState(
     val description: String = "",                   // her words so far
     val writingMessage: Boolean = false,            // the AI is rewriting right now
     val alertSent: Boolean = false,                 // she pressed Send, or the automatic alert went out
-    val lastUpdateSentAtMillis: Long? = null,       // last location update the radio confirmed
+    val lastUpdateSentAtMillis: Long? = null,       // last location update the server confirmed
     val pointsWaiting: Int = 0,                     // location points recorded while there was no signal
-    val testMode: Boolean = false,                  // debug builds only: no real SMS is sent
+    val testMode: Boolean = false,                  // debug builds only: no real alert is sent
 )

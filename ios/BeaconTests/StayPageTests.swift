@@ -45,6 +45,11 @@ final class StayPageTests: XCTestCase {
         XCTAssertFalse(StayPage.canSave("")); XCTAssertFalse(StayPage.canSave("  \n ")); XCTAssertTrue(StayPage.canSave("Rua do Lavradio 71"))
     }
 
+    func testASuggestionFillsTheFieldWithItsWholeAddress() {
+        XCTAssertEqual(StayPage.suggestionLabel(title: "100 Main St", subtitle: "New Haven, CT"), "100 Main St, New Haven, CT")
+        XCTAssertEqual(StayPage.suggestionLabel(title: "New Haven", subtitle: ""), "New Haven")
+    }
+
     func testWhatItSaysWhileCheckingAndWhenItFails() {
         XCTAssertEqual(StayPage.checking(stage: 1), "Finding your address on the map…")
         XCTAssertEqual(StayPage.checking(stage: 2), "Looking for hospitals around it…")
@@ -65,7 +70,6 @@ final class StayPageTests: XCTestCase {
         // The street was found: it is the one saved place Safe walk goes back to.
         let home = try XCTUnwrap(BookingStore.hotel(for: check))
         XCTAssertEqual(home.name, "Rua do Lavradio 71, Rio")
-        XCTAssertNotNil(CityService.wayBack(from: GeoPoint(lat: -22.9095, lng: -43.18421), to: home, hotel: home, now: 1))
         // It survives saving, and a booking saved before this screen existed still reads (typed is simply missing).
         let data = try JSONEncoder().encode(check)
         XCTAssertEqual(try JSONDecoder().decode(BookingCheck.self, from: data).typed, true)

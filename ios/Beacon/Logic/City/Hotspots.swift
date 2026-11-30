@@ -2,7 +2,7 @@ import Foundation
 
 // PURE LOGIC: red zones from police data, and which of them to show (the iOS twin of web/js/unsafe.js).
 // A zone is where official crime reports cluster, worked out by arithmetic (no AI picks areas). They're drawn and
-// routed around at night, but never alert anyone (AreaAlerts.textable).
+// routed around at night, and walking into one alerts her people (AreaAlerts.alertZones).
 enum Hotspots {
     static let cellM = 150.0, minCount = 5, topShare = 0.05, walkM = 2400.0, maxZones = 12 // 30 min at 80 m/min
 

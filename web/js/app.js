@@ -10,7 +10,7 @@ import { mapSvg, dotSvg, badge, tapToSpot, gpsToSpot, headingBetween } from "./m
 import { copSvg } from "./cop.js";
 import { answer } from "./ask.js";
 import { warmUp } from "./ai.js";
-import { writeSos, checkInText, smsLink, endedText } from "./sos.js";
+import { writeSos } from "./sos.js";
 import { esc } from "./html.js";
 import { route } from "./router.js";
 import { familyScreen } from "./family.js";
@@ -22,6 +22,8 @@ import { pickSituation } from "./situation.js";
 import { scanScreen } from "./scan.js";
 import { recommends } from "./scams.js";
 
+// Push alerts to her people (the same as Beacon live). Loaded only for the traveler, never on the family page.
+const notify = () => import("../live/js/notify.js");
 // Phone-frame demo only (web/phone/): ?frame=phone adds the iPhone safe areas and stops texts and calls.
 if (new URLSearchParams(location.search).get("frame") === "phone") await import("/phone/frame.js");
 
@@ -124,7 +126,7 @@ function welcome() {
     <div class="stack">
       ${row(icon.warn, "var(--red)", "var(--red-tint)", "Warns you before a red zone", "The phone buzzes before you turn into an unsafe street.")}
       ${row(icon.chat, "var(--blue)", "var(--blue-tint)", "Ask Beacon, offline", "The police number, a safe place, what to do. No data needed.")}
-      ${row(icon.sos, "var(--amber)", "var(--amber-tint)", "SOS with no signal", "One press, a few words. Your family gets it by text.")}
+      ${row(icon.sos, "var(--amber)", "var(--amber-tint)", "SOS to your family", "One press, a few words. Their phones get an alert. Needs internet.")}
     </div>
     <div class="grow"></div><button class="btn" id="next">Set up in 1 minute</button></div>`;
   $("#next").onclick = () => contacts(false);
@@ -216,8 +218,8 @@ function home(highlight = null) {
       <div class="askbar"><button id="ask">Ask Beacon anything</button><button class="sq" id="talk" aria-label="Ask by voice">${icon.mic}</button></div>
       <div class="chips"><button class="chip" data-q="Is this area OK now?">Is this area OK now?</button><button class="chip" data-q="Where's a safe place?">Where's a safe place?</button></div>
       <div class="card"><div class="tile" style="width:40px;height:40px;border-radius:12px;background:${place.kind === "hospital" ? "var(--red-tint)" : "var(--blue-tint)"}">${badge(place.kind, 28)}</div><div><div class="label">${place.name} · ${place.meters} m</div><p class="small">Open 24 hours</p></div></div>
-      <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><button id="scan">${icon.camera}Scan</button><a href="tel:${pack.police}">${icon.phone}Police ${pack.police}</a></div>
-      <button class="btn red hold" id="sos">Hold for SOS · works with no signal</button>
+      <div class="two"><button id="ok">${icon.check}I'm OK</button><button id="scan">${icon.camera}Scan</button><a href="tel:${pack.police}">${icon.phone}Police ${pack.police}</a></div>
+      <button class="btn red hold" id="sos">Hold for SOS</button>
       <div class="foot small"><span>Goes to ${esc(names)}</span><button class="link small" id="edit">Edit</button></div>
     </div>`;
   const svg = $("svg.map");
@@ -226,7 +228,13 @@ function home(highlight = null) {
   $("#ask").onclick = () => ask("");
   $("#talk").onclick = () => ask("", true);
   app.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => ask(b.dataset.q)));
-  $("#ok").href = smsLink(store.contacts.map((c) => c.phone), checkInText(store.name, store.shareLocation ? here.real : null));
+  $("#ok").onclick = async (e) => {
+    const b = e.currentTarget, fix = store.shareLocation ? here.real : null;
+    b.disabled = true; b.textContent = "Sending…";
+    const r = await (await notify()).sendAlert("ok", { lat: fix?.lat, lng: fix?.lng });
+    b.textContent = r.status === "offline" ? "Not sent: no connection" : r.count ? `Sent to ${r.count}` : "Not sent: no one has alerts on";
+    b.disabled = false;
+  };
   holdToStart($("#sos"), () => sos());
   $("#scan").onclick = () => scanScreen(panel(), { back: () => home(), showPlace: (name) => home(name), backIcon: icon.back });
   $("#edit").onclick = () => contacts(true);
@@ -328,7 +336,7 @@ function sos(note = "", draft = null) {
       <textarea class="field" id="draft" style="height:190px">${esc(draft.text)}</textarea>
       <p class="small">${draft.ids ? "The link in it opens a page where they can follow this SOS. " : ""}You can change anything before you send.</p></div>` : ""}
     <div class="grow"></div>
-    ${draft ? `<a class="btn red" id="send" style="display:grid;place-items:center;text-decoration:none" href="#">Open messages to send</a>` : `<button class="btn" id="write">Write the message</button>`}
+    ${draft ? `<button class="btn red" id="send">Send to ${esc(joinNames(people.map((c) => c.name)))}</button>` : `<button class="btn" id="write">Write the message</button>`}
   </div>`;
   const noteBox = $("#note"), error = $("#error");
   $("#back").onclick = home;
@@ -343,29 +351,28 @@ function sos(note = "", draft = null) {
       sos(words, { ...(await writeSos(store.name, words, here.real, ids?.link ?? null)), ids });
     };
   } else {
-    const link = $("#send"), draftBox = $("#draft");
-    const refresh = () => (link.href = smsLink(people.map((c) => c.phone), draftBox.value));
-    draftBox.oninput = refresh; refresh();
-    link.onclick = () => setTimeout(() => sent(draftBox.value, noteBox.value.trim(), draft.ids), 300); // let the messages app open first
+    $("#send").onclick = () => sent($("#draft").value, noteBox.value.trim(), draft.ids);
   }
 }
 
 // ---------- After the SOS: call the police, walk to a safe place, words to show people ----------
 // ids: the family page's ids, or null when there is no Firebase. The incident is saved for the family
-// page here, at the moment she opens her messages app.
+// page here, at the moment she presses send; then the push alert goes out.
 function sent(message, note, ids) {
   const place = nearestPlace(here.you), people = store.contacts;
   // What is true about the family page right now, in plain words.
   const SYNC = {
     saving: "Family page: saving…",
-    synced: "Family page updated. The link in your message shows them this SOS.",
+    synced: "Family page updated. Their family link shows this SOS.",
     saved: "Family page: saved on this device. It updates when you're online.",
-    failed: "Family page could not be updated. Your text still has your message.",
+    failed: "Family page could not be updated.",
     off: "",
   };
   app.innerHTML = `<div class="screen center focus wide" style="text-align:center">
     ${CHECK}
-    <h1>Press send so ${esc(joinNames(people.map((c) => c.name)))} ${people.length > 1 ? "know" : "knows"}</h1>
+    <h1 id="reach" aria-live="polite">Sending your SOS…</h1>
+    <p class="small" id="reachnote"></p>
+    <div id="reachcall" style="width:100%"></div>
     <p class="small" id="sync" aria-live="polite">${ids ? SYNC.saving : ""}</p>
     <div class="card" style="width:100%;text-align:left"><p class="small" style="color:var(--ink);white-space:pre-wrap">${esc(message)}</p></div>
     <a class="btn red" style="display:grid;place-items:center;text-decoration:none" href="tel:${pack.police}">Call police ${pack.police}</a>
@@ -376,10 +383,32 @@ function sent(message, note, ids) {
     <button class="link" id="back">Back to the map</button></div>`;
   $("#back").onclick = home;
   const say = (status) => { if ($("#sync")) $("#sync").textContent = SYNC[status] ?? ""; };
+  // What really happened to the push alert. Until it has gone, calling someone is the way to reach them.
+  const reach = ({ status, count = 0 }) => {
+    if (!$("#reach")) return;
+    const reached = status === "sent" && count > 0, first = people[0];
+    $("#reach").textContent = reached ? `Alert sent to ${count === 1 ? "1 phone" : `${count} phones`}` : status === "waiting" ? "Your SOS hasn't been sent yet" : "Your SOS didn't reach anyone";
+    $("#reachnote").textContent = reached ? "" : status === "waiting" ? "It needs internet. Keep Beacon open: it sends by itself when you're back online. If you have phone signal, call now." : "Your people may not have turned on Beacon alerts. Call now.";
+    $("#reachcall").innerHTML = reached || !first ? "" : `<a class="btn" style="display:grid;place-items:center;text-decoration:none" href="tel:${esc(first.phone)}">Call ${esc(first.name)}</a>`;
+  };
+  let waiting = false;
   if (ids) {
-    saveIncident(ids, { name: store.name, description: note, situation: pickSituation(note), message, fix: here.real }, () => say("synced")).then(say);
-  }
-  // Ending it: tell the family page, then open messages with a short "it's over" text for her to send.
+    saveIncident(ids, { name: store.name, description: note, situation: pickSituation(note), message, fix: here.real }, async () => {
+      say("synced");
+      if (!waiting) return; // saved later than the alert was queued: the alert can go now
+      const m = await notify();
+      await m.flush();
+      const last = m.alertsSent()[0];
+      if (last?.what === "SOS" && !m.alertsWaiting()) { waiting = false; reach({ status: "sent", count: last.count }); }
+    }).then(async (status) => {
+      say(status);
+      if (["off", "failed"].includes(status) && !store.trip?.created) return reach({ status: "nobody" });
+      const r = await (await notify()).sendAlert("sos", { message, lat: here.real?.lat, lng: here.real?.lng });
+      waiting = r.status === "waiting";
+      reach(r);
+    });
+  } else reach({ status: "nobody" });
+  // Ending it: tell the family page, then send a short "it's over" alert.
   // She confirms on the page itself (a browser pop-up can be blocked without her seeing it).
   const offerEnd = () => {
     $("#end").innerHTML = `<button class="btn quiet" id="safe">${icon.check}I'm safe now, end SOS</button>`;
@@ -393,13 +422,13 @@ function sent(message, note, ids) {
   offerEnd();
   const end = () => {
     if (ids) endIncident(ids, here.real);
-    const over = endedText(store.name);
     app.innerHTML = `<div class="screen center focus" style="text-align:center">${CHECK}<h1>SOS ended</h1>
-      <p class="small">Press send in your messages app so they know.</p>
-      <div class="card" style="width:100%;text-align:left"><p class="small" style="color:var(--ink);white-space:pre-wrap">${esc(over)}</p></div>
-      <a class="btn" style="display:grid;place-items:center;text-decoration:none" href="${esc(smsLink(people.map((c) => c.phone), over))}">Open messages to send</a>
+      <p class="small" id="over" aria-live="polite">Telling your people it's over…</p>
       <div class="grow"></div><button class="link" id="back">Back to the map</button></div>`;
     $("#back").onclick = home;
+    notify().then((m) => m.sendAlert("ended")).then((r) => {
+      if ($("#over")) $("#over").textContent = r.count ? "Alert sent: your SOS is over." : r.status === "waiting" ? "The alert that it's over sends when you're back online. Call your people so they know." : "The alert that it's over didn't reach anyone. Call your people so they know.";
+    });
   };
 }
 
@@ -431,5 +460,6 @@ else if (page.name === "traveler") {
   store.setupDone && store.contacts.length ? home() : story();
   // An SOS saved while there was no connection goes to the family page once there is one.
   resumeSync();
+  notify(); // sends any alert still waiting on this device
   addEventListener("online", () => flushPending());
 }

@@ -15,10 +15,15 @@ enum AskBeacon {
     static func answer(question: String, earlier: [(q: String, a: String)], pack: SafetyPack, here: GeoPoint?, hour: Int = Clock.hour, areas: [String] = [], numbersKnown: Bool = true) async -> BeaconAnswer {
         let prompt = AskBeaconPrompt.build(question: question, pack: pack, here: here, hour: hour, earlier: earlier, areas: areas, numbersKnown: numbersKnown)
         let feature = AiFeatures.ask
-        // 1. Apple's model, when this iPhone has it: free and offline. Kept unless it says the facts don't cover it.
+        // 1. Apple's model, when this iPhone has it: free and offline. Kept unless it says the facts don't
+        //    cover it, or calls it off-topic: it's a small model, so a stronger one gets to decide that when there is one.
+        var calledOffTopic = false
         if AiModels.onDevice == .ready, let ai = try? await AiModels.ask(prompt, mode: .onlyOnDevice), !ai.text.isBlank, !Destination.gaveUp(ai.text) {
-            AiLog.record(feature: feature.key, source: ai.source, mode: feature.mode.rawValue)
-            return BeaconAnswer(text: ai.text, ranOnDevice: true)
+            calledOffTopic = AskScope.isOffTopic(ai.text)
+            if !calledOffTopic {
+                AiLog.record(feature: feature.key, source: ai.source, mode: feature.mode.rawValue)
+                return BeaconAnswer(text: ai.text, ranOnDevice: true)
+            }
         }
         // 2. Online: Gemini with Google Search, given the same saved facts (numbers, places, areas) to copy.
         let facts = AskBeaconPrompt.facts(pack: pack, here: here, hour: hour, areas: areas, numbersKnown: numbersKnown)
@@ -27,9 +32,14 @@ enum AskBeacon {
             return BeaconAnswer(text: text, ranOnDevice: false)
         }
         // 3. Offline or over the day's limit: the hybrid model over the saved facts, then the plain rules.
-        if let ai = try? await AiModels.ask(prompt, mode: feature.mode), !ai.text.isBlank {
-            AiLog.record(feature: feature.key, source: ai.source, mode: feature.mode.rawValue)
-            return BeaconAnswer(text: ai.text, ranOnDevice: ai.ranOnDevice)
+        //    Off-topic gets the one fixed reply, but never someone who may be in trouble: the plain rules answer them.
+        if calledOffTopic, !AskScope.isUrgent(question) { return BeaconAnswer(text: AskScope.offTopic, ranOnDevice: true) }
+        if !calledOffTopic, let ai = try? await AiModels.ask(prompt, mode: feature.mode), !ai.text.isBlank {
+            let off = AskScope.isOffTopic(ai.text)
+            if !off || !AskScope.isUrgent(question) {
+                AiLog.record(feature: feature.key, source: ai.source, mode: feature.mode.rawValue)
+                return BeaconAnswer(text: off ? AskScope.offTopic : ai.text, ranOnDevice: ai.ranOnDevice)
+            }
         }
         AiLog.record(feature: feature.key, source: nil, mode: feature.mode.rawValue)
         return BeaconAnswer(text: AskBeaconRules.answer(question: question, pack: pack, here: here, hour: hour), ranOnDevice: nil)

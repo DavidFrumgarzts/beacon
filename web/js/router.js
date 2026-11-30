@@ -1,7 +1,7 @@
 // PURE LOGIC: which part of Beacon web an address opens. Tested in tests/router.test.js.
 //   /             Beacon live, the real app (web/live/): the page sends you there
 //   /rio          the older Rio demo (story, setup, the drawn Lapa map, Ask Beacon, SOS); also ?rio
-//   /f/{shareId}  the family view a trusted contact opens from the text message
+//   /f/{shareId}  the family view a trusted contact opens from the link she shared
 //   /demo         the family view fed by a made-up, replayed incident
 // On Firebase Hosting every path is served index.html. The plain local server
 // (python3 -m http.server) cannot do that, so each page also works as a question-mark address:

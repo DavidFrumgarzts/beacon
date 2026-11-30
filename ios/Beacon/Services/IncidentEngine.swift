@@ -1,16 +1,5 @@
 import Foundation
 
-// A request for the screen to open Messages with these people and this text filled in.
-struct ComposeRequest: Identifiable, Equatable, Sendable {
-    enum Kind: Sendable { case alert, ended, checkIn }
-    let id = UUID()
-    var kind: Kind
-    var recipients: [String]
-    var body: String
-}
-
-enum ComposeOutcome: Sendable { case sent, cancelled, failed }
-
 // PROCESSING: owns the incident. The only writer of IncidentViewState, which the SOS screens draw.
 // All decisions are made by IncidentReducer (pure, shared test vectors); this class feeds it events
 // and runs the effects (IncidentEngine+Effects.swift). The iOS twin of Android's IncidentEngine.kt.
@@ -18,14 +7,12 @@ enum ComposeOutcome: Sendable { case sent, cancelled, failed }
 final class IncidentEngine: ObservableObject {
     @Published private(set) var view = IncidentViewState()
     @Published var onMap = false                            // she opened the map while the SOS stays on (RootView)
-    @Published var compose: ComposeRequest?                 // set when Messages should open
-    @Published var messages: MessagesPath = .notOpened      // what happened in Messages
-    @Published var endedText: String?                       // the "SOS is over" text for contacts, once it has ended
+    @Published var alert: AlertPath = .notSent              // what happened to the SOS push alert (set by FamilyServices)
+    @Published var endedAlert: AlertPath = .notSent         // the same, for the "it's over" alert
 
     private(set) var state = IncidentState()
     let store: LocalStore, packs: PackStore, location: LocationService, network: NetworkMonitor, sync: IncidentSync
     var writer = SosMessageWriter()
-    var canSendText: () -> Bool = { false }                 // set by AppServices (asks MessageUI)
     var dial: (String) -> Void = { _ in }
     var batteryPercent: () -> Int? = { nil }
     // The pack for where she is: local numbers and places (set by AppServices; Logic/LocalHelp.swift).
@@ -40,8 +27,7 @@ final class IncidentEngine: ObservableObject {
         self.store = store; self.packs = packs; self.location = location; self.network = network; self.sync = sync
     }
 
-    // Test mode (debug builds: always on the simulator, and on a real iPhone unless launched with
-    // -realTexts YES): Messages is not opened; the screen says so and shows the text instead. See TestMode.swift.
+    // Only in the simulator: no alert is sent and nothing is dialed. See TestMode.swift.
     var testMode: Bool { TestMode.isOn }
 
     // ---- Intents: the small set of things screens and triggers may ask for ----
@@ -49,8 +35,8 @@ final class IncidentEngine: ObservableObject {
         let input = IncidentInput(sessionId: UUID().uuidString.lowercased(), method: method, userConfirmed: true,
                                   description: description.trimmingCharacters(in: .whitespacesAndNewlines), triggerReasons: reasons,
                                   location: location.lastFix, online: network.isOnline, startedAtMillis: Clock.nowMillis)
-        messages = .notOpened
-        endedText = nil
+        alert = .notSent
+        endedAlert = .notSent
         dispatch(.startSos(input))
         dispatch(.signal(canSend: network.isOnline))
         describe(state.description) // sets the plain message at once, and asks the AI if there are words
@@ -67,7 +53,7 @@ final class IncidentEngine: ObservableObject {
 
     func imOk() { dispatch(.imOk) }       // the screen has already asked "are you sure?"
     func cancel() { dispatch(.cancel) }   // backed out before sending anything
-    func reset() { dispatch(.reset); messages = .notOpened; endedText = nil }
+    func reset() { dispatch(.reset); alert = .notSent; endedAlert = .notSent }
     func callEmergency() { dial(view.emergencyNumber) }
 
     // ---- Events from the phone ----

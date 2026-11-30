@@ -23,7 +23,7 @@ final class PeoplePageTests: XCTestCase {
         XCTAssertTrue(web.contains("btn: \"\(PeoplePage.button(.me))\""))
         XCTAssertEqual(PeoplePage.button(.phone, their: "Mom"), "Add Mom")
         XCTAssertTrue(web.contains("btn: `Add ${esc(their)}`"))
-        for word in [PeoplePage.pick, PeoplePage.back, PeoplePage.remove, PeoplePage.textLink, PeoplePage.copyLink, PeoplePage.button(.list), PeoplePage.more] {
+        for word in [PeoplePage.pick, PeoplePage.back, PeoplePage.remove, PeoplePage.copyLink, PeoplePage.button(.list), PeoplePage.more] {
             XCTAssertTrue(web.contains(">\(word)</button>"), word)
         }
         XCTAssertTrue(web.contains("\"\(PeoplePage.copied)\""))

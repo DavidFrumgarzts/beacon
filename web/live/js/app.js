@@ -8,7 +8,8 @@ import { store, cleanPhone, joinNames } from "../../js/store.js";
 import { askAi, warmUp } from "../../js/ai.js";
 import { scanScreen } from "./scan.js";
 import { recommends, judge } from "../../js/scams.js";
-import { smsLink } from "../../js/sos.js";
+import { shareText } from "../../js/share.js";
+import { OFF_TOPIC, SCOPE, isOffTopic, isUrgent } from "../../js/scope.js";
 import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
 import { savedTrip, planTrip, routeTo, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
@@ -23,7 +24,7 @@ import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
 import { addBaseMap, loadVectorMap, GLOBE_BELOW, placeAt } from "./basemap.js";
 import { recordTrail, startAnswering, startSaving, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
 import { sendAlert, alertsSent } from "./notify.js";
-import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
+import { dangerAlerts, stoppedMinutes, shouldAlertStill, watchRoute, routeIsLate } from "../../js/alerts.js";
 import { onboarding } from "./onboard.js";
 import { bookingScreen } from "./bookingscreen.js";
 import { aiScreen } from "./aiscreen.js";
@@ -138,7 +139,9 @@ function setup() {
     e.preventDefault(); store.name = $("#name").value;
     const link = await checkinLink({ city: city.name, country: city.country });
     if (!link) return ($("#error").textContent = "Beacon needs a connection once to make the link.");
-    location.href = smsLink(store.contacts.map((c) => c.phone), `${store.name || "I"} added you to Beacon. Open this to see how ${store.name || "I"} ${store.name ? "is" : "am"} any time, and tap "Get alerts on this phone": ${link}`);
+    const text = `${store.name || "I"} added you to Beacon. Open this to see how ${store.name || "I"} ${store.name ? "is" : "am"} any time, and tap "Get alerts on this phone": ${link}`;
+    const how = await shareText(text);
+    if ($("#error")) $("#error").textContent = how === "copied" ? "Copied. Paste it in a message to them." : how === "failed" ? text : "";
     answer();
   });
   app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { store.removeContact(+b.dataset.del); setup(); }));
@@ -157,6 +160,7 @@ let map = null;
 let homeArgs = []; // what Home is showing now, so a redraw (new position, places arriving) keeps the route on the map
 function home(highlight = null, way = null, look = null) {
   homeArgs = [highlight, way, look];
+  followRoute(way);
   const shown = here.places.find((p) => p.name === highlight) || null;
   const card = shown && where() ? { ...shown, meters: meters(where(), shown) } : helpPlace();
   const areas = look ? lookAreas(look).length : 0;
@@ -172,7 +176,7 @@ function home(highlight = null, way = null, look = null) {
   const head = (title) => `<div class="drawer-head"><h2>${title}</h2><button class="drawer-x" id="closedrawer" aria-label="Close">${icon.close}</button></div>`;
   const drawers = {
     "": ctx ? `<div class="drawer">${ctx}</div>` : "",
-    help: `<div class="drawer">${head("Help near you")}${placeCard}<div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div></div>`,
+    help: `<div class="drawer">${head("Help near you")}${placeCard}<div class="two"><button id="ok">${icon.check}I'm OK</button><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div></div>`,
     more: `<div class="drawer">${head("More")}${hotelCard()}<button class="card slim" id="avoidstart"><div class="grow"><div class="label">Avoid an area</div></div></button>${showAi ? `<button class="card slim" id="aihome"><div class="grow"><div class="label">AI in Beacon</div></div></button>` : ""}</div>`,
   };
   app.innerHTML = `
@@ -181,7 +185,7 @@ function home(highlight = null, way = null, look = null) {
         <nav class="dockbar" aria-label="Beacon">
           <button data-drawer="help">${icon.help}<span>Help</span></button>
           <button id="family">${icon.people}<span>People</span></button>
-          <button class="sosfab hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. Works with no signal."><span class="sostip"></span><b>SOS</b><small>hold</small></button>
+          <button class="sosfab hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. With no internet, it waits until you're back online."><span class="sostip"></span><b>SOS</b><small>hold</small></button>
           <button id="gohome">${icon.house}<span>Home</span></button>
           <button data-drawer="more">${icon.more}<span>More</span></button>
         </nav>
@@ -192,7 +196,6 @@ function home(highlight = null, way = null, look = null) {
       <form class="askbar" id="askform"><img class="logo" src="/icons/mark.svg" alt=""><input id="box" placeholder="Where to? Or ask Beacon" autocomplete="off" enterkeyhint="search" aria-label="A place, an address or a question"><button class="sq" aria-label="Go">${icon.arrow}</button></form>
     </div>`;
   drawMap(shown, way, look);
-  const okText = `${store.name || "I"} ${store.name ? "is" : "am"} OK · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : ""}`;
   // One drawer at a time over the bar: Help, More, or the card for what the map is showing. Tapping the same tab closes it.
   const open = (kind) => {
     const el = $("#drawer");
@@ -201,7 +204,13 @@ function home(highlight = null, way = null, look = null) {
     $("#closedrawer")?.addEventListener("click", () => open(""));
     $("#unlook")?.addEventListener("click", () => home());
     $("#place")?.addEventListener("click", () => home(card.name));
-    if ($("#ok")) $("#ok").href = smsLink(store.contacts.map((c) => c.phone), okText);
+    $("#ok")?.addEventListener("click", async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true; b.textContent = "Sending…";
+      const r = await sendAlert("ok", { lat: here.at?.lat, lng: here.at?.lng });
+      b.textContent = r.status === "offline" ? "Not sent: no connection" : r.count ? `Sent to ${r.count}` : "Not sent: no one has alerts on";
+      b.disabled = false;
+    });
     $("#aihome")?.addEventListener("click", () => aiScreen(app, { back: () => home(), backIcon: icon.back }));
     $("#hotel")?.addEventListener("click", () => bookingScreen(app, { back: () => home(), backIcon: icon.back }));
     $("#avoidstart")?.addEventListener("click", () => { avoiding = []; home(highlight, way, look); });
@@ -438,10 +447,18 @@ function watchGps() {
     if (first || !saved() || meters(saved().center, here.at) > 1500) { here.places = await placesAround(here.at); keepHospitalDrive(); }
     if ($(".sheet") && first) home(...homeArgs); // redraw Home once more with the places; later moves only move your dot (moveMe)
   }, (err) => { if (err.code === 1) { here.denied = true; if ($(".sheet")) home(...homeArgs); } }, { enableHighAccuracy: true, maximumAge: 15000 });
+  // While she stands still watchPosition goes silent, so "hasn't moved" needs a look of its own; so does being late.
+  setInterval(() => {
+    checkLate();
+    navigator.geolocation.getCurrentPosition((pos) => {
+      here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      recordTrail(here.at); watchAlerts();
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+  }, 30000);
 }
 
 // Red zones from police data (unsafezones.js), drawn only within a 30-minute walk of her or on her saved routes.
-// Fetched once per ~2 km while online; redrawn when she has moved 200 m. They never text anyone.
+// Fetched once per ~2 km while online; redrawn when she has moved 200 m. Walking into one alerts her people.
 let zoneLayer = null, zonesAt = null, zoneWay = null;
 function policeZones() {
   const at = where(), trip = savedTrip(), seen = new Set();
@@ -452,7 +469,7 @@ function shownAreas() {
   const at = where(), trip = savedTrip();
   const lines = [trip?.there?.path, trip?.back?.path, zoneWay?.route?.path].filter(Boolean);
   // Every area of the night, at any hour: she plans her evening by day, so the map shows them all day.
-  // (Her people are only texted while an area applies: watchAlerts uses areasNow.)
+  // Walking into any of them alerts her people (watchAlerts).
   return [...areasAllNight(city.name), ...zonesToShow(policeZones(), at && [at.lat, at.lng], { graph: tripGraph(), lines })];
 }
 addEventListener("beacon-areas", () => redrawZones()); // new areas researched for this city
@@ -470,23 +487,33 @@ function routeNotes(w) {
   return `${zones ? `<p class="small">${esc(zones)}</p>` : ""}${quiet ? `<p class="small note-amber">${esc(quiet)}</p>` : ""}`;
 }
 
-// Alerts her people by itself when she walks into an area marked dangerous (once per area an hour),
-// or stops for 5+ minutes on the way back from a trip (once per stop).
-let insideAreas = new Set(), stillTexted = false;
-const lastDangerText = {};
+// Alerts her people by itself (js/alerts.js): walked into a red area, stopped for 5+ minutes, or late on a walk.
+let insideAreas = new Set(), alertedStop = null, route = null;
+const lastDanger = {};
 function watchAlerts() {
   if (!here.at || !store.contacts.length) return;
   const at = [here.at.lat, here.at.lng], now = Date.now();
-  // Only Beacon's reviewed list and her own marks alert anyone; red zones from police data never do (alerts.js).
-  const d = dangerTexts(at, areasNow(city.name), insideAreas, lastDangerText, now);
+  const d = dangerAlerts(at, shownAreas(), insideAreas, lastDanger, now);
   insideAreas = d.inside;
-  for (const a of d.text) sendAlert("danger", { place: a.name, lat: here.at.lat, lng: here.at.lng, police: police() });
+  for (const place of d.alert) sendAlert("danger", { place, lat: here.at.lat, lng: here.at.lng, police: police() });
+  if (alertedStop && meters(alertedStop, here.at) > 60) alertedStop = null; // she moved on: a new stop counts
   const minutes = stoppedMinutes(trail(), now);
-  if (minutes < 5) stillTexted = false;
-  else if (shouldTextStill({ trip: savedTrip(), at, minutes, now, textedThisStop: stillTexted })) {
-    stillTexted = true;
+  if (shouldAlertStill({ at, home: savedHotel(), minutes, alertedThisStop: !!alertedStop })) {
+    alertedStop = { ...here.at };
     sendAlert("still", { minutes, lat: here.at.lat, lng: here.at.lng, police: police() });
   }
+  checkLate();
+}
+// The walk Home is showing. A new place starts the time; the same walk worked out again keeps it; no walk ends it.
+function followRoute(way) {
+  const path = way && !way.drive ? way.route?.path : null, to = path?.[path.length - 1];
+  if (!to) { route = null; return; }
+  if (route && !route.done && Math.abs(route.to[0] - to[0]) < 0.0005 && Math.abs(route.to[1] - to[1]) < 0.0005) return;
+  route = watchRoute({ name: way.to?.name || "where she's staying", to, minutes: way.route.minutes || 0, from: here.at && [here.at.lat, here.at.lng], now: Date.now() });
+}
+function checkLate() {
+  if (!store.contacts.length || !routeIsLate(route, here.at && [here.at.lat, here.at.lng], Date.now())) return;
+  sendAlert("late", { place: route.name, lat: here.at?.lat, lng: here.at?.lng, police: police() });
 }
 
 // ---------- Ask Beacon: answers from what's saved (numbers, nearby places, reported scams) ----------
@@ -644,23 +671,28 @@ async function send(text, known = null) {
     // Online: Gemini with Google Search answers first (Beacon's server). No signal, or no answer: the hybrid model below.
     const web = await askOnline({ question: text, city: city.name, country: city.country, facts: facts(), earlier });
     if (web) return said(web.text, { sources: web.sources, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
-    const ai = await askAi(`You are Beacon, a calm, practical companion for someone traveling${inCity()}. Give a real, useful answer.
+    const ai = await askAi(`You are Beacon, a calm, practical companion for someone traveling${inCity()}.
+${SCOPE}
+For those subjects, give a real, useful answer.
 - For anything near her (places to get help, phone numbers, distances, areas to avoid), use the FACTS below: copy names and numbers exactly and never invent one.
-- For everything else (is something safe, how things work here, transport, customs, scams, what to do in a situation), answer from what you know. Be specific and practical. If it may have changed, say "check locally".
+- When the FACTS don't cover one of those subjects, answer from what you know. Be specific and practical. If it may have changed, say "check locally".
 - Only when she asks how to get to a place: tell her to type its name and Beacon shows the walking route around areas to avoid. Otherwise don't mention routes.
-- Never refuse and never say you don't have something saved. Be short: the answer first, then what to do. At most 2 short sentences, 40 words in all. Plain words, no headings, no lists. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
+- Never refuse one of those subjects and never say you don't have something saved. Be short: the answer first, then what to do. At most 2 short sentences, 40 words in all. Plain words, no headings, no lists. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
 FACTS
 ${facts()}
 EARLIER
 ${earlier}
 QUESTION: ${text}`, { feature: "ask" });
-    const reply = ai?.text ?? plainAnswer(text);
+    // Off-topic: the one fixed reply. But never a refusal to someone who may be in trouble: the plain rules answer.
+    const off = isOffTopic(ai?.text);
+    if (off && !isUrgent(text)) return said(OFF_TOPIC);
+    const reply = off ? plainAnswer(text) : ai?.text ?? plainAnswer(text);
     // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
     if (/don'?t have that saved/i.test(reply) && !mightBePlace && (await goTo(bare, true))) return;
     said(reply, { place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
 }
 
-// ---------- SOS: a few words in, a clear message out, sent from your messages app ----------
+// ---------- SOS: a few words in, a clear message out, sent as a push alert ----------
 function sos(note = "", draft = "") {
   const people = store.contacts;
   app.innerHTML = `<div class="screen focus">
@@ -684,18 +716,18 @@ function sos(note = "", draft = "") {
       $("#write").disabled = true; $("#write").textContent = "Writing…";
       const who = store.name || "Your contact";
       const map = here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : "";
-      const ai = await askAi(`Rewrite this emergency note into a clear SOS text message for family. Max 50 words. Third person about ${who}${inCity()}.
+      const ai = await askAi(`Rewrite this emergency note into a clear SOS message for family. Max 50 words. Third person about ${who}${inCity()}.
 Keep every fact; add none. End with: "Call ${who} now. If there is no answer, call ${police()}."
 Note: "${text}"`, { feature: "sos" });
       sos(text, (ai?.text ?? `${who} needs help${inCity()}: ${text}. Call ${who} now. If there is no answer, call ${police()}.`) + map);
     };
   } else {
-    // Sent by Beacon itself (a text message from Beacon's number). With no signal it waits and goes when it can.
+    // Sent by Beacon itself, as a push alert. With no internet it waits and goes when it can.
     $("#send").onclick = async () => {
       $("#send").disabled = true; $("#send").textContent = "Sending…";
       const text = $("#draft").value, message = text.replace(/\s*Where: https?:\/\/\S+/g, "").trim();
       const r = await sendAlert("sos", { message, lat: here.at?.lat, lng: here.at?.lng });
-      sent(r, smsLink(people.map((c) => c.phone), text));
+      sent(r);
     };
   }
 }
@@ -703,20 +735,19 @@ Note: "${text}"`, { feature: "sos" });
 // Hold for SOS: the alert goes by itself, with where she is, the moment the hold completes. No typing first:
 // she can add what's happening afterwards (a second alert with her words).
 async function sosNow() {
-  const who = store.name || "Your contact", people = store.contacts;
+  const who = store.name || "Your contact";
   const message = `${who} needs help${inCity()}. Call ${who} now. If there is no answer, call ${police()}.`;
-  const map = here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : "";
   app.innerHTML = `<div class="screen center focus" style="text-align:center"><h1>Sending your SOS…</h1><a class="btn red" href="tel:${police()}" style="display:grid;place-items:center;text-decoration:none">Call ${police()}</a></div>`;
   const r = await sendAlert("sos", { message, lat: here.at?.lat, lng: here.at?.lng });
-  sent(r, smsLink(people.map((c) => c.phone), message + map), true);
+  sent(r, true);
 }
 
-function sent({ status, count } = {}, fallback = "", addWords = false) {
-  const place = helpPlace(), reached = status === "sent" && count > 0;
+function sent({ status, count } = {}, addWords = false) {
+  const place = helpPlace(), first = store.contacts[0], reached = status === "sent" && count > 0;
   app.innerHTML = `<div class="screen center focus" style="text-align:center">
-    <h1>${reached ? `Your SOS reached ${count === 1 ? "1 person" : `${count} people`}` : status === "waiting" ? "Your SOS is waiting for signal" : "Send your SOS as a text"}</h1>
-    <p class="small">${reached ? "Their phones showed your message and where you are." : status === "waiting" ? "Beacon sends the alert by itself as soon as there's a connection. A text may get through sooner:" : "Nobody has turned on Beacon alerts yet, so send it as a text:"}</p>
-    ${reached ? "" : `<a class="btn" href="${esc(fallback)}" style="display:grid;place-items:center;text-decoration:none">Send as a text</a>`}
+    <h1>${reached ? `Your SOS reached ${count === 1 ? "1 person" : `${count} people`}` : status === "waiting" ? "Your SOS hasn't been sent yet" : "Your SOS didn't reach anyone"}</h1>
+    <p class="small">${reached ? "Their phones showed your message and where you are." : status === "waiting" ? "It needs internet. Keep Beacon open: it sends by itself when you're back online. If you have phone signal, call now:" : "Your people may not have turned on Beacon alerts. Call now:"}</p>
+    ${reached || !first ? "" : `<a class="btn" href="tel:${esc(first.phone)}" style="display:grid;place-items:center;text-decoration:none">Call ${esc(first.name)}</a>`}
     <a class="btn red" href="tel:${police()}" style="display:grid;place-items:center;text-decoration:none">Call ${police()}</a>
     ${addWords ? '<button class="btn quiet" id="words">Add what\'s happening</button>' : ""}
     ${place ? `<button class="outline" id="go" style="width:100%;text-align:left"><i class="dot big" style="background:${KIND_COLOR[place.kind]}"></i><div><div class="label">Walk to ${esc(place.name)}</div><p class="small">${dist(place.meters)}, open 24 hours</p></div></button>` : ""}

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The one dark bar at the bottom of Home (web/live "dockbar"): Help, People, SOS, Scan, More.
+// The one dark bar at the bottom of Home (web/live "dockbar"): Help, People, SOS, Home, More.
 // Help and More open a drawer over the bar; the open one's label is underlined.
 struct HomeBar: View {
     static let height: CGFloat = 66
@@ -10,16 +10,17 @@ struct HomeBar: View {
     var pointAtSos = false                // a beacon://sos link brought her here: ring the button for a moment
     var onTab: (HomeDrawer) -> Void
     var onPeople: () -> Void
-    var onScan: () -> Void
+    var goingHome: Bool                   // a route is being worked out
+    var onHome: () -> Void
     var onSos: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             tab("Help", "lifepreserver", on: open == .help, hint: "Places to get help, I'm OK and the police") { onTab(.help) }
-            tab("People", "person.2", hint: "Your family link, answers and alerts", onPeople)
+            tab("People", "person.2", hint: "Your link and who gets your SOS", onPeople)
             Color.clear.frame(maxWidth: .infinity).accessibilityHidden(true)   // SOS stands here
-            tab("Scan", "camera", hint: "Check a photo for a scam", onScan)
-            tab("More", "ellipsis", on: open == .more, hint: "Safe walk, your hotel and more") { onTab(.more) }
+            tab("Home", "house", hint: "Shows the safe way back to where you're staying", onHome).disabled(goingHome)
+            tab("More", "ellipsis", on: open == .more, hint: "Scan, where you're staying and more") { onTab(.more) }
         }
         .padding(.horizontal, 6)
         .frame(height: Self.height)
@@ -64,7 +65,7 @@ struct SosFab: View {
     @State private var tipTimer: Task<Void, Never>?
 
     var body: some View {
-        HoldButton(voiceOverLabel: "Hold for SOS. Works with no signal", action: action, onShortTap: showTip) { progress, _ in
+        HoldButton(voiceOverLabel: "Hold for SOS. Alerts need internet", action: action, onShortTap: showTip) { progress, _ in
             ZStack {
                 Circle().fill(BeaconColors.red)
                 Circle().fill(Color.black.opacity(0.28)).scaleEffect(progress)

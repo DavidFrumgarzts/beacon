@@ -19,10 +19,11 @@ import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 
 // The top of the SOS sent screen (Figma "09 SOS sent"): the ring, the headline and what is still on its way.
-// The green tick and "knows" appear ONLY when a message was reported delivered; until then the ring is
-// blue with a clock and the words say exactly where the message is (DeliveryWording).
+// The green tick appears ONLY when at least one phone was sent the alert; until then the ring is blue with a
+// clock and the words say exactly what happened (AlertWording).
 @Composable
-fun SosStatusHeader(summary: DeliveryWording.Summary, ended: Boolean, testMode: Boolean) {
+fun SosStatusHeader(summary: DeliveryWording.Summary, endedLine: String?, testMode: Boolean) {
+    val ended = endedLine != null
     val good = summary.anyDelivered || ended
     val tint = if (good) HomewardColors.Green else HomewardColors.Primary
     val tile = if (good) HomewardColors.GreenTint else HomewardColors.PrimaryTint
@@ -36,7 +37,7 @@ fun SosStatusHeader(summary: DeliveryWording.Summary, ended: Boolean, testMode: 
         }
         Text(if (ended) "SOS ended" else summary.headline, style = HomewardType.Title, textAlign = TextAlign.Center)
         // Where the message is, said quietly under the headline (Figma 9 has the headline alone when all is delivered).
-        if (ended) Text("Your contacts are being told it is over. Location sharing has stopped.", style = HomewardType.Small, textAlign = TextAlign.Center)
+        if (endedLine != null) Text(endedLine, style = HomewardType.Small, textAlign = TextAlign.Center)
         else summary.lines.forEach { line ->
             Text(line, style = HomewardType.Small, color = if (line.startsWith("Couldn't")) HomewardColors.Red else HomewardColors.TextMuted, textAlign = TextAlign.Center)
         }
@@ -47,5 +48,5 @@ fun SosStatusHeader(summary: DeliveryWording.Summary, ended: Boolean, testMode: 
 // Debug builds only: makes it impossible to mistake a test run for a real SOS.
 @Composable
 fun TestModeTag() {
-    Text("Test mode: no real SMS", style = HomewardType.Small, color = HomewardColors.Amber, modifier = Modifier.background(HomewardColors.AmberTint, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp))
+    Text("Test mode: no real alerts", style = HomewardType.Small, color = HomewardColors.Amber, modifier = Modifier.background(HomewardColors.AmberTint, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp))
 }

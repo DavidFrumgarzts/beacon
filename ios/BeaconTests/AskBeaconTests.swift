@@ -37,4 +37,18 @@ final class AskBeaconTests: XCTestCase {
         XCTAssertEqual(AskBeaconRules.answer(question: "Tell me a joke", pack: pack, here: bar, hour: 1), "I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call 190.")
         XCTAssertTrue(AskBeaconRules.answer(question: "Where can I get help?", pack: pack, here: nil, hour: 1).contains("I don't know where you are yet"))
     }
+
+    // Ask Beacon only talks about safety, help and getting around, in the same words as the website and the server.
+    func testItsSubjectsAreTheSameEverywhereAndTroubleIsNeverRefused() throws {
+        let web = String(decoding: try Repo.data("web/js/scope.js"), as: UTF8.self)
+        XCTAssertTrue(web.contains("\"\(AskScope.offTopic)\""))
+        XCTAssertTrue(web.contains(AskScope.urgentPattern))
+        let shared = String(decoding: try Repo.data("shared/prompts/ask-beacon.txt"), as: UTF8.self)
+        XCTAssertTrue(shared.contains(AskScope.rules))
+        XCTAssertTrue(AskBeaconPrompt.build(question: "q", pack: try Repo.rioPack(), here: nil, hour: 1).contains(AskScope.rules))
+
+        XCTAssertTrue(AskScope.isOffTopic(AskScope.offTopic)); XCTAssertFalse(AskScope.isOffTopic("Call 190."))
+        for q in ["Someone is following me", "I was raped", "i want to kill myself", "I can't breathe", "My drink was spiked", "he has a KNIFE", "I'm lost", "help", "Is the taxi driver scamming me?"] { XCTAssertTrue(AskScope.isUrgent(q), q) }
+        for q in ["Tell me a joke", "Write Python code for me", "Who won the game?", "Give me a pasta recipe"] { XCTAssertFalse(AskScope.isUrgent(q), q) }
+    }
 }

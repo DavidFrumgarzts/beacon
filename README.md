@@ -115,10 +115,10 @@ The two functions call Gemini from the server, not through Firebase AI Logic.
 
 - **The city:** Beacon saves emergency numbers when known and places to get help. All three apps can save areas to avoid. If she saves a real booking or address on iPhone, Beacon can also research that city's areas before she gets there. In a new city, it needs a connection once to recognize where she is before it can use those areas offline. If iPhone or web doesn't know the local number, it shows 112.
 - **Walking routes:** most new routes start with a ready-made one. If it crosses an area to avoid, Beacon uses its own router to avoid it when possible. New routes need a connection. Only the web app can save streets for an offline way back.
-- **Message status:** Beacon shows what it knows about each alert or text. On iPhone, the traveler presses send in Messages, and iOS doesn't tell apps if a text was delivered.
+- **Message status:** Beacon says an alert was sent only when at least one phone was sent it. It can't tell if anyone saw it.
 
 **Know the limits:**
-- Beacon can't send alerts without a connection. Some texts can go over a cell network without internet.
+- Beacon can't send alerts without internet, and it sends no text messages. An SOS made offline waits on the phone and is sent once Beacon is running and online. With cell signal but no internet, call instead.
 - Near a border, or offline in a new country, Beacon may show the last country's emergency number. **Android's SOS uses her location and mobile network to choose the number, and uses 112 if it knows she has left the saved country but not which number to use. It can still use the saved pack's number within 100 km of that pack, or when her location is old or missing and the phone can't tell which country it's in.**
 - Android's city packs, including their numbers and phrases, come from Gemini with Google Search. They need checking before anyone relies on them.
 - A place to get help isn't guaranteed to be safe, and neither is an area that isn't marked.
@@ -160,7 +160,7 @@ The main screens don't show where AI ran. Each platform has a way to check this 
 **On the web** (no setup or build):
 
 1. In desktop Chrome 139 or later, open `chrome://flags`. Turn on `#prompt-api-for-gemini-nano-multimodal-input` and, if you see it, `#prompt-api-for-gemini-nano`. Restart Chrome. Make sure you have enough free space for the model.
-2. Open **https://homeward-6999c.web.app/live/?showAi**. Finish setup with a name and a contact (the test number +1 212 555 0100 works), and allow location. Don't tap **Text them the link**.
+2. Open **https://homeward-6999c.web.app/live/?showAi**. Finish setup with a name and a contact (the test number +1 212 555 0100 works), and allow location. You don't need to copy or share the link.
 3. Go to **More > AI in Beacon** and download the model if asked. Wait until it says the model is ready. If the screen doesn't update, go back and reopen it.
 4. Go back to the map. **Turn Wi-Fi off without closing Beacon**, then ask "What should I do if someone follows me?"
 5. Open **AI in Beacon** again. The new answer should say **On this computer**. Answers from live search aren't listed here.
@@ -262,7 +262,7 @@ Use desktop Chrome 139 or later. To skip Firebase setup, [test our live site](#f
    python3 web/serve.py
    ```
 
-7. Finish setup with made-up details. Don't tap **Text them the link**. `?showAi` adds **More > AI in Beacon**, which shows the model's status and where recent answers ran.
+7. Finish setup with made-up details. You don't need to copy or share the link. `?showAi` adds **More > AI in Beacon**, which shows the model's status and where recent answers ran.
 8. **Test the cloud** before the model downloads, or in a browser without it. Ask a safety question online. The new entry should say **Cloud**.
 9. **Test on-device AI.** Download the model from **AI in Beacon** if asked, and wait until it's ready. Turn off Wi-Fi without closing the page, then ask again. The new entry should say **On this computer**. You can also run `await LanguageModel.availability()` in the DevTools console. `available` means the model is ready.
 
@@ -290,7 +290,7 @@ You don't need these to test hybrid AI in Ask Beacon, SOS messages or Scan. They
 | [`ios/`](ios/) | iOS app (SwiftUI) | Xcode (`ios/Beacon.xcodeproj`) |
 | [`web/`](web/) | Web app for desktop Chrome, plus `web/live/` (Beacon live) and `web/ny/`. No build step | none to run; `npm` for tests |
 | [`shared/`](shared/) | What all three apps share: data shapes, demo fixtures, AI prompt texts, test vectors | read by each platform's tests |
-| [`backend/`](backend/) | Server-side code all three apps use: `backend/firebase/` (Firestore rules and their tests), `backend/functions/` (Cloud Functions, e.g. sending texts) | Firebase CLI, `npm` |
+| [`backend/`](backend/) | Server-side code all three apps use: `backend/firebase/` (Firestore rules and their tests), `backend/functions/` (Cloud Functions, e.g. push alerts) | Firebase CLI, `npm` |
 | [`docs/`](docs/) | Design rules, specs, demo material | |
 
 `firebase.json` and `.firebaserc` stay at the repo root: the Firebase CLI only hosts a folder inside the one holding `firebase.json`, and it points at `web/`, `backend/firebase/` and `backend/functions/` from there. New logic that more than one app needs goes into `shared/` (data, prompts, test vectors) or `backend/` (code that runs on a server), not into one app's folder.
@@ -324,7 +324,7 @@ cd android && ./gradlew test assembleDebug
 
 - In Android Studio, open the `android/` folder (not the repo root).
 - `android/app/google-services.json` must be on disk (Firebase console > Project settings > the Android app, package `app.homeward`). It is git-ignored.
-- On an emulator, debug builds run in **Test mode: no real SMS**: nothing is sent, and each text is shown as sent, then delivered, so the screens can be checked. Release builds always use the real sender.
+- On an emulator, debug builds run in **Test mode: no real alerts**: nothing is sent, and the screens say so. Release builds always send real alerts.
 - On-device AI needs a phone with Gemini Nano (Pixel 9 or newer, recent Samsung flagships). Emulators have none and fall back to the cloud.
 - With no AI settings, hybrid AI uses the project in `google-services.json`. To use a separate AI project, as we do, add its Android app's `AI_API_KEY`, `AI_APP_ID` and `AI_PROJECT_ID` to `android/local.properties`. Then register the App Check debug token for each project.
 - Optional: `CARTO_KEY=your_key` in `android/local.properties` for the Google Maps-like map style. Without it the app uses plain OpenStreetMap tiles.
@@ -356,9 +356,9 @@ Until you register a token, cloud AI requests are refused. If the on-device mode
 
 - **iPhone (our lead app):** Ask Beacon, SOS, family links and check-ins, areas to avoid, Safe Walk, the hotel check, city scams, the photo scam check and AI in Beacon. It also has Live Activities with the Dynamic Island, widgets, a Control Center control and app shortcuts. Not every part has been tested on a real iPhone or with live Firebase.
 - **Web:** the full traveler app, the family page, `/rio` and `/demo`. The main app no longer links to the photo scam check, but `/rio` still has it.
-- **Android:** setup, city packs, maps and walking routes, red-area warnings, Ask Beacon, SOS with text messages, location updates, the family link and scans. Tested on an emulator, not a real phone.
+- **Android:** setup, city packs, maps and walking routes, red-area warnings, Ask Beacon, SOS push alerts, location updates, the family link and scans. Tested on an emulator, not a real phone.
 - **Not built yet:** Android's "How is she?", booking reader and Safe Walk note, and listening or automatic safety checks.
-- **Needs a real phone to test:** on-device AI on iPhone and Android, Messages on iPhone, and sending texts on Android.
+- **Needs a real phone to test:** on-device AI on iPhone and Android, background location on iPhone, and push alerts from both.
 
 The [original plan](docs/specs/2026-11-25-beacon-full-app-plan.md) explains the early decisions, but its status is out of date.
 

@@ -16,6 +16,7 @@ enum AskBeaconPrompt {
         If asked whether the area is OK, use the distances and hours under "Streets to avoid", and name a safer street or place.
         If the facts don't cover it, say "\(Destination.nothingSaved(police: pack.police))"
         Write at most 3 short steps, plain words, no headings.
+        \(AskScope.rules)
 
         FACTS
         \(facts(pack: pack, here: here, hour: hour, areas: areas, numbersKnown: numbersKnown))

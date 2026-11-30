@@ -234,8 +234,8 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
                         onPlace = { showSafePlace = true; drawer = HomeDrawer.None; popup = sheetPlace?.reason },
                         onImOk = {
                             scope.launch {
-                                val reached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CheckInSender.send() }
-                                popup = if (reached.isEmpty()) "Add someone first (People)." else "Sent \"I'm OK\" to ${reached.joinToString(", ")}."
+                                popup = if (AppServices.contacts.all().isEmpty()) "Add someone first (People)."
+                                else app.homeward.features.sos.AlertWording.imOk(CheckInSender.send())
                             }
                         },
                         onPolice = { PoliceCaller.dial(context, police.number) },

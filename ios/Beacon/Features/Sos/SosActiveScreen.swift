@@ -1,7 +1,7 @@
 import SwiftUI
 
 // After Send, and for as long as the SOS is on (Figma "09 SOS sent", with honest wording):
-// what happened to the text and the live link, the text itself, what to do now ("For me"),
+// what happened to the alert and the live link, the message itself, what to do now ("For me"),
 // a phrase to show someone nearby, when the last location update went out, and a quiet way to end it.
 struct SosActiveScreen: View {
     @EnvironmentObject private var incident: IncidentEngine
@@ -15,11 +15,7 @@ struct SosActiveScreen: View {
     var body: some View {
         let view = incident.view
         let ended = view.phase == .resolved
-        let summary = SosPathWording.summarize(names: store.contacts.map(\.name), messages: incident.messages, link: sync.link)
-        // Test mode on a real iPhone (debug build): don't say "simulator". See TestMode.swift.
-        let deviceTest = incident.messages == .testMode && !TestMode.onSimulator && !store.contacts.isEmpty
-        let headline = deviceTest ? "Test mode: no real texts" : summary.headline
-        let lines = deviceTest ? ["Nothing was sent. Outside test mode, Messages opens here with this text ready for \(Names.join(store.contacts.map(\.name)))."] + summary.lines.dropFirst() : summary.lines
+        let summary = SosPathWording.summarize(names: store.contacts.map(\.name), alert: incident.alert, link: sync.link)
         ScrollView {
             VStack(spacing: 18) {
                 // The map stays one tap away while the SOS is on.
@@ -33,28 +29,17 @@ struct SosActiveScreen: View {
                             .buttonStyle(.plain).accessibilityLabel("Map")
                         }
                     }
-                Text(ended ? "SOS ended" : headline).style(.display).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text(ended ? "SOS ended" : summary.headline).style(.display).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 4) {
-                    ForEach(ended ? [sync.link == .off ? "Beacon isn't sharing your location." : "Location sharing has stopped."] : lines, id: \.self) {
+                    ForEach(ended ? [sync.link == .off ? "Beacon isn't sharing your location." : "Location sharing has stopped."] + (view.alertSent ? [SosPathWording.ended(incident.endedAlert)] : []) : summary.lines, id: \.self) {
                         Text($0).style(.small).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if !ended && incident.messages == .cancelled { PrimaryButton(label: "Open Messages again") { incident.reopenMessages() } }
 
                 if ended {
-                    // The "it's over" text for her contacts. On an iPhone she sends it herself, from Messages.
-                    if let text = incident.endedText, view.alertSent {
-                        WhiteCard {
-                            Text(view.testMode ? "\(TestMode.noTexts) Outside test mode this text opens in Messages, ready to send:" : "Tell your contacts. This text is ready in Messages:").style(.small)
-                            Text(text).style(.small, color: BeaconColors.text).padding(.top, 6).textSelection(.enabled)
-                        }
-                        if !view.testMode {
-                            SecondaryButton(label: "Open Messages again") { incident.reopenMessages() }
-                        }
-                    }
                     PrimaryButton(label: "Back to the map") { incident.reset() }
                 } else {
-                    // Figma "09": the text her people got, on a white card, right under the headline.
+                    // Figma "09": her message, on a white card, right under the headline.
                     if !view.contactMessage.isEmpty {
                         WhiteCard(padding: 18) { Text(view.contactMessage).font(BeaconFonts.inter(15, weight: 400)).foregroundStyle(BeaconColors.text).lineSpacing(3).textSelection(.enabled) }
                     }
@@ -78,7 +63,7 @@ struct SosActiveScreen: View {
             Button("Yes, I'm safe now") { incident.imOk() }
             Button("Keep the SOS on", role: .cancel) {}
         } message: {
-            Text("\(sync.link == .off ? "Beacon" : "Location sharing stops, and Beacon") opens Messages so you can tell your contacts it is over.")
+            Text("\(sync.link == .off ? "Beacon" : "Location sharing stops, and Beacon") sends your people an alert that it is over.")
         }
     }
 
@@ -103,9 +88,9 @@ struct SosActiveScreen: View {
     }
 }
 
-// The round mark at the top: a tinted circle with the picture look's dark outline. A green tick once she
-// pressed send in Messages, an amber clock while nothing has gone out, grey once the SOS has ended.
-// The headline under it says exactly what happened (an iPhone can't confirm delivery, so it says "Sent").
+// The round mark at the top: a tinted circle with the picture look's dark outline. A green tick once the
+// alert was sent to a phone, an amber clock while nothing has gone out, grey once the SOS has ended.
+// The headline under it says exactly what happened.
 private struct StatusMark: View {
     var sent: Bool
     var ended: Bool

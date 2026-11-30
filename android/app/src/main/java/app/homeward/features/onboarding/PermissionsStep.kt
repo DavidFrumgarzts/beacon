@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +23,8 @@ import app.homeward.design.components.IconCircle
 import app.homeward.design.components.PrimaryButton
 import app.homeward.design.components.pictureBox
 
-// "Two things Beacon needs": what each permission is for, in one outlined box, then Android asks for both in one go.
-// A picture screen like the rest of setup (the "no signal" picture: the texts are what gets through without data).
+// "One more thing": what the notification permission is for, then Android asks for it.
+// A picture screen like the rest of setup.
 // (Location is asked on the first intro screen, IntroStep.kt, so it is not asked again here.)
 // Moving on works either way; the app falls back gracefully if one is denied.
 @Composable
@@ -36,17 +35,15 @@ fun PermissionsStep(onNext: () -> Unit) {
         page.tint, page.shape, page.description, scrolls = true, mirrored = true,
         picture = { page.layers.forEach { Image(painterResource(picture(page.art, it)), contentDescription = null, modifier = Modifier.fillMaxWidth().aspectRatio(INTRO_PICTURE_RATIO)) } },
     ) {
-        IntroWords("Two things\nBeacon needs")
+        IntroWords("One more thing\nBeacon needs")
         Spacer(Modifier.height(20.dp))
         RowsBox {
-            Reason(Icons.AutoMirrored.Outlined.Chat, "Send text messages", "So your SOS reaches family even with no mobile data.")
-            RowLine()
             Reason(Icons.Outlined.Notifications, "Notifications", "So Beacon can show it is on during an SOS. It says nothing private on your lock screen.")
         }
         Spacer(Modifier.height(10.dp))
         PrimaryButton("Allow") {
-            val notifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
-            ask.launch(arrayOf(Manifest.permission.SEND_SMS) + notifications)
+            // Before Android 13 there is nothing to ask for.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) else onNext()
         }
     }
 }

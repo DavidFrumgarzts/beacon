@@ -24,6 +24,11 @@
 		<key>UIImageName</key>
 		<string>launch_mark</string>
 	</dict>
+	<!-- Her people can see where she is while Beacon is in the background (LocationService, user "family"). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>inter.ttf</string>

@@ -1,13 +1,12 @@
 import SwiftUI
 
 // Home is the map, edge to edge, calm like a maps app (the same layout as web/live `home`): one "Ask Beacon
-// anything" bar on top, one dark bar at the bottom (Help, People, SOS, Scan, More). Everything else shows only
+// anything" bar on top, one dark bar at the bottom (Help, People, SOS, Home, More). Everything else shows only
 // when asked for, in a card just over the bar: Help near you, More, or what the map is showing (a walk, a city
 // she looked up, a place to get help). The map follows her while Home is open, and a red-zone alert shows under
 // the Ask bar (plus a buzz) when she walks toward one. This file only wires the pieces together.
 struct HomeScreen: View {
     var onAsk: (String) -> Void
-    var onEditContacts: () -> Void
     var onFamily: () -> Void
     var onOpen: (Route) -> Void = { _ in }
     var visit: DeepLinkInbox.Visit? = nil   // a beacon:// link, a widget or a shortcut brought her here
@@ -24,7 +23,6 @@ struct HomeScreen: View {
     @State private var topHeight: CGFloat = 0
     @State private var dockHeight: CGFloat = HomeBar.height + HomeBar.sosRise
     @State private var popup: String?
-    @State private var checkIn: ComposeRequest?
     @State private var zoneBuzz = 0      // haptic triggers
     @State private var okTaps = 0
     @State private var looking = CityLookState.shared   // another city she asked Ask Beacon to show (CityLookMap.swift)
@@ -92,7 +90,8 @@ struct HomeScreen: View {
                         HomeBar(open: drawer, pointAtSos: pointing == .sos,
                                 onTab: { tab in withAnimation(.easeOut(duration: 0.15)) { drawer = HomeDrawer.afterTap(tab, open: drawer) } },
                                 onPeople: onFamily,
-                                onScan: { onOpen(.scan) },
+                                goingHome: city.planning != nil,
+                                onHome: { goHome(from: here) },
                                 onSos: { if incident.view.phase == .sosActive { incident.onMap = false } else { incident.startSos(method: .sosButton) } })
                     }
                     .padding(.horizontal, 16).padding(.bottom, bottomGap)
@@ -106,7 +105,7 @@ struct HomeScreen: View {
         .onAppear { location.start(for: "home"); hotel = HotelCardText.now() }
         .onChange(of: city.hotel) { hotel = HotelCardText.now() }
         .onChange(of: showBooking) { hotel = HotelCardText.now() }
-        .navigationDestination(isPresented: $showBooking) { BookingScreen(onBack: { showBooking = false }) }
+        .navigationDestination(isPresented: $showBooking) { StayEditor(onClose: { showBooking = false }) }
         .onDisappear { location.stop(for: "home") }
         // The city's scam list is looked up when Home shows and when the connection comes back, so it is
         // saved before she needs it offline.
@@ -118,7 +117,7 @@ struct HomeScreen: View {
         // (SOS on the bar; I'm OK in Help). It only draws; she still holds or taps the button herself.
         .onChange(of: visit, initial: true) {
             guard visit != nil else { return }
-            popup = nil; checkIn = nil; showBooking = false
+            popup = nil; showBooking = false
             city.selected = nil; city.choosingWalk = false; city.walkProblem = nil
         }
         .task(id: visit) {
@@ -139,9 +138,6 @@ struct HomeScreen: View {
         .sensoryFeedback(.warning, trigger: zoneBuzz)
         .sensoryFeedback(.success, trigger: okTaps)
         .alert("Beacon", isPresented: .constant(popup != nil), actions: { Button("OK") { popup = nil } }, message: { Text(popup ?? "") })
-        .sheet(item: $checkIn) { request in
-            MessageComposer(request: request) { _ in checkIn = nil }.ignoresSafeArea()
-        }
     }
 
     // The one card over the bar: Help or More when she opened it; otherwise what the map is showing, if anything.
@@ -157,8 +153,8 @@ struct HomeScreen: View {
             }
         case .more:
             HomeDrawerCard(title: "More", maxHeight: maxHeight, onClose: { drawer = nil }) {
-                MoreDrawer(items: HomeMenu.more(savedHotel: BookingStore.saved?.booking.hotel, hasContacts: !store.contacts.isEmpty, planning: city.planning, showAi: AiDebug.isOn),
-                           busy: city.planning != nil, hotelNote: BookingStore.saved == nil ? nil : hotel.detail, onPick: pick)
+                MoreDrawer(items: HomeMenu.more(savedHotel: BookingStore.saved?.booking.hotel ?? city.hotel?.name, showAi: AiDebug.isOn),
+                           hotelNote: BookingStore.saved == nil ? nil : hotel.detail, onPick: pick)
             }
         case nil:
             if let look = looking.look {
@@ -181,23 +177,36 @@ struct HomeScreen: View {
         Task { await city.showWay(to: name, at: point, from: here, packZones: packs.pack.zones, online: network.isOnline) }
     }
 
+    // One tap on the house: the safe walk back to where she's staying. No exact address saved yet: ask for it.
+    private func goHome(from here: GeoPoint?) {
+        guard city.planning == nil else { return }
+        guard let home = city.hotel ?? BookingStore.saved.flatMap({ BookingStore.hotel(for: $0) }) else { drawer = nil; showBooking = true; return }
+        guard let here else { popup = "Beacon doesn't know where you are yet. Allow location and try again."; return }
+        if here.meters(to: home.point) < 60 { popup = "You're already there."; return }
+        looking.look = nil
+        withAnimation(.easeOut(duration: 0.15)) { drawer = nil }
+        // Not planWalk: this card says so when the only way goes through an area to avoid.
+        Task { await city.showWay(to: home.name, at: home.point, from: here, packZones: packs.pack.zones, online: network.isOnline) }
+    }
+
     private func pick(_ row: HomeMenu.Row) {
         switch row {
-        case .safeWalk: looking.look = nil; drawer = nil; city.choosingWalk = true   // a walk starts from where she is
+        case .scan: onOpen(.scan)
         case .hotel: showBooking = true
         case .scams: onOpen(.cityScams)
         case .ai: onOpen(.aiInBeacon)
-        case .contacts: onEditContacts()
         }
     }
 
-    // "I'm OK": opens Messages with the calm text for every contact. In test mode, shows the text instead.
+    // "I'm OK": a push alert to her people. It says whether it was really sent.
     private func imOk() {
-        guard !store.contacts.isEmpty else { popup = "Add someone first (More, then Add who gets your SOS)."; return }
-        let request = CheckIn.request(store: store, pack: city.help(packs.pack, at: location.lastFix?.point).pack, here: location.lastFix?.point)
-        okTaps += 1
-        if incident.testMode { popup = "\(TestMode.noTexts) The text would be:\n\n\(request.body)" }
-        else if incident.canSendText() { checkIn = request }
-        else { popup = "This device can't send texts." }
+        guard !store.contacts.isEmpty else { popup = "Add someone first, in People."; return }
+        let alerts = AppServices.shared.family.alerts
+        let fields = CheckIn.fields(store: store, here: location.lastFix?.point, paused: AppServices.shared.family.answering.paused)
+        Task {
+            let outcome = await alerts.alert(.ok, fields)
+            if case .sent(let count) = outcome, count > 0 { okTaps += 1 }
+            popup = CheckIn.result(outcome, testMode: alerts.testMode)
+        }
     }
 }

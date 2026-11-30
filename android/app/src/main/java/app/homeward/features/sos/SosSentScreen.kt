@@ -24,13 +24,12 @@ import app.homeward.design.components.PrimaryButton
 import app.homeward.design.components.WhiteCard
 import app.homeward.features.incident.contracts.IncidentPhase
 import app.homeward.features.sync.FamilyLink
-import app.homeward.testmode.TestMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 // After Send (Figma "09 SOS sent"), and for as long as the SOS is active. Top to bottom as in the Figma:
-// the ring and who really has the message, the message itself, "Call police", the nearest place to walk to.
+// the ring and what really happened to the alert, the message itself, "Call police", the nearest place to walk to.
 // Below that, quieter: what to do now, a phrase to show someone nearby, location status, and a way to end it.
 // It only draws IncidentViewState and calls the engine's intents.
 @Composable
@@ -38,9 +37,10 @@ fun SosSentScreen(onLeave: () -> Unit) {
     val engine = AppServices.incident
     val view by engine.view.collectAsState()
     val ended = view.phase == IncidentPhase.Resolved
-    val summary = remember(view.deliveries) { DeliveryWording.summarize(view.deliveries) }
+    val alert by AppServices.familyAlerts.sos.collectAsState()
+    val endedAlert by AppServices.familyAlerts.ended.collectAsState()
+    val summary = AlertWording.summarize(alert)
     var confirmEnd by remember { mutableStateOf(false) }
-    val testTexts by TestMode.log.collectAsState()
     val sync by AppServices.incidentSync.status.collectAsState()
     fun clock(millis: Long) = SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
     val leave = { if (ended) engine.reset(); onLeave() }
@@ -50,9 +50,9 @@ fun SosSentScreen(onLeave: () -> Unit) {
         Modifier.fillMaxSize().background(HomewardColors.Background).systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SosStatusHeader(summary, ended, view.testMode)
+        SosStatusHeader(summary, if (ended) "${AlertWording.ended(endedAlert)} Location sharing has stopped." else null, view.testMode)
 
-        // The message they were sent
+        // Her message
         if (view.contactMessage.isNotBlank()) WhiteCard(Modifier.fillMaxWidth()) { Text(view.contactMessage, style = HomewardType.Small, color = HomewardColors.Text) }
 
         if (ended) {
@@ -72,12 +72,6 @@ fun SosSentScreen(onLeave: () -> Unit) {
             )
             TextButton({ confirmEnd = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I'm safe now, end SOS", style = HomewardType.Label, color = HomewardColors.TextMuted) }
         }
-
-        // Debug builds only: the texts in the order a contact's phone would show them.
-        if (view.testMode && testTexts.isNotEmpty()) WhiteCard(Modifier.fillMaxWidth()) {
-            Text("Test mode: what your contacts would receive", style = HomewardType.Label)
-            testTexts.forEach { Text(it, style = HomewardType.Small, color = HomewardColors.Text, modifier = Modifier.padding(top = 10.dp)) }
-        }
     }
 
     if (confirmEnd) AlertDialog(
@@ -85,7 +79,7 @@ fun SosSentScreen(onLeave: () -> Unit) {
         modifier = Modifier.border(2.dp, HomewardColors.Text, RoundedCornerShape(22.dp)), tonalElevation = 0.dp,
         containerColor = HomewardColors.Surface, shape = RoundedCornerShape(22.dp),
         title = { Text("End the SOS?", style = HomewardType.Heading) },
-        text = { Text("Your contacts are told you are safe, and Beacon stops sharing your location.", style = HomewardType.Body, color = HomewardColors.TextMuted) },
+        text = { Text("Beacon sends your people an alert that it's over, and stops sharing your location.", style = HomewardType.Body, color = HomewardColors.TextMuted) },
         confirmButton = { TextButton({ confirmEnd = false; engine.imOk() }) { Text("Yes, I'm safe", style = HomewardType.Label, color = HomewardColors.Primary) } },
         dismissButton = { TextButton({ confirmEnd = false }) { Text("Keep it on", style = HomewardType.Label, color = HomewardColors.TextMuted) } },
     )
