@@ -11,7 +11,7 @@ import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
 import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
-import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
+import { savedTrip, planTrip, routeTo, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
 import { researchedAreas, researchAreas, findCity, areaState } from "./areasearch.js";
 import { cityAsked } from "../../js/arearesearch.js";
@@ -30,7 +30,7 @@ import { aiScreen } from "./aiscreen.js";
 import { savedBooking } from "./bookingflow.js";
 import { hospitalsAround, saveHospitalDrive, savedHospitalDrive } from "./drive.js";
 import { driveText, googleMapsLink } from "../../js/trip.js";
-import { placeFromPlan, isPlanning } from "../../js/trip.js";
+import { placeFromPlan, isPlanning, destinationFrom } from "../../js/trip.js";
 
 // Phone-frame demo only (web/phone/): ?frame=phone adds the iPhone safe areas and stops texts and calls.
 if (new URLSearchParams(location.search).get("frame") === "phone") await import("../../phone/frame.js");
@@ -82,6 +82,7 @@ function wayText(w) {
   if (r.dangerMetres) return `${dist(r.metres)} · ${r.minutes} min. There's no way around it: this route goes through an area to avoid for ${dist(r.dangerMetres)}. Stay on the main road and keep your phone ready.`;
   return `${dist(r.metres)} · ${r.minutes} min on busy, lit streets.${extra}${f?.dangerMetres ? " It goes around the areas to avoid." : ""}`;
 }
+let lastGo = null; // the last route to a typed address ({route, fastest, to}), for "Show the route on the map"
 let avoiding = null; // corners tapped while marking an area to avoid
 const helpPlace = () => (where() ? nearest(here.places, where(), ["police", "hospital"]) || nearest(here.places, where()) : null);
 // Desktop layout (../styles.css, "Desktop layout"): from 900 px wide Ask and Scan take over Home's side panel
@@ -151,7 +152,9 @@ function setup() {
 let map = null;
 // look: another city she asked Ask Beacon to show ({ name, country, at }): the map opens there with its areas
 // to avoid, for checking a place before she books a hotel in it.
+let homeArgs = []; // what Home is showing now, so a redraw (new position, places arriving) keeps the route on the map
 function home(highlight = null, way = null, look = null) {
+  homeArgs = [highlight, way, look];
   const shown = here.places.find((p) => p.name === highlight) || null;
   const card = shown && where() ? { ...shown, meters: meters(where(), shown) } : helpPlace();
   const areas = look ? lookAreas(look).length : 0;
@@ -159,7 +162,7 @@ function home(highlight = null, way = null, look = null) {
   const ctx = [
     look ? `<div class="card"><div class="grow"><div class="label">${esc(look.name)}: ${areas || "no"} ${areas === 1 ? "area" : "areas"} to avoid at night</div><p class="small">${areas ? "Tap a red area to see why and where it comes from." : "None named in travel advice or reports. That doesn't mean everywhere is safe."}</p></div><button class="link small" id="unlook">Back to you</button></div>` : "",
     way?.drive ? `<div class="card route-card"><div class="label">Drive to ${esc(way.drive.name)}</div><p class="small">${esc(driveText(way.drive))} · saved for no signal · route © OpenStreetMap contributors</p></div>` : "",
-    way && !way.drive ? `<div class="card route-card"><div class="label">Back to ${homeName()}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p><p class="small">Saved for no signal · route © OpenStreetMap contributors</p>` : ""}</div>` : "",
+    way && !way.drive ? `<div class="card route-card"><div class="label">${way.to ? `Walk to ${esc(way.to.name)}` : `Back to ${homeName()}`}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `${way.to ? "" : `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p>`}<p class="small">${way.to ? (way.fastest && way.route.metres > way.fastest.metres ? "Blue: around the red areas. Grey dashes: the shortest way" : "Blue: your route") : "Saved for no signal"} · route © OpenStreetMap contributors</p>` : ""}</div>` : "",
     shown && card ? `<div class="card"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></div>` : "",
   ].join("");
   const placeCard = card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours · tap to see it on the map</p></div></button>`
@@ -272,8 +275,9 @@ function drawMap(shown, way = null, look = null) {
   }
   const trip = savedTrip(), hotel = savedHotel() || (trip?.homeIsHotel ? trip.home : null);
   drawExtras(map, { way, home: hotel, places: here.places, at: here.at });
+  if (way?.to) L.marker(way.to.at, { icon: L.divIcon({ className: "dest-pin", html: "<i></i>", iconSize: [22, 22] }), keyboard: false }).bindTooltip(esc(way.to.name)).addTo(map);
   zoneWay = way; redrawZones();
-  if (way?.route) map.fitBounds(L.latLngBounds(way.route.path).pad(0.15));
+  if (way?.route) map.fitBounds(L.latLngBounds(way.route.path), wide.matches ? { padding: [60, 60] } : { paddingTopLeft: [28, 100], paddingBottomRight: [28, 290] }); // clear of the Ask bar and the card
   if (look) {
     const areas = lookAreas(look), box = L.latLngBounds(areas.flatMap((a) => a.ring));
     drawAreas(map, areas);
@@ -345,10 +349,10 @@ function watchGps() {
     recordTrail(here.at); watchAlerts();
     if (first || meters(before, here.at) > 20000) arriveAt(here.at, refreshScan).then(keepZones); // landed somewhere new: work out the city, research its scams
     else keepZones();
-    if ($(".sheet") && first) home(); // the map jumps to you at once, without waiting for places (Overpass can be slow)
+    if ($(".sheet") && first) home(...homeArgs); // the map jumps to you at once, without waiting for places (Overpass can be slow)
     if (first || !saved() || meters(saved().center, here.at) > 1500) { here.places = await placesAround(here.at); keepHospitalDrive(); }
-    if ($(".sheet") && first) home(); // redraw Home once more with the places; later moves only move your dot (moveMe)
-  }, (err) => { if (err.code === 1) { here.denied = true; if ($(".sheet")) home(); } }, { enableHighAccuracy: true, maximumAge: 15000 });
+    if ($(".sheet") && first) home(...homeArgs); // redraw Home once more with the places; later moves only move your dot (moveMe)
+  }, (err) => { if (err.code === 1) { here.denied = true; if ($(".sheet")) home(...homeArgs); } }, { enableHighAccuracy: true, maximumAge: 15000 });
 }
 
 // Red zones from police data (unsafezones.js), drawn only within a 30-minute walk of her or on her saved routes.
@@ -438,7 +442,7 @@ function ask(question) {
     panel().innerHTML = `<div class="screen" style="gap:0;padding-top:12px">
       <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button>${copSvg(thinking)}</div>
       <div class="bubbles" id="bubbles">
-        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
+        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
         ${thinking ? '<div class="bubble beacon">…</div>' : ""}
         ${chat.length || thinking ? "" : `<div class="stack center">${[savedTrip() ? (savedTrip().homeIsHotel ? "Way back to my hotel" : "Way back to where I started") : "I'm going out tonight", "Where can I get help?", "I think I'm being followed", "What's the emergency number?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
       </div>
@@ -451,6 +455,7 @@ function ask(question) {
     app.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => { const p = here.places.find((x) => x.name === b.dataset.place); if (p && $(":scope > .side") && $("#map")) drawMap(p); else home(b.dataset.place); }));
     app.querySelectorAll("[data-drive]").forEach((b) => (b.onclick = () => { const d = driveHere(); if (!d) return; home(null, { route: { path: d.line, steps: [], metres: Math.round(d.km * 1000), minutes: d.minutes }, drive: d }); }));
     app.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => home(null, null, chat[+b.dataset.look].look)));
+    app.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => home(null, lastGo)));
     app.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => home(null, where() ? wayBack([where().lat, where().lng]) : null)));
     const bubbles = $("#bubbles"); bubbles.scrollTop = bubbles.scrollHeight;
   };
@@ -481,6 +486,24 @@ function ask(question) {
       chat.pop();
       if (trip.error) return said(trip.error === "streets" ? "The map servers are busy. Try again in a minute; nothing was saved yet." : "I couldn't save a walking route for that trip. Try a place nearer by.");
       return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
+    }
+    // An address or "directions to X", as in a maps app: the walking route from here, around the areas to avoid, on the map.
+    const dest = destinationFrom(text);
+    if (dest) {
+      if (!where()) return said("Turn on location first, so Beacon knows where the route starts.");
+      if (!navigator.onLine) return said("Beacon needs a connection to find a new route. The way back you saved still works with no signal.");
+      chat.push({ you: false, text: `Finding ${dest}…` }); draw();
+      const from = [where().lat, where().lng], place = await findPlace(dest, from, city.name);
+      if (!place) { chat.pop(); return said(`I couldn't find "${dest}" on the map. Try the full address with the city.`); }
+      const far = meters(where(), { lat: place.at[0], lng: place.at[1] });
+      if (far > 8000) { chat.pop(); return said(`${place.name} is ${dist(Math.round(far))} away, too far for a walking route. Beacon's routes are for walking.`); }
+      chat[chat.length - 1].text = `Working out the way to ${place.name}, around the areas to avoid…`; draw();
+      const go = await routeTo({ from, place, city: city.name, countryCode: city.countryCode });
+      chat.pop();
+      if (go.error) return said(go.error === "streets" ? "The map servers are busy. Try again in a minute." : `I couldn't find a walking route to ${place.name}.`);
+      lastGo = go;
+      chat.push({ you: false, text: `To ${place.name}: ${wayText(go)}`, go: true }); thinking = false;
+      return home(null, go); // straight to the map, as a maps app does
     }
     // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
     const named = navigator.onLine ? cityAsked(text) : null, other = named && (await findCity(named));
@@ -591,11 +614,11 @@ function showAiProgress(loaded) {
 }
 document.addEventListener("click", () => warmUp(showAiProgress), { once: true });
 const devAt = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("at");
-if (devAt) { const [lat, lng] = devAt.split(",").map(Number); here.at = { lat, lng }; recordTrail(here.at); arriveAt(here.at, refreshScan).then(keepZones); placesAround(here.at).then((p) => { here.places = p; if ($(".sheet")) home(); }); }
+if (devAt) { const [lat, lng] = devAt.split(",").map(Number); here.at = { lat, lng }; recordTrail(here.at); arriveAt(here.at, refreshScan).then(keepZones); placesAround(here.at).then((p) => { here.places = p; if ($(".sheet")) home(...homeArgs); }); }
 else if (store.setupDone) watchGps(); // new users are asked on the onboarding's location screen
 research(refreshScan); // the city from your last visit, if there was one; a new position starts it again
 // Until the phone says where you are, show places around the last saved spot (if any). Never a made-up city.
-if (!here.places.length && saved()?.center) placesAround(saved().center).then((p) => { if (here.places.length) return; here.places = p; if ($(".sheet")) home(); });
+if (!here.places.length && saved()?.center) placesAround(saved().center).then((p) => { if (here.places.length) return; here.places = p; if ($(".sheet")) home(...homeArgs); });
 // Answers "how is she?" while Beacon is open, once her people have their link.
 const herCtx = () => ({ city: city.name, areas: areasNow(city.name), wayBack: (at) => wayBack(at) });
 function answer() { if (store.trip) { startAnswering(herCtx); startSaving(herCtx); } }

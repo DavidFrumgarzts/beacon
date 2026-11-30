@@ -54,6 +54,36 @@ export async function planTrip({ from, hotel, place, city, countryCode = "" }, o
   return trip;
 }
 
+// A walking route from where she is to a place she typed, around the areas to avoid: {route, fastest, to}
+// or {error: "streets" | "route"}. Shown on the map; it does not replace her saved trip.
+export async function routeTo({ from, place, city, countryCode = "" }) {
+  const [ways] = await Promise.all([streets(boxFor(from, place.at)), loadZones(from, countryCode), loadZones(place.at, countryCode)]);
+  if (!ways) return { error: "streets" };
+  const g = buildGraph(ways, ringsAllNight(city, [from, place.at]).flatMap(ringsOf));
+  // An address often sits on a bit of path joined to nothing (inside a building, a courtyard): both ends snap to the
+  // main street network, so there is always a way between them.
+  const snap = onMainStreets(g), a = snap(from), b = snap(place.at);
+  const safe = a && b && route(g, a, b, "safe");
+  if (!safe || safe.path.length < 2) return { error: "route" };
+  return { route: safe, fastest: route(g, a, b, "fastest"), to: place };
+}
+// Returns p => the nearest point to p on the biggest connected set of streets in g (or null if g is empty).
+function onMainStreets(g) {
+  const comp = new Int32Array(g.nodes.length).fill(-1);
+  let main = -1, mainSize = 0;
+  for (let i = 0; i < g.nodes.length; i++) {
+    if (comp[i] >= 0 || !g.adj[i].length) continue;
+    let size = 0; const stack = [i]; comp[i] = i;
+    while (stack.length) { const v = stack.pop(); size++; for (const e of g.adj[v]) if (comp[e[0]] < 0) { comp[e[0]] = i; stack.push(e[0]); } }
+    if (size > mainSize) { mainSize = size; main = i; }
+  }
+  return (p) => {
+    let best = null, bd = Infinity;
+    for (let i = 0; i < g.nodes.length; i++) { if (comp[i] !== main) continue; const d = Math.hypot(g.nodes[i][0] - p[0], (g.nodes[i][1] - p[1]) * Math.cos((p[0] * Math.PI) / 180)); if (d < bd) { bd = d; best = g.nodes[i]; } }
+    return best;
+  };
+}
+
 // The way back from `at`, using only what's saved: {route, fastest}, {arrived} within 60 m,
 // {direction, partial:true} off the saved streets, or null when no trip is saved.
 export function wayBack(at) {
