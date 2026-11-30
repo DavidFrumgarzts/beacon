@@ -428,7 +428,7 @@ function plainAnswer(question) {
   if (scam.warning) return `${scam.warning.title} is a known scam (${scam.warning.where}). ${scam.whatToDo}`;
   if (recommends(question)) return place ? `${place.name} is ${dist(place.meters)} away and open 24 hours. Walk there on a busy, lit street. In an emergency, call ${n.police}.` : `Call ${n.police} in an emergency. Go online once so I can save places near you.`;
   if (/police|number|emergency|call/.test(q)) return `Police: ${n.police}. Ambulance: ${n.ambulance}.`;
-  return `I don't have that saved. In an emergency, call ${n.police}.`;
+  return `I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call ${n.police}.`;
 }
 
 const chat = []; // [{you, text, place}]
@@ -484,23 +484,33 @@ function ask(question) {
       return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
     }
     // An address or "directions to X", as in a maps app: the walking route from here, around the areas to avoid, on the map.
-    const dest = destinationFrom(text);
-    if (dest) {
-      if (!where()) return said("Turn on location first, so Beacon knows where the route starts.");
-      if (!navigator.onLine) return said("Beacon needs a connection to find a new route. The way back you saved still works with no signal.");
-      chat.push({ you: false, text: `Finding ${dest}…` }); draw();
-      const from = [where().lat, where().lng], place = await findPlace(dest, from, city.name);
-      if (!place) { chat.pop(); return said(`I couldn't find "${dest}" on the map. Try the full address with the city.`); }
+    // quiet: the text only might be a place (a bare name like "Navy Pier"); if it isn't one nearby, say nothing and go on.
+    const goTo = async (dest, quiet) => {
+      const sayNo = (reply) => { if (!quiet) said(reply); return !quiet; };
+      if (!where()) return sayNo("Turn on location first, so Beacon knows where the route starts.");
+      if (!navigator.onLine) return sayNo("Beacon needs a connection to find a new route. The way back you saved still works with no signal.");
+      if (!quiet) { chat.push({ you: false, text: `Finding ${dest}…` }); draw(); }
+      const from = [where().lat, where().lng];
+      const place = (await findPlace(dest, from, city.name, true)) || (quiet ? null : await findPlace(dest, from, city.name));
+      if (!quiet) chat.pop();
+      if (!place) return sayNo(`I couldn't find "${dest}" on the map. Try the full address with the city.`);
       const far = meters(where(), { lat: place.at[0], lng: place.at[1] });
-      if (far > 8000) { chat.pop(); return said(`${place.name} is ${dist(Math.round(far))} away, too far for a walking route. Beacon's routes are for walking.`); }
-      chat[chat.length - 1].text = `Working out the way to ${place.name}, around the areas to avoid…`; draw();
+      if (far > 8000) return sayNo(`${place.name} is ${dist(Math.round(far))} away, too far for a walking route. Beacon's routes are for walking.`);
+      chat.push({ you: false, text: `Working out the way to ${place.name}, around the areas to avoid…` }); draw();
       const go = await routeTo({ from, place, city: city.name, countryCode: city.countryCode });
       chat.pop();
-      if (go.error) return said(go.error === "streets" ? "The map servers are busy. Try again in a minute." : `I couldn't find a walking route to ${place.name}.`);
+      if (go.error) { said(go.error === "streets" ? "The map servers are busy. Try again in a minute." : `I couldn't find a walking route to ${place.name}.`); return true; }
       lastGo = go;
       chat.push({ you: false, text: `To ${place.name}: ${wayText(go)}`, go: true }); thinking = false;
-      return home(null, go); // straight to the map, as a maps app does
-    }
+      home(null, go); // straight to the map, as a maps app does
+      return true;
+    };
+    const dest = destinationFrom(text);
+    if (dest) return goTo(dest, false);
+    // A few words that aren't a question about safety ("Navy Pier", "Art Institute"): try them as a place first.
+    const bare = text.replace(/[?.!]+$/, "");
+    const mightBePlace = bare.split(/\s+/).length <= 6 && !/\?$/.test(text) && !/\b(help|police|follow|scared|danger|unsafe|safe|hurt|hospital|doctor|sick|bleed|pharmac\w*|medicine|emergency|number|call|scam|legit|area|avoid|hotel|back|hi|hello|hey|thanks?|ok|yes|no)\b/i.test(text);
+    if (mightBePlace && (await goTo(bare, true))) return;
     // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
     const named = navigator.onLine ? cityAsked(text) : null, other = named && (await findCity(named));
     if (other && other.name.toLowerCase() !== (city.name || "").toLowerCase()) {
@@ -515,13 +525,16 @@ function ask(question) {
     const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer from the FACTS below.
 Place names, phone numbers, distances and areas must come from the FACTS only: copy them exactly and never make one up.
 If the question is about staying safe while traveling and the FACTS don't cover it, give short general advice and begin with "In general:".
-Only if it has nothing to do with her safety or trip, say "I don't have that saved. In an emergency, call ${police()}." At most 3 short steps, plain words. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
+Only if it has nothing to do with her safety or trip, say "I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call ${police()}." At most 3 short steps, plain words. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
 FACTS
 ${facts()}
 EARLIER
 ${earlier}
 QUESTION: ${text}`, { feature: "ask" });
-    said(ai?.text ?? plainAnswer(text), { source: ai?.source, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
+    const reply = ai?.text ?? plainAnswer(text);
+    // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
+    if (/don'?t have that saved/i.test(reply) && !mightBePlace && (await goTo(bare, true))) return;
+    said(reply, { source: ai?.source, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
   };
   draw();
   if (question) send(question);

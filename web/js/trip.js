@@ -60,8 +60,10 @@ export function isPlanning(text) {
 // ("233 S Wacker Dr"), or "directions to X", "take me to X", "how do I get to X". Null for anything else.
 export function destinationFrom(text) {
   const t = text.trim().replace(/[?.!]+$/, "");
-  const asked = t.match(/^(?:(?:show|give) me )?(?:the )?(?:directions?|route|way|walk|take me|navigate|get me|bring me|go|how (?:do|can|would) (?:i|we) (?:get|walk|go))\s+to\s+(?:the\s+)?(.{2,80})$/i);
+  const asked = t.match(/^(?:(?:show|give) me )?(?:the )?(?:directions?|route|way|walk|take me|navigate|walk me|get me|bring me|go|how (?:(?:do|can|would|should) (?:i|we) |to )(?:get|walk|go)|(?:i|we) (?:want|need|have|would like|\'d like) to (?:get|walk|go)|(?:i\'m|i am|we\'re|we are) (?:going|walking|heading))\s+to\s+(?:the\s+)?(.{2,80})$/i);
   if (asked) return /^(my |the )?(hotel|start|home)$|^where i started$/i.test(asked[1]) ? null : asked[1].trim();
+  const where = t.match(/^(?:where is|where\'s|find|search for|show me|show)\s+(?:the\s+)?(.{2,80})$/i);
+  if (where && !/\b(help|police|hospital|pharmacy|areas?|i|my|me|safe)\b/i.test(where[1])) return where[1].trim();
   const street = /\b(street|st|avenue|ave|road|rd|drive|dr|boulevard|blvd|lane|ln|way|place|pl|court|ct|square|sq|parkway|pkwy|highway|hwy|rua|rue|calle|via|strasse|straße|avenida|av)\b/i;
   if (t.split(/\s+/).length <= 10 && (/^\d+[a-z]?\s+\S+/i.test(t) || /\s\d+[a-z]?$/i.test(t)) && street.test(t) && !/\b(is|are|what|why|who|when|safe|legit)\b/i.test(t)) return t;
   return null;
