@@ -8,7 +8,7 @@ Beacon is a travel safety app built around **Firebase AI Logic hybrid inference*
 
 ## Demo video
 
-Public YouTube link coming soon.
+[Watch the demo video on YouTube](https://www.youtube.com/watch?v=NP3bX4Re6x0)
 
 **Read more:** [Technical README: setup, configuration and testing](README.md) · [Devpost writeup: story, product and hybrid AI](DEVPOST.md)
 

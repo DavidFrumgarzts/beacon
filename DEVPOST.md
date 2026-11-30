@@ -2,7 +2,7 @@
 
 **Safety help that still works when your signal doesn't.**
 
-[Try Beacon in desktop Chrome](https://homeward-6999c.web.app) · [Source code](https://github.com/DavidFrumgarzts/beacon) · **Demo video: [add public YouTube link]**
+[Try Beacon in desktop Chrome](https://homeward-6999c.web.app) · [Source code](https://github.com/DavidFrumgarzts/beacon) · [Demo video](https://www.youtube.com/watch?v=NP3bX4Re6x0)
 
 ## Inspiration
 
@@ -208,7 +208,7 @@ Firebase AI Logic, Gemini, Gemini Nano, Apple Foundation Models, Firebase Authen
 
 - **Live web app:** https://homeward-6999c.web.app
 - **Public repository and platform setup:** https://github.com/DavidFrumgarzts/beacon
-- **Demo video:** **[add public YouTube URL, at most three minutes]**
+- **Demo video:** https://www.youtube.com/watch?v=NP3bX4Re6x0
 
 For the clearest local/cloud comparison, open https://homeward-6999c.web.app/live/?showAi in desktop Chrome and follow the repository's [test steps](https://github.com/DavidFrumgarzts/beacon#for-judges-see-hybrid-ai-in-action). When **More > AI in Beacon** says the model is ready, keep the page open, turn off Wi-Fi, ask a safety question and check the new entry there. Live-search answers aren't listed. On iPhone and Android, follow the repository's setup and App Check instructions; local inference requires a supported physical device. The source repository contains the license, tests and detailed build guides.
 
