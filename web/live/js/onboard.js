@@ -1,9 +1,10 @@
-// First launch: Figma "Onboarding v3". Each screen shows Beacon solving a problem, then asks for one thing.
-// Order and skip rules: js/onboarding.js. Pictures: live/img/ (exported from Figma). Text and buttons are HTML.
+// First launch. It opens with the picture intro (intro.js), then asks for one thing per screen.
+// Order and skip rules: js/onboarding.js. Text and buttons are HTML.
 import { store, cleanPhone, shortPhone, joinNames } from "../../js/store.js";
 import { nextStep, skipTo } from "../../js/onboarding.js";
 import { checkinLink } from "./answering.js";
 import { bookingScreen } from "./bookingscreen.js";
+import { intro } from "./intro.js";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const TINTS = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(--amber)"], ["var(--green-tint)", "var(--green)"]];
@@ -12,7 +13,7 @@ const TINTS = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(-
 //        onPosition(pos), done() }
 export function onboarding(app, ctx) {
   const $ = (s) => app.querySelector(s);
-  let step = "night", note = "", readyTimer = null, adding = false;
+  let step = "intro", note = "", readyTimer = null, adding = false;
   const go = (s) => { step = s; note = ""; draw(); window.scrollTo(0, 0); };
   const next = () => { const n = nextStep(step, { contacts: store.contacts.length }); n === null ? ctx.done() : go(n); };
   const top = (left = "") => `<div class="onb-top"><span class="small">${left}</span><button class="link small" id="skip" style="color:var(--muted)">Skip</button></div>`;
@@ -45,16 +46,11 @@ export function onboarding(app, ctx) {
   const familyText = (link) => `${store.name || "I"} added you to Beacon. Open this link to get the Beacon Family app: add it to your Home Screen and tap "Get alerts on this phone". Then ${store.name ? `${store.name}'s` : "my"} SOS reaches your phone, and you can see how ${store.name || "I"} ${store.name ? "is" : "am"} any time: ${link}`;
 
   const screens = {
-    night: () => `${top("Lapa, Rio de Janeiro · 1:40 a.m.")}
-      <img class="onb-img" src="img/onb-rio.png" alt="Map: his map's route goes through a dangerous area; Beacon's route goes around it">
-      <div class="onb-pad stack"><h2 class="onb-story">An American tourist was walking back from a bar in Rio at night. His map took the quickest way, into a dangerous area, and never warned him. Beacon shows you the areas to avoid and walks you around them.</h2>
-      <button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p></div>`,
-
-    nosignal: () => { const n = ctx.numbers(); return `${top("Far from a hospital, no signal")}<div class="onb-pad stack">
-      <span class="chip" style="align-self:flex-start">✈ Airplane mode · no signal</span>${bubble("I feel very sick. Where do I go?")}
-      <div class="card col"><h2>Call ${esc(n.ambulance)} for an ambulance now</h2><p>The nearest hospital is 3 h 40 by car. The route is saved on your phone. A pharmacy 4 min away is open until 11 p.m.</p>
-        <img class="onb-img" style="border-radius:14px" src="img/onb-nosignal.png" alt="The saved route to the hospital"><span class="badge">On this phone · no internet used</span></div>
-      <div class="grow"></div><span class="btn red onb-demo" aria-hidden="true">Call ambulance ${esc(n.ambulance)}</span><button class="btn quiet" id="go">Next</button></div>`; },
+    where: () => `${top()}<div class="onb-pad stack"><h1>Let Beacon see where you are</h1>
+      ${card("The areas to avoid, where you are", "Beacon looks them up for the city you're in and keeps your routes out of them.", "var(--red-tint)", "var(--red)", "◐")}
+      ${card("The nearest help", "Police, hospitals and 24-hour pharmacies near you, saved for when there's no signal.", "var(--blue-tint)", "var(--blue)", "+")}
+      ${card("Your people see it when it matters", "The people you add see where you are when they ask, or when you send an SOS.", "var(--green-tint)", "var(--green)", "✓")}
+      <div class="grow"></div><button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p></div>`,
 
     people: () => `${top()}<div class="onb-pad stack"><h1>Add people who can check on you</h1>
       ${card("They can ask how you are, any time", "Even when you have no connection or can't answer. Beacon replies for you with where you are and where you came from.", "var(--blue-tint)", "var(--blue)", "?")}
@@ -64,37 +60,6 @@ export function onboarding(app, ctx) {
       <div class="card col onb-answer"><span class="small" style="color:var(--blue)">Beacon, for Julia</span><p>Julia is walking back on the main road, 6 min from her hotel. She left the bar at 23:20.</p>
         <p class="small">📍 Av. Mem de Sá, Rio de Janeiro · -22.9133, -43.1816 <span class="link">Open map</span></p><p class="small" style="color:var(--green)">✓ Not in a dangerous area</p></div>
       <div class="grow"></div><button class="btn" id="addpeople">Add trusted people</button>`}</div>`,
-
-    danger: () => { const n = ctx.numbers(); return `${top("What Mom gets, without asking")}<div class="onb-pad stack">
-      <div class="card col"><span class="small"><i class="dot" style="background:var(--red)"></i> Beacon, for Julia · now</span><h2>Julia just walked into a dangerous area</h2>
-        <p class="small">Official reports name this area as dangerous at night. She hasn't pressed SOS. Beacon told her too.</p>
-        <img class="onb-img" style="border-radius:14px" src="img/onb-danger.png" alt="Map: Julia inside an area marked dangerous">
-        <p class="small">📍 2 min from her hotel <span class="link">Open map</span></p>
-        <div class="onb-two"><span class="btn onb-demo" aria-hidden="true">Call Julia</span><span class="btn red onb-demo" aria-hidden="true">Police ${esc(n.police)}</span></div></div>
-      <p class="small">What Julia sees on her phone</p>
-      <div class="card col"><div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap"><div class="tile" style="background:var(--red-tint);color:var(--red);width:22px;height:22px;border-radius:7px;font-size:13px">!</div>
-        <div><div class="label">You're in a dangerous area</div><p class="small">Mom, Dad and Alwis were told. The busy road is 2 min to your left.</p></div></div>
-        <div class="onb-two"><span class="btn quiet onb-demo" aria-hidden="true">✓ I'm OK, tell them</span><span class="btn red onb-demo" aria-hidden="true">Hold for SOS</span></div></div>
-      <div class="grow"></div><button class="btn" id="go">Next</button></div>`; },
-
-    sos: () => { const n = ctx.numbers(); return `${top("If something happens")}<div class="onb-pad stack">
-      <span class="btn red onb-demo" aria-hidden="true">Hold for SOS · works with no signal</span>
-      <div class="label" style="color:var(--green)">✓ Mom, Dad and Alwis got everything</div>
-      <div class="card col"><p class="label">Julia needs help: being followed near her hotel. 23:58.</p>
-        <p class="small">Live map of where she is · her route from the last hour · her hotel · Call Julia, or police ${esc(n.police)}.</p></div>
-      <p class="small">Call with one tap</p>
-      <div class="onb-call red"><span>Police ${esc(n.police)}</span><span>Call</span></div>
-      <div class="onb-call"><span>Ambulance ${esc(n.ambulance)}</span><span class="link">Call</span></div>
-      <div class="grow"></div><button class="btn" id="go">Next</button></div>`; },
-
-    late: () => `${top("Walking back late at night")}
-      <div class="onb-scan"><img class="onb-img" src="img/onb-late.png" alt="Map: police, a 24-hour pharmacy and the hotel ringed in yellow">
-        <div class="card onb-banner"><i class="dot" style="background:var(--yellow)"></i><span class="label">It's 23:40. Safe places near you are lit up.</span></div></div>
-      <div class="onb-pad stack"><div class="card col onb-list">
-        <p><i class="dot" style="background:var(--yellow)"></i><b>Police station</b> <span class="small">3 min walk · open 24 h</span></p>
-        <p><i class="dot" style="background:var(--yellow)"></i><b>City Pharmacy</b> <span class="small">4 min · open 24 h</span></p>
-        <p><i class="dot" style="background:var(--yellow)"></i><b>Your hotel</b> <span class="small">6 min · open all night</span></p></div>
-      <div class="grow"></div><button class="btn" id="go">Next</button></div>`,
 
     scan: () => `${top("Taking out cash at night")}<div class="onb-pad stack">
       <div class="bubble you onb-photo" style="align-self:flex-end"><img src="img/onb-atm.jpg" alt="A street ATM with a bulky card reader fitted over the slot"><span>Is this legit?</span></div>
@@ -121,6 +86,7 @@ export function onboarding(app, ctx) {
   };
 
   function draw() {
+    if (step === "intro") return intro(app, { done: next, skip: () => go(skipTo(step)) });
     if (step === "trip") return bookingScreen(app, { skip: next, back: next }); // "Traveling somewhere new?"
     app.innerHTML = `<div class="onb">${screens[step]()}</div>`;
     $("#skip")?.addEventListener("click", () => go(skipTo(step)));
@@ -133,9 +99,9 @@ export function onboarding(app, ctx) {
 
   const savePeople = () => { store.name = $("#me")?.value || store.name; };
   const wire = {
-    night: () => $("#allow").addEventListener("click", () => { // the story and the location ask on one screen
+    where: () => $("#allow").addEventListener("click", () => {
       if (!navigator.geolocation) return next();
-      navigator.geolocation.getCurrentPosition((pos) => { ctx.onPosition(pos); next(); }, () => { note = "Location is off. You can turn it on later in your browser's settings."; draw(); setTimeout(() => step === "night" && next(), 1800); }, { enableHighAccuracy: true, timeout: 15000 });
+      navigator.geolocation.getCurrentPosition((pos) => { ctx.onPosition(pos); next(); }, () => { note = "Location is off. You can turn it on later in your browser's settings."; draw(); setTimeout(() => step === "where" && next(), 1800); }, { enableHighAccuracy: true, timeout: 15000 });
     }),
     people: () => {
       $("#addpeople")?.addEventListener("click", () => { adding = true; draw(); $("#me")?.focus(); });
