@@ -7,7 +7,7 @@ import { areasFor, TEAM_AREAS } from "../../js/areas.js";
 import { researchedAreas } from "./areasearch.js";
 import { overpass } from "./places.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
-import { ringsOf } from "../../js/unsafe.js";
+import { ringsOf, crosses } from "../../js/unsafe.js";
 
 const TRIP = "beacon.trip", GRAPH = "beacon.trip.graph", MINE = "beacon.myAreas";
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -57,8 +57,24 @@ export async function planTrip({ from, hotel, place, city, countryCode = "" }, o
 
 // A walking route from where she is to a place she typed, around the areas to avoid: {route, fastest, to}
 // or {error: "streets" | "route"}. Shown on the map; it does not replace her saved trip.
+// Fast first: a ready-made walking route from OpenStreetMap's router (about a second). If no area to avoid lies
+// on it, that's the answer (marked quick: Beacon didn't pick its streets). Only when it crosses one does Beacon
+// download the streets and work out its own way around, which takes much longer.
+const FOOT = "https://routing.openstreetmap.de/routed-foot/route/v1/foot";
+async function quickRoute(from, to) {
+  try {
+    const d = await (await fetch(`${FOOT}/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson&steps=true`, { signal: AbortSignal.timeout(7000) })).json();
+    const r = d.routes?.[0];
+    if (d.code !== "Ok" || !r?.geometry?.coordinates?.length) return null;
+    const metres = Math.round(r.distance);
+    return { quick: true, path: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]), metres, minutes: Math.max(1, Math.round(metres / 80)), dangerMetres: 0,
+      steps: (r.legs?.[0]?.steps || []).filter((x) => x.name && x.distance > 15).map((x) => ({ name: x.name, m: Math.round(x.distance) })), quiet: { unlit: 0, underpass: 0, park: 0 } };
+  } catch { return null; }
+}
 export async function routeTo({ from, place, city, countryCode = "" }) {
-  const [ways] = await Promise.all([streets(boxFor(from, place.at)), loadZones(from, countryCode), loadZones(place.at, countryCode)]);
+  const [quick] = await Promise.all([quickRoute(from, place.at), loadZones(from, countryCode), loadZones(place.at, countryCode)]);
+  if (quick && !ringsAllNight(city, [from, place.at]).some((z) => crosses(quick.path, z))) return { route: quick, fastest: null, to: place };
+  const [ways] = await Promise.all([streets(boxFor(from, place.at))]);
   if (!ways) return { error: "streets" };
   const g = buildGraph(ways, ringsAllNight(city, [from, place.at]).flatMap(ringsOf));
   // An address often sits on a bit of path joined to nothing (inside a building, a courtyard): both ends snap to the
