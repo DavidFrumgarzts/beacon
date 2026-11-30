@@ -41,7 +41,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
-import app.homeward.design.components.InferenceBadge
 import app.homeward.app.AppServices
 import app.homeward.device.Speaker
 import app.homeward.features.cityareas.CityAreaLookup
@@ -54,11 +53,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // One line of the chat. `fromYou` = the traveler's question; otherwise Beacon's answer.
-// `badge` says where an answer was written: true = on device, false = cloud, null = no AI (saved facts).
 // `place` is the saved place Beacon recommended in this answer (picked in code), for "Show on map".
 // `city` is another city whose areas to avoid Beacon just looked up (cityareas/), for "Show … on the map".
-// That answer is a lookup, not AI writing, so it carries no badge.
-private data class ChatLine(val fromYou: Boolean, val text: String, val badge: Boolean? = null, val place: String? = null, val city: String? = null)
+private data class ChatLine(val fromYou: Boolean, val text: String, val place: String? = null, val city: String? = null)
 
 // Chat with Beacon, as on the website: Beacon's lighthouse at the top (it fades gently while Beacon is thinking),
 // your questions in blue on the right, Beacon's answers in white on the left, all outlined, and a box to type the
@@ -89,9 +86,9 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
         lines += ChatLine(fromYou = true, text = q.trim()); typed = ""; thinking = true
         scope.launch {
             val text = q.trim()
-            suspend fun say(reply: String, badge: Boolean? = null, place: String? = null) {
+            suspend fun say(reply: String, place: String? = null) {
                 lookingUp = null; thinking = false
-                lines += ChatLine(fromYou = false, text = reply, badge = badge, place = place)
+                lines += ChatLine(fromYou = false, text = reply, place = place)
                 shownChars = 0
                 while (shownChars < reply.length) { delay(18); shownChars = (shownChars + 2).coerceAtMost(reply.length) }
             }
@@ -134,7 +131,7 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
             if (!mightBePlace && Regex("don'?t have that saved", RegexOption.IGNORE_CASE).containsMatchIn(answer.text) && goTo(Destination.bare(text), quiet = true)) return@launch
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             val place = RecommendedPlace.pick(q.trim(), AppServices.packHere(), AppServices.location.lastKnown(), hour)?.name
-            say(answer.text, answer.badge, place)
+            say(answer.text, place)
         }
     }
     LaunchedEffect(Unit) { if (firstQuestion.isNotBlank()) ask(firstQuestion) }
@@ -162,10 +159,9 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
                 val newest = i == lines.lastIndex && !line.fromYou
                 Bubble(line.fromYou, if (newest) line.text.take(shownChars) else line.text)
                 val doneTyping = !newest || shownChars >= line.text.length
-                // Under an answer, on one quiet line: where it was written, and "Show … on the map" when it names a place.
-                if (!line.fromYou && doneTyping) Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (line.city == null) InferenceBadge(line.badge)
-                    else Text("Show ${line.city} on the map", style = HomewardType.Label, color = HomewardColors.Primary,
+                // Under an answer: "Show … on the map" when it names a place.
+                if (!line.fromYou && doneTyping && (line.city != null || line.place != null)) Row(Modifier.padding(top = 6.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (line.city != null) Text("Show ${line.city} on the map", style = HomewardType.Label, color = HomewardColors.Primary,
                         modifier = Modifier.clickable { onShowCity(line.city) }.padding(vertical = 6.dp))
                     if (line.place != null) {
                         Text("Show ${line.place} on the map", style = HomewardType.Label, color = HomewardColors.Primary,

@@ -47,10 +47,10 @@ On a wide screen the same pages are laid out for a computer (Figma "Beacon live 
 - `js/situation.js`: pure logic. Works out the kind of trouble from her words (same key words as Android).
 - `js/incident.js`: saves the traveler's SOS to Firestore (trip, family link, incident, first update) so family can follow it.
 - `js/firebase.js`: the only place that sets up Firebase: the app, App Check, anonymous sign-in, Firestore.
-- `js/ai.js`: the only file that talks to AI (Firebase AI Logic, hybrid: on this computer in Chrome when it can, cloud otherwise). Every answer says where it ran.
+- `js/ai.js`: the only file that talks to AI (Firebase AI Logic, hybrid: on this computer in Chrome when it can, cloud otherwise). It saves where each answer ran, for `/live/?showAi`.
 - `js/family.js`: the family view screen. `js/familydata.js`: its live data from Firestore. `js/familymap.js`: its real-street map (MapLibre, OpenStreetMap tiles, credit shown). `js/timeline.js`: pure logic for ages, the trail and "what happened". `js/summary.js`: the "What's happening and what should I do?" panel.
 - `js/demo.js`: replays `fixtures/demo-incident.json` for `/demo`.
-- `js/html.js`: text made safe for HTML, and the AI badge. `js/cop.js`: the cartoon cop in the chat. `js/store.js`: remembers your name, contacts and trip in the browser.
+- `js/html.js`: text made safe for HTML, and the mark used on the hidden AI in Beacon screen. `js/cop.js`: the cartoon cop in the chat. `js/store.js`: remembers your name, contacts and trip in the browser.
 - `fixtures/`: copies of `shared/fixtures/` (hosting only serves `web/`). A test fails when they differ; refresh with `cp shared/fixtures/*.json web/fixtures/`.
 - `phone/`: the phone-frame demo page above (`links.js` is pure logic, tested in `tests/phone.test.js`). Development only.
 - `sw.js`: keeps a copy of the app's own files so the page opens with no signal. A test fails if a file in `js/` is missing from its list. It never saves map tiles.
@@ -59,13 +59,15 @@ On a wide screen the same pages are laid out for a computer (Figma "Beacon live 
 
 ## How it uses Firebase AI Logic (hybrid)
 
-`js/ai.js` makes every model with Firebase AI Logic's hybrid API, with a mode per feature: `PREFER_ON_DEVICE` for everyday answers, `ONLY_ON_DEVICE` for private things, `ONLY_IN_CLOUD` for city research. The modes are in the [main README](../README.md#hybrid-ai-on-web-and-android), along with the [judges' steps](../README.md#for-judges-see-hybrid-ai-in-action). The **On this computer** or **Cloud** badge on hybrid answers comes from `inferenceSource`. Online, Ask Beacon tries live search (the `askBeacon` Cloud Function) before hybrid inference. Those answers have their own **Cloud** badge. Plain rules don't get an AI badge.
+`js/ai.js` makes every model with Firebase AI Logic's hybrid API, with a mode per feature: `PREFER_ON_DEVICE` for everyday answers, `ONLY_ON_DEVICE` for private things, `ONLY_IN_CLOUD` for city research. The modes are in the [main README](../README.md#hybrid-ai-on-web-and-android), along with the [judges' steps](../README.md#for-judges-see-hybrid-ai-in-action). Beacon saves where each hybrid answer ran, using `inferenceSource`. The normal screens don't show it, but **More > AI in Beacon** does at `/live/?showAi`. Online, Ask Beacon tries live search (the `askBeacon` Cloud Function) before hybrid inference. Those answers aren't in the AI in Beacon list.
 
 The cloud side uses a second Firebase project with the Gemini Developer API. Copy `ai-config.example.js` to `ai-config.js` and paste that project's web app config; it is git-ignored and uploaded with the site. Without it, hybrid AI features use plain rules. Live search and area research can still work online.
 
 AI is called on events only (a question, a new update), never on a timer.
 
 ### Set up
+
+To test hybrid AI with your own Firebase project, follow the [Chrome steps in the main README](../README.md#4-chrome). You only need `ai-config.js` and a debug token in `firebase-config.js`. The steps below are for the full app.
 
 1. **Config.** Copy `firebase-config.example.js` to `firebase-config.js` and paste the web app's config. It is git-ignored and never uploaded. On Firebase Hosting the page reads `/__/firebase/init.json` instead.
 2. **App Check on localhost.** Firebase AI Logic refuses calls without App Check. Open the page, open Chrome's DevTools console, and click anything. A line appears: `Firebase App Check debug token: ...`. Paste that token in the Firebase console: App Check > Apps > the web app's menu > Manage debug tokens. Each browser profile prints its own token (or set `appCheckDebugToken` in `firebase-config.js` to share one). Until it is registered, AI calls fail (`exchangeDebugToken` 403, then 401) and the plain rules answer.

@@ -100,6 +100,11 @@ struct AskBeaconScreen: View {
         let areas = AvoidArea.lines(city.researched, at: here)   // researched for the city she is in (web: areaLines)
         let cityNow = city.city.name.isEmpty ? packs.pack.city : city.city.name   // the city she is in is answered as usual
         Task {
+            // She is being followed now: no chat answer to read, straight to the map with the way to a police station.
+            if FollowedHelp.isFollowed(q), let here, let pick = FollowedHelp.pick(here: here, places: help.pack.safePlaces, hour: Clock.hour) {
+                await goToHelp(pick, police: help.numbers.police, from: here)
+                return
+            }
             // An address or "directions to X", as in a maps app: the walking route from here, around the areas to avoid, on the map.
             if let dest = Destination.from(q) { _ = await goTo(dest, quiet: false, from: here); return }
             // A few words that aren't a question about safety ("Navy Pier"): try them as a place nearby first.
@@ -124,6 +129,19 @@ struct AskBeaconScreen: View {
 }
 
 extension AskBeaconScreen {
+    // Where to go and the police number show at once, and stay if there's no signal or no route. When the walk
+    // around the areas to avoid is ready, the map opens on it.
+    fileprivate func goToHelp(_ pick: SafePlacePicker.Pick, police: String, from here: GeoPoint) async {
+        lines.append(ChatLine(fromYou: false, text: FollowedHelp.text(pick, police: police), plain: true))
+        defer { lookingUp = nil; thinking = false }
+        guard AppServices.shared.network.isOnline else { return }
+        lookingUp = Destination.working(pick.place.name)
+        let place = CityService.Place(name: pick.place.name, lat: pick.place.lat, lng: pick.place.lng)
+        guard case .shown = await city.showWay(from: here, to: place, packZones: packs.pack.zones) else { return }
+        CityLookState.shared.look = nil
+        dismiss()
+    }
+
     // Finds the place near her, works out the walk around the areas to avoid, and opens the map on it.
     // quiet: the text only might be a place; if it isn't one nearby, say nothing (false) and let Beacon answer.
     fileprivate func goTo(_ dest: String, quiet: Bool, from here: GeoPoint?) async -> Bool {

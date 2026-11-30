@@ -4,8 +4,7 @@
 // The verdict is the saved scam's level, never the AI's opinion.
 import { judge, parseNumber, LABEL } from "../../js/scams.js";
 import { matchPrompt, readMatch, verdictFor, origin } from "../../js/cityscams.js";
-import { aiReady, askAiAboutImage, sourceLabel } from "../../js/ai.js";
-import { aiBadge } from "../../js/html.js";
+import { aiReady, askAiAboutImage } from "../../js/ai.js";
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const DOT = { fair: "var(--green)", careful: "var(--yellow)", walk: "var(--amber)", unknown: "var(--muted)" };
@@ -13,7 +12,7 @@ const host = (u) => u.replace("https://", "").replace("www.", "").split("/")[0];
 
 // scams: the list saved for this city. status: a line about where they come from.
 export function scanScreen(app, { back, backIcon, city, scams, status }) {
-  const s = { step: "start", photo: null, seen: "", verdict: null, badge: "", note: "", showPrice: false };
+  const s = { step: "start", photo: null, seen: "", verdict: null, note: "", showPrice: false };
   const $ = (q) => app.querySelector(q);
 
   const body = () => {
@@ -29,7 +28,7 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
         <button class="btn" id="check">Check it</button></div>`,
       verdict: () => `<div class="card col">
         ${s.seen ? `<p class="small">What we see: ${esc(s.seen)}</p>` : ""}
-        <div class="row"><i class="dot" style="background:${DOT[v.verdict]}"></i><h1 class="grow">${LABEL[v.verdict]}</h1>${aiBadge(s.badge)}</div>
+        <div class="row"><i class="dot" style="background:${DOT[v.verdict]}"></i><h1 class="grow">${LABEL[v.verdict]}</h1></div>
         ${w ? `<div class="label">${esc(w.title)}</div>` : ""}
         ${v.why !== LABEL[v.verdict] ? `<p>${esc(v.why)}</p>` : ""}
         ${w?.travelersSay ? `<p><b>Reports say:</b> ${esc(w.travelersSay)}</p>` : ""}
@@ -54,8 +53,8 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
     $("#back").onclick = back;
     $("#photo")?.addEventListener("change", (e) => takePhoto(e.target.files?.[0]));
     $("#type")?.addEventListener("click", () => { s.step = "describe"; s.note = ""; draw(); });
-    $("#again")?.addEventListener("click", () => { Object.assign(s, { step: "start", photo: null, seen: "", verdict: null, badge: "", showPrice: false }); draw(); });
-    $("#check")?.addEventListener("click", () => { s.seen = $("#what").value.trim(); if (!s.seen) return; s.verdict = judge({ kind: "Other", text: s.seen }, scams); s.badge = ""; s.step = "verdict"; draw(); });
+    $("#again")?.addEventListener("click", () => { Object.assign(s, { step: "start", photo: null, seen: "", verdict: null, showPrice: false }); draw(); });
+    $("#check")?.addEventListener("click", () => { s.seen = $("#what").value.trim(); if (!s.seen) return; s.verdict = judge({ kind: "Other", text: s.seen }, scams); s.step = "verdict"; draw(); });
     $("#addprice")?.addEventListener("click", () => { s.showPrice = true; draw(); });
     $("#cmp")?.addEventListener("click", () => {
       const w = s.verdict.warning, n = parseNumber($("#num").value);
@@ -75,7 +74,7 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
     const ai = await askAiAboutImage(matchPrompt(city, scams), file);
     const m = readMatch(ai?.text || "", scams);
     if (!m) { s.step = "describe"; s.note = "Couldn't check the photo. Say what you see."; return draw(); }
-    s.seen = m.seen; s.verdict = verdictFor(m); s.badge = sourceLabel(ai.source); s.step = "verdict"; draw();
+    s.seen = m.seen; s.verdict = verdictFor(m); s.step = "verdict"; draw();
   }
 
   draw();

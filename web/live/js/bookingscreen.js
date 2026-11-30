@@ -7,12 +7,10 @@ import { SAMPLE_BOOKING } from "../../js/booking.js";
 import { checkBooking, checkAddress, savedBooking } from "./bookingflow.js";
 import { gmailAvailable, readGmailBookings } from "./gmail.js";
 import { googleMapsLink } from "../../js/trip.js";
-import { sourceLabel } from "../../js/ai.js";
-import { aiBadge } from "../../js/html.js";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const STAGES = ["Reading your booking", "Finding your hotel on the map", "Looking for hospitals around it", "Checking the drive to the nearest one"];
-const ERRORS = { "no-ai": "Beacon's AI isn't available right now. Try again in a moment.", unreadable: "Beacon couldn't find a hotel and town in that text.", "not-found": "Beacon couldn't find that hotel on the map." };
+const ERRORS = { "no-ai": "Beacon couldn't read your booking right now. Try again in a moment.", unreadable: "Beacon couldn't find a hotel and town in that text.", "not-found": "Beacon couldn't find that hotel on the map." };
 const GMAIL_ERRORS = { denied: "Gmail wasn't allowed. You can try the sample or paste a booking.", none: "No hotel bookings found in the last 6 months.", failed: "Couldn't reach Gmail. Try the sample or paste a booking." };
 
 // start: { address } checks an address she typed; { gmail: true } goes straight to her booking emails
@@ -31,7 +29,7 @@ export function bookingScreen(app, { back, backIcon, skip = null, start = null }
     done: () => {
       const r = s.result, b = r.booking, w = r.warning;
       return `<div class="onb-pad stack">
-        <div class="card">${tile(false).replace("✓", r.typed ? "⌂" : "✉")}<div><div class="label">${esc(b.hotel)}</div><p class="small">${esc(r.typed ? "The address you typed" : b.checkIn ? `${b.checkIn} to ${b.checkOut}` : [b.city, b.country].filter(Boolean).join(", "))}</p>${aiBadge(sourceLabel(r.aiSource))}</div></div>
+        <div class="card">${tile(false).replace("✓", r.typed ? "⌂" : "✉")}<div><div class="label">${esc(b.hotel)}</div><p class="small">${esc(r.typed ? "The address you typed" : b.checkIn ? `${b.checkIn} to ${b.checkOut}` : [b.city, b.country].filter(Boolean).join(", "))}</p></div></div>
         <div class="card">${tile(w.warn)}<div><div class="label">${esc(w.text)}</div><p class="small">${r.hospitals ? `${r.hospitals.length} hospitals within 60 km` : "Hospitals not checked yet"}${r.nearest ? ` · <a class="link" target="_blank" rel="noopener" href="${googleMapsLink(r.at, r.nearest.at)}">Drive there in Google Maps</a>` : ""}</p></div></div>
         ${r.sample ? '<p class="small">This was the sample, so nothing was saved.</p>' : ""}
         <div class="grow"></div><button class="btn" id="done">${skip ? "Next" : "Done"}</button><button class="btn quiet" id="again">Check another booking</button></div>`;

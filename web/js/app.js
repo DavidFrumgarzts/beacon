@@ -9,9 +9,9 @@ import { pack, START, clock, nearestPlace, zoneCloseness, zoneRiskyAt } from "./
 import { mapSvg, dotSvg, badge, tapToSpot, gpsToSpot, headingBetween } from "./map.js";
 import { copSvg } from "./cop.js";
 import { answer } from "./ask.js";
-import { aiReady, sourceLabel, warmUp } from "./ai.js";
+import { warmUp } from "./ai.js";
 import { writeSos, checkInText, smsLink, endedText } from "./sos.js";
-import { esc, aiBadge } from "./html.js";
+import { esc } from "./html.js";
 import { route } from "./router.js";
 import { familyScreen } from "./family.js";
 import { phoneFit } from "./phonefit.js";
@@ -181,30 +181,20 @@ function contacts(editing, typing = false) {
 }
 
 // ---------- Setup 3: what is saved on this device (Figma "06 Ready offline") ----------
-// The AI row shows Chrome's on-device model download (aiLoaded, 0 to 1) while it runs.
-let aiLoaded = null;
-async function ready() {
+function ready() {
   const done = '<span class="stamp" style="color:var(--green)">DONE</span>';
   const row = (kind, tint, color, title, detail, end = done) => `<div class="card"><div class="tile" style="background:${tint};color:${color}">${kind}</div><div style="flex:1"><div class="label">${title}</div><p class="small">${detail}</p></div>${end}</div>`;
   const city = pack.city.replace(" de Janeiro", "");
-  const draw = (ai) => {
-    const loading = ai && aiLoaded != null && aiLoaded < 1, pct = Math.round((aiLoaded || 0) * 100);
-    app.innerHTML = `<div class="screen duo">${deskArt()}${progress(3)}
+  app.innerHTML = `<div class="screen duo">${deskArt()}${progress(3)}
       <h1>Getting ${city} ready for when you're offline</h1>
       <div class="stack">
         ${row(icon.warn, "var(--red-tint)", "var(--red)", "1 red zone mapped", `${pack.zone.name}, ${clock(pack.zone.fromHour)} to ${clock(pack.zone.toHour)}`)}
         ${row(icon.pin, "var(--blue-tint)", "var(--blue)", `${pack.places.length} safe places saved`, "Police station and hospital, open 24 hours")}
         ${row(icon.book, "var(--amber-tint)", "var(--amber)", `${city} safety pack`, `Police ${pack.police}, ambulance ${pack.ambulance}, embassy, key phrases`)}
-        ${ai ? row(icon.chip, "var(--blue-tint)", "var(--blue)", "AI for your phone", "On this device when it can, cloud when it can't", loading ? `<span class="stamp" style="color:var(--blue)" id="ai-pct">${pct}%</span>` : done) : ""}
       </div>
-      ${loading ? `<div class="bar"><i id="ai-bar" style="width:${pct}%"></i></div>` : ""}
       <div class="grow"></div><button class="btn" id="next">Start exploring ${city}</button></div>`;
-    $("#next").onclick = () => { store.setupDone = true; home(); };
-  };
-  draw(false);
-  if (await aiReady() && $("#next")) { draw(true); redrawReady = () => draw(true); }
+  $("#next").onclick = () => { store.setupDone = true; home(); };
 }
-let redrawReady = null;
 
 // ---------- Home: the map, Ask Beacon, the nearest safe place, SOS ----------
 // `highlight` is a saved place Beacon recommended (Ask Beacon or a scan): a yellow ring blinks around it,
@@ -274,7 +264,7 @@ function watchGps() {
 }
 
 // ---------- Ask Beacon: a chat that answers from the saved pack ----------
-const chat = []; // [{you, text, source, place}]: source = where an AI answer ran (null = plain rules); place = the saved place Beacon recommended, for "Show on map"
+const chat = []; // [{you, text, place}]: place = the saved place Beacon recommended, for "Show on map"
 // listen: start with the microphone (Home's mic button), where the browser can turn speech into text.
 async function ask(question, listen = false) {
   let thinking = false, talking = false;
@@ -282,7 +272,7 @@ async function ask(question, listen = false) {
     panel().innerHTML = `<div class="screen" style="gap:0;padding-top:12px">
       <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button>${copSvg(talking)}</div>
       <div class="bubbles" id="bubbles">
-        ${chat.map((line) => `<div class="bubble ${line.you ? "you" : "beacon"}">${esc(line.text)}</div>${line.you ? "" : aiBadge(sourceLabel(line.source))}${line.place && !talking ? `<button class="link left show" data-place="${esc(line.place)}">Show ${esc(line.place)} on the map</button>` : ""}`).join("")}
+        ${chat.map((line) => `<div class="bubble ${line.you ? "you" : "beacon"}">${esc(line.text)}</div>${line.place && !talking ? `<button class="link left show" data-place="${esc(line.place)}">Show ${esc(line.place)} on the map</button>` : ""}`).join("")}
         ${thinking ? '<div class="bubble beacon">…</div>' : ""}
         ${chat.length || thinking ? "" : `<div class="stack center">${["What's the police number?", "Is this area OK now?", "Where's a safe place?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
       </div>
@@ -304,7 +294,7 @@ async function ask(question, listen = false) {
     const earlier = []; for (let i = 0; i + 1 < chat.length; i += 2) earlier.push([chat[i].text, chat[i + 1].text]);
     chat.push({ you: true, text }); thinking = true; draw();
     const reply = await answer(text, earlier, here.you);
-    chat.push({ you: false, text: reply.text, source: reply.source, place: recommends(text) ? nearestPlace(here.you).name : null }); thinking = false; talking = true; draw();
+    chat.push({ you: false, text: reply.text, place: recommends(text) ? nearestPlace(here.you).name : null }); thinking = false; talking = true; draw();
     setTimeout(() => { talking = false; if ($("#bubbles")) { draw(); $("#box").focus(); } }, 1600);
   };
   // Speech to text, where the browser has it (Chrome). Without it the box gets the focus instead.
@@ -334,7 +324,7 @@ function sos(note = "", draft = null) {
     <textarea class="field" id="note" placeholder="A few words are enough">${esc(note)}</textarea>
     <div class="chips">${["Being followed", "Feel unsafe", "Hurt", "Lost", "In a vehicle"].map((q) => `<button class="chip" data-pick="${q}">${q}</button>`).join("")}</div>
     <p class="error" id="error"></p>
-    ${draft ? `<div class="stack"><div class="row-between"><span class="label">Message to ${esc(joinNames(people.map((c) => c.name)))}</span>${aiBadge(sourceLabel(draft.source))}</div>
+    ${draft ? `<div class="stack"><div class="row-between"><span class="label">Message to ${esc(joinNames(people.map((c) => c.name)))}</span></div>
       <textarea class="field" id="draft" style="height:190px">${esc(draft.text)}</textarea>
       <p class="small">${draft.ids ? "The link in it opens a page where they can follow this SOS. " : ""}You can change anything before you send.</p></div>` : ""}
     <div class="grow"></div>
@@ -417,12 +407,9 @@ function sent(message, note, ids) {
 // Chrome downloads its built-in model once, after the first click on the page. A small note at the
 // bottom shows the progress; nothing waits for it (answers come from the cloud until it is ready).
 function showAiProgress(loaded) {
-  aiLoaded = loaded;
-  if ($("#ai-pct")) { $("#ai-pct").textContent = `${Math.round(loaded * 100)}%`; $("#ai-bar").style.width = `${Math.round(loaded * 100)}%`; }
-  if (loaded >= 1 && $("#ai-pct")) redrawReady?.();
   let note = document.getElementById("ai-status");
   if (!note) { if (loaded >= 1) return; note = Object.assign(document.createElement("div"), { id: "ai-status" }); note.setAttribute("role", "status"); document.body.append(note); }
-  note.textContent = loaded >= 1 ? "AI is ready on this computer" : `Getting AI ready on this computer · ${Math.round(loaded * 100)}%`;
+  note.textContent = loaded >= 1 ? "Ready to use offline" : `Getting ready to use offline · ${Math.round(loaded * 100)}%`;
   if (loaded >= 1) setTimeout(() => note.remove(), 2500);
 }
 
