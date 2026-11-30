@@ -6,6 +6,12 @@ Beacon is a travel safety app built around **Firebase AI Logic hybrid inference*
 
 **iPhone, our lead app:** [build guide](ios/README.md) · **Web:** [try it now](https://homeward-6999c.web.app) (desktop Chrome, no sign-up) · **Android:** [build steps](#android)
 
+## Demo video
+
+Public YouTube link coming soon.
+
+**Read more:** [Technical README: setup, configuration and testing](README.md) · [Devpost writeup: story, product and hybrid AI](DEVPOST.md)
+
 ![Beacon's eight AI jobs on iPhone and in her family's browser, grouped by where each one runs, with how it helps](docs/devpost/0-iphone-night.png)
 
 ## Why Beacon needs hybrid AI
