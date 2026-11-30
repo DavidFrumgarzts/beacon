@@ -25,7 +25,7 @@ final class StayPageTests: XCTestCase {
     func testOnlyChoicesThatWorkOnAnIPhone() {
         XCTAssertEqual(StayPage.choices, [.pasteBooking, .typeAddress])
         XCTAssertEqual(StayPage.choices.map(\.label), ["Paste my hotel booking", "Type my address"])
-        // Every button; the note under the first button is the only place "email" appears (she pastes it).
+        // Every button; the first button's description (its ⓘ) is the only place "email" appears (she pastes it).
         for word in StayPage.choices.map(\.label) + [StayPage.pasteInstead, StayPage.save, StayPage.skip] {
             XCTAssertNil(word.range(of: "mail|google|sign in", options: [.regularExpression, .caseInsensitive]), word)
             XCTAssertNotEqual(word, word.uppercased(), "no all-caps labels")

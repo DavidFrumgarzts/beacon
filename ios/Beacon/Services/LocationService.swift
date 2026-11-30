@@ -15,6 +15,10 @@ final class LocationService: NSObject, ObservableObject {
     // is no compass (the simulator): the arrow on the map then points up.
     @Published private(set) var heading: Double?
     var onFix: ((LocationFix) -> Void)?
+    // Every reading, not one per 10 m, so the walking map moves smoothly. Only drawn: alerts, the late clock and
+    // an SOS still go by lastFix. nil unless `closeUp` is on.
+    @Published private(set) var closeFix: LocationFix?
+    var closeUp = false { didSet { if !closeUp, closeFix != nil { closeFix = nil } } }
 
     private let manager = CLLocationManager()
     // Asks "where now?" when the updates go quiet. Its own manager: asking on `manager` could end its live updates.
@@ -136,6 +140,7 @@ extension LocationService: CLLocationManagerDelegate {
                               takenAtMillis: Millis(last.timestamp.timeIntervalSince1970 * 1000),
                               accuracyMeters: last.horizontalAccuracy >= 0 ? last.horizontalAccuracy : nil)
         Task { @MainActor in
+            if self.closeUp, fix.takenAtMillis >= self.closeFix?.takenAtMillis ?? 0 { self.closeFix = fix }
             if let old = self.lastFix, fix.takenAtMillis - old.takenAtMillis < 20_000, old.point.meters(to: fix.point) < self.minMove { return }
             self.lastFix = fix
             self.onFix?(fix)

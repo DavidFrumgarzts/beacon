@@ -18,6 +18,13 @@ enum Facing {
         let d = atan2(-v.y, v.x) * 180 / .pi               // east is -Y
         return d < 0 ? d + 360 : d
     }
+
+    // The short way to turn from one direction to another, -180 to 180: from 359 to 1 is 2, not -358, so the
+    // arrow and the map never spin all the way round at north.
+    static func turn(from a: Double, to b: Double) -> Double {
+        let d = (b - a).truncatingRemainder(dividingBy: 360)
+        return d > 180 ? d - 360 : d < -180 ? d + 360 : d
+    }
 }
 
 // PURE LOGIC: which way round the motion sensors' numbers are read. There are four readings (the matrix read by

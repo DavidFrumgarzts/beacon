@@ -62,8 +62,9 @@ private struct StayScreen: View {
         ForEach(StayPage.choices, id: \.self) { choice in
             switch choice {
             case .pasteBooking:
-                PrimaryButton(label: choice.label, action: onPaste)
-                Text(StayPage.pasteNote).style(.small).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 2).padding(.bottom, 4)
+                WithDetails(about: choice.label, text: StayPage.pasteNote) {
+                    PrimaryButton(label: choice.label, action: onPaste)
+                }
             case .typeAddress:
                 SecondaryButton(label: choice.label) { typing = true; focused = true }
             }

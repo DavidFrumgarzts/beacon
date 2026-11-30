@@ -19,11 +19,13 @@ struct AskBeaconScreen: View {
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var city: CityService
+    @EnvironmentObject private var incident: IncidentEngine
     @Environment(\.dismiss) private var dismiss
     @State private var lines: [ChatLine] = []
     @State private var typed = ""
     @State private var thinking = false
     @State private var lookingUp: String?  // "Looking up areas to avoid in Lisbon…", while that runs
+    @State private var gettingHelp = false // she is being followed: the way to the police is being worked out
     @State private var asked = 0          // haptic trigger: a question was sent
     @FocusState private var typing: Bool
 
@@ -70,6 +72,9 @@ struct AskBeaconScreen: View {
         .background(BeaconColors.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.impact(weight: .light), trigger: asked)
+        // She went back: a route still being worked out must not take the place of her walk later, with no tap from her.
+        // Not when an SOS only covers this screen, and not the way to the police: that one only gives way to Navigate.
+        .onDisappear { if !incident.onScreen, !gettingHelp { city.dropAskRoutes() } }
         .task {
             #if DEBUG
             // Debug builds: `-askSample YES` shows one question with the saved rules' answer (no AI), for screenshots.
@@ -99,17 +104,18 @@ struct AskBeaconScreen: View {
         let help = city.help(packs.pack, at: here)   // numbers, embassy, places and areas for where she is
         let areas = AvoidArea.lines(city.researched, at: here)   // researched for the city she is in (web: areaLines)
         let cityNow = city.city.name.isEmpty ? packs.pack.city : city.city.name   // the city she is in is answered as usual
+        let routes = city.askRoutes   // from now, so it also counts while the place's name is looked up
         Task {
             // She is being followed now: no chat answer to read, straight to the map with the way to a police station.
             if FollowedHelp.isFollowed(q), let here, let pick = FollowedHelp.pick(here: here, places: help.pack.safePlaces, hour: Clock.hour) {
-                await goToHelp(pick, police: help.numbers.police, from: here)
+                await goToHelp(pick, police: help.numbers.police, from: here, asked: routes)
                 return
             }
             // An address or "directions to X", as in a maps app: the walking route from here, around the areas to avoid, on the map.
-            if let dest = Destination.from(q) { _ = await goTo(dest, quiet: false, from: here); return }
+            if let dest = Destination.from(q) { _ = await goTo(dest, quiet: false, from: here, asked: routes); return }
             // A few words that aren't a question about safety ("Navy Pier"): try them as a place nearby first.
             let bare = Destination.bare(q), might = Destination.mightBePlace(q)
-            if might, await goTo(bare, quiet: true, from: here) { return }
+            if might, await goTo(bare, quiet: true, from: here, asked: routes) { return }
             // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
             // nil when it isn't that kind of question or the lookup can't run; then Beacon answers as usual.
             let look = await CityLookup.look(question: q, currentCity: cityNow) { lookingUp = AreaLookup.waiting($0) }
@@ -121,7 +127,7 @@ struct AskBeaconScreen: View {
             }
             let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: help.pack, here: here, areas: areas, numbersKnown: help.numbers.known)
             // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
-            if !might, Destination.gaveUp(answer.text), await goTo(bare, quiet: true, from: here) { return }
+            if !might, Destination.gaveUp(answer.text), await goTo(bare, quiet: true, from: here, asked: routes) { return }
             thinking = false
             lines.append(ChatLine(fromYou: false, text: answer.text))
         }
@@ -131,19 +137,20 @@ struct AskBeaconScreen: View {
 extension AskBeaconScreen {
     // Where to go and the police number show at once, and stay if there's no signal or no route. When the walk
     // around the areas to avoid is ready, the map opens on it.
-    fileprivate func goToHelp(_ pick: SafePlacePicker.Pick, police: String, from here: GeoPoint) async {
+    fileprivate func goToHelp(_ pick: SafePlacePicker.Pick, police: String, from here: GeoPoint, asked: Int) async {
         lines.append(ChatLine(fromYou: false, text: FollowedHelp.text(pick, police: police), plain: true))
-        defer { lookingUp = nil; thinking = false }
+        gettingHelp = true
+        defer { lookingUp = nil; thinking = false; gettingHelp = false }
         lookingUp = Destination.working(pick.place.name)
         let place = CityService.Place(name: pick.place.name, lat: pick.place.lat, lng: pick.place.lng)
-        guard case .shown = await city.showWay(from: here, to: place, packZones: packs.pack.zones) else { return }
+        guard case .shown = await city.showWay(from: here, to: place, packZones: packs.pack.zones, asked: asked) else { return }
         CityLookState.shared.look = nil
         dismiss()
     }
 
     // Finds the place near her, works out the walk around the areas to avoid, and opens the map on it.
     // quiet: the text only might be a place; if it isn't one nearby, say nothing (false) and let Beacon answer.
-    fileprivate func goTo(_ dest: String, quiet: Bool, from here: GeoPoint?) async -> Bool {
+    fileprivate func goTo(_ dest: String, quiet: Bool, from here: GeoPoint?, asked: Int) async -> Bool {
         func say(_ reply: String) { lookingUp = nil; thinking = false; lines.append(ChatLine(fromYou: false, text: reply, plain: true)) }
         func sayNo(_ reply: String) -> Bool { if !quiet { say(reply) }; return !quiet }
         guard let here else { return sayNo(Destination.noLocation) }
@@ -160,9 +167,10 @@ extension AskBeaconScreen {
         let far = Int(here.meters(to: place.point))
         if far > Destination.maxWalkMetres { return sayNo(Destination.tooFar(place.name, metres: far)) }
         lookingUp = Destination.working(place.name)
-        switch await city.showWay(from: here, to: place, packZones: packs.pack.zones) {
+        switch await city.showWay(from: here, to: place, packZones: packs.pack.zones, asked: asked) {
         case .busy: say(Destination.noStreets(online: online))
         case .noRoute: say(Destination.noRoute(place.name))
+        case .dropped: lookingUp = nil; thinking = false   // she left, or is navigating another walk
         case .shown:   // straight to the map, as a maps app does
             lookingUp = nil; thinking = false
             CityLookState.shared.look = nil

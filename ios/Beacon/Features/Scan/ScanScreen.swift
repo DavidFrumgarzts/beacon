@@ -72,14 +72,26 @@ struct ScanScreen: View {
 
     // MARK: Cards
 
+    // That the photo goes online, and an empty list, are always in view. What to photograph and what it is checked
+    // against open when she taps the line.
     private var startCard: some View {
         WhiteCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
-                IconTile(systemName: "camera")
-                Text("Take a photo of what's in front of you: an ATM, a taxi offer, a ticket seller, a menu or a sign. Beacon sends the photo online to check it.")
-                    .style(.body).fixedSize(horizontal: false, vertical: true)
-                Text(scams.isEmpty ? "Beacon has no scams saved for \(city) yet." : "Beacon checks it against \(scams.count) scams reported in \(city).")
-                    .style(.small).fixedSize(horizontal: false, vertical: true)
+                WithDetails(about: "the photo", tapRow: true) {
+                    HStack(spacing: 12) {
+                        IconTile(systemName: "camera")
+                        Text("Take a photo of what's in front of you").style(.label).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    }
+                } details: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        DetailsText(text: "An ATM, a taxi offer, a ticket seller, a menu or a sign.")
+                        if !scams.isEmpty { DetailsText(text: "Beacon checks it against \(scams.count) scams reported in \(city).") }
+                    }
+                }
+                Text("Beacon sends the photo online to check it.").style(.body).fixedSize(horizontal: false, vertical: true)
+                if scams.isEmpty {
+                    Text("Beacon has no scams saved for \(city) yet.").style(.small).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

@@ -18,7 +18,9 @@ struct CityScamsScreen: View {
                     Text(store.status).style(.small).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                NavigationLink(value: Route.scan) { CheckPhotoRow() }.buttonStyle(PictureButtonStyle())
+                WithDetails(about: "Is this legit?", text: "Check a photo against these scams") {
+                    NavigationLink(value: Route.scan) { CheckPhotoRow() }.buttonStyle(PictureButtonStyle())
+                }
                 if scams.isEmpty && !store.researching {
                     WhiteCard {
                         Text(store.city.isEmpty ? "Beacon doesn't know which city you're in yet. Turn on location." : "Nothing saved for \(store.city) yet. Go online once so Beacon can look it up.")
@@ -46,10 +48,7 @@ private struct CheckPhotoRow: View {
     var body: some View {
         HStack(spacing: 12) {
             IconTile(systemName: "camera")
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Is this legit?").style(.label)
-                Text("Check a photo against these scams").style(.small).fixedSize(horizontal: false, vertical: true)
-            }
+            Text("Is this legit?").style(.label)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(BeaconColors.textMuted).accessibilityHidden(true)
         }
@@ -80,7 +79,8 @@ private struct ScamRow: View {
 }
 
 // One scam (Figma "iPhone · Scam detail"): how bad, where, what happens, what it looks like, what to do,
-// and where the warning comes from.
+// and where the warning comes from. What reports say and the links to the sources open when she taps them
+// (what reports say stays in view when there is no "What happens").
 struct ScamDetailScreen: View {
     var scam: Scam
     @ObservedObject private var store = CityScamStore.shared
@@ -99,7 +99,17 @@ struct ScamDetailScreen: View {
                 }
                 .accessibilityElement(children: .combine)
                 if !scam.whatHappens.isEmpty { section("What happens") { Text(scam.whatHappens).style(.body) } }
-                if !scam.travelersSay.isEmpty { section("Reports say") { Text(scam.travelersSay).style(.body) } }
+                if scam.whatHappens.isEmpty {
+                    if !scam.travelersSay.isEmpty { section("Reports say") { Text(scam.travelersSay).style(.body) } }
+                } else if !scam.travelersSay.isEmpty {
+                    WhiteCard {
+                        WithDetails(about: "Reports say", tapRow: true) {
+                            Text("Reports say").style(.heading)
+                        } details: {
+                            Text(scam.travelersSay).style(.body).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
                 if !scam.looksLike.isEmpty {
                     section("Looks like") {
                         ForEach(scam.looksLike, id: \.self) { sign in
@@ -122,11 +132,14 @@ struct ScamDetailScreen: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                Text(CityScams.origin(scam, city: store.city)).style(.small)
-                ForEach(scam.sources, id: \.self) { link in
-                    if let url = URL(string: link), url.scheme == "https" {
-                        Link(destination: url) {
-                            Label(url.host() ?? link, systemImage: "link").style(.small, color: BeaconColors.primary)
+                if links.isEmpty { origin } else {
+                    WithDetails(about: "the sources", tapRow: true) { origin } details: {
+                        VStack(alignment: .leading, spacing: 16) {
+                            ForEach(links, id: \.self) { url in
+                                Link(destination: url) {
+                                    Label(url.host() ?? url.absoluteString, systemImage: "link").style(.small, color: BeaconColors.primary)
+                                }
+                            }
                         }
                     }
                 }
@@ -136,6 +149,13 @@ struct ScamDetailScreen: View {
         .scrollIndicators(.hidden)
         .background(BeaconColors.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private var links: [URL] { scam.sources.compactMap { URL(string: $0) }.filter { $0.scheme == "https" } }
+
+    // Always in view: it says when a scam was not checked against reports.
+    private var origin: some View {
+        Text(CityScams.origin(scam, city: store.city)).style(.small).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {

@@ -8,6 +8,7 @@ struct CityMapLayer: MapContent {
     var researched: [AvoidArea]
     var police: [AvoidArea]
     var walk: CityService.Walk?
+    var navigating = false   // only the blue line to follow, and labels that don't open a sheet (it would cover SOS)
     var onArea: (AvoidArea) -> Void
 
     var body: some MapContent {
@@ -25,14 +26,14 @@ struct CityMapLayer: MapContent {
             }
         }
         if let walk {
-            if walk.shortest.count > 1 {   // the shortest way, under the blue line (a place typed in Ask Beacon)
+            if walk.shortest.count > 1, !navigating {   // the shortest way, under the blue line; it may cross a red area
                 MapPolyline(coordinates: walk.shortest.map(\.coordinate)).stroke(BeaconColors.textMuted, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [2, 9]))
             }
             MapPolyline(coordinates: walk.path.map(\.coordinate)).stroke(BeaconColors.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             Annotation(walk.to.name, coordinate: walk.to.point.coordinate) { WalkEndPin().accessibilityLabel("Walk ends at \(walk.to.name)") }
         }
         ForEach(researched + police) { area in
-            Annotation("", coordinate: area.middle.coordinate) { AreaPill(area: area, dotOnly: walk != nil && area.isPolice) { onArea(area) } }
+            Annotation("", coordinate: area.middle.coordinate) { AreaPill(area: area, dotOnly: walk != nil && area.isPolice, action: navigating ? nil : { onArea(area) }) }
         }
     }
 }
@@ -45,16 +46,16 @@ extension GeoPoint {
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
 }
 
-// The small white label on an area: a red dot and its name. A button: it opens the area sheet.
+// The small white label on an area: a red dot and its name. A button that opens the area sheet, or only a label.
 struct AreaPill: View {
     var name: String
     var color: Color = BeaconColors.red
     var voiceOver: String
-    var action: () -> Void
+    var action: (() -> Void)?   // nil = only a label
 
     var dotOnly = false   // during a walk, so the labels don't cover the route; still a button
 
-    init(area: AvoidArea, dotOnly: Bool = false, action: @escaping () -> Void) {
+    init(area: AvoidArea, dotOnly: Bool = false, action: (() -> Void)?) {
         self.dotOnly = dotOnly
         // Police zones with no street name all share one long name, which hides the zones around it: show the count.
         name = area.isPolice && !area.name.hasPrefix("Around ") ? "\(area.count) reports" : area.name.replacingOccurrences(of: "Rua ", with: "R. ")
@@ -67,19 +68,25 @@ struct AreaPill: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Circle().fill(color).frame(width: 8, height: 8)
-                if !dotOnly { Text(name).beaconFont(.inter(11, 600, .caption2)).foregroundStyle(BeaconColors.text).lineLimit(1) }
-            }
-            .padding(.horizontal, dotOnly ? 5 : 8).padding(.vertical, 5).background(.white).clipShape(Capsule()).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-            .frame(minHeight: 32).contentShape(Rectangle())
+        if let action {
+            Button(action: action) { label }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(voiceOver)
+                .accessibilityHint("Shows why, when, and the source")
+                .accessibilityAddTraits(.isButton)
+        } else {
+            label.accessibilityElement(children: .ignore).accessibilityLabel(voiceOver)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(voiceOver)
-        .accessibilityHint("Shows why, when, and the source")
-        .accessibilityAddTraits(.isButton)
+    }
+
+    private var label: some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            if !dotOnly { Text(name).beaconFont(.inter(11, 600, .caption2)).foregroundStyle(BeaconColors.text).lineLimit(1) }
+        }
+        .padding(.horizontal, dotOnly ? 5 : 8).padding(.vertical, 5).background(.white).clipShape(Capsule()).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+        .frame(minHeight: 32).contentShape(Rectangle())
     }
 }
 

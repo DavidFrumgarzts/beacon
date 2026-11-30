@@ -71,6 +71,21 @@ enum Destination {
         "\(NearbyFeed.distance(metres)) · \(QuickWalk.minutes(metres: metres)) min. No areas to avoid on the way."
     }
 
+    // On the card under "No way around it", always in view.
+    static let dangerAdvice = "Stay on the main road and keep your phone ready."
+
+    // The card's description of the way: wayText's facts one by one, without what the card already shows. It says less
+    // than wayText when the two could disagree: nothing about going around while any warning shows, and not "lit"
+    // when part of the way is unlit or quiet.
+    static func wayDetails(_ r: WalkRouter.Route, fastest f: WalkRouter.Route?, risks: WalkRisks, quietNote: String) -> [String] {
+        guard r.dangerMetres == 0 else { return [] }
+        let extra = f.flatMap { $0.minutes < r.minutes ? "\(r.minutes - $0.minutes) min longer than the fastest way, and it stays on busier streets." : nil }
+        return [quietNote.isEmpty ? "On busy, lit streets." : nil, extra,
+                (f?.dangerMetres ?? 0) > 0 && risks == .none ? goesAround : nil].compactMap { $0 }
+    }
+    static let goesAround = "It goes around the areas to avoid."
+    static let quickWayDetails = "No areas to avoid on the way."
+
     // A place she tapped on the map (a shop, a museum, a police badge): its name on one line. nil = it has no name.
     static func tappedName(_ title: String?) -> String? {
         let name = (title ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -102,8 +117,6 @@ enum Destination {
         guard !t.isEmpty else { return nil }
         return all.firstIndex(of: t) ?? (t.count >= 4 ? all.firstIndex { $0.contains(t) } : nil)
     }
-
-    static let linesKey = "Blue: around the red areas. Grey dashes: the shortest way."
 
     // Nominatim search for a place near her. nearOnly: only places inside the box around her (±0.25°).
     static func searchURL(_ name: String, near: GeoPoint, city: String, nearOnly: Bool) -> URL? {
