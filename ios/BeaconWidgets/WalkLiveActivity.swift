@@ -14,18 +14,23 @@ struct WalkLiveActivity: Widget {
         } dynamicIsland: { context in
             let walk = context.attributes, words = WalkWords(context)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading, priority: 1) {
-                    IslandTitle(title: words.title, detail: words.detail) { WalkTile(arrived: words.arrived, onBlack: true, size: 40) }
+                // iOS cuts the expanded island off at 160 pt, so there's no button: tapping it opens Beacon.
+                DynamicIslandExpandedRegion(.leading) {
+                    if !words.arrived {
+                        Text("Planned time").font(BeaconFonts.inter(13, weight: 500)).foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1).minimumScaleFactor(0.75).padding(.leading, 12).padding(.top, 4)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if !words.arrived { TimeLeft(walk: walk, size: 17).frame(width: 64).padding(.trailing, 4) }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 10) {
-                        if !words.arrived { PlannedTimeBar(walk: walk, onBlack: true) }
-                        OpenBeaconButton(color: BeaconColors.primary, link: .home)
+                    VStack(alignment: .leading, spacing: 12) {
+                        IslandTitle(title: words.title, detail: words.detail) { WalkTile(arrived: words.arrived, onBlack: true, size: 40) }
+                        if !words.arrived { PlannedTimeBar(walk: walk, onBlack: true).padding(.horizontal, 4) }
                     }
-                    .padding(.top, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 4).padding(.bottom, 6)
                 }
             } compactLeading: {
                 Image(systemName: words.arrived ? "checkmark" : "figure.walk").font(.system(size: 15, weight: .semibold))
