@@ -5,7 +5,8 @@ import Foundation
 enum MessagesPath: Equatable, Sendable { case notOpened, composing, sent, cancelled, failed, testMode, unavailable }
 
 // What happened to the live link (the incident and its location updates in Firestore).
-enum LinkPath: Equatable, Sendable { case upToDate, savedOnPhone, waitingForFirstConnection, failed }
+// off: nothing can be saved online (Firebase is off), so family can't follow her.
+enum LinkPath: Equatable, Sendable { case off, upToDate, savedOnPhone, waitingForFirstConnection, failed }
 
 // PURE LOGIC: the honest words on the iOS "SOS sent" screen. The iPhone has two paths (the text she
 // sends from Messages, and the live link), and this says plainly which one worked. It never says a
@@ -43,14 +44,15 @@ enum SosPathWording {
                 lines = ["On a real iPhone, Messages opens here with this text ready for \(people)."]
             case .unavailable:
                 headline = "This device can't send texts"
-                lines = ["Call the number below. The live link still updates for anyone who has it."]
+                lines = ["Call the number below."]
             }
         }
         switch link {
+        case .off: lines.append("Live link isn't available. Family can't follow you live.")
         case .upToDate: lines.append("Live link is up to date.")
         case .savedOnPhone: lines.append("Saved on your phone. The live link updates when you have signal.")
-        case .waitingForFirstConnection: lines.append("Saved on your phone. The live link starts when you have signal.")
-        case .failed: lines.append("The live link couldn't update. Your text still has your location.")
+        case .waitingForFirstConnection: lines.append("Saved on your phone. Your text has no live link yet.")
+        case .failed: lines.append("The live link couldn't update. Family may not see where you are.")
         }
         return Summary(headline: headline, lines: lines, sent: messages == .sent && !names.isEmpty)
     }

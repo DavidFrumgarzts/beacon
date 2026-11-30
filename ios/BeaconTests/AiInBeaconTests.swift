@@ -135,7 +135,7 @@ final class AiInBeaconTests: XCTestCase {
         XCTAssertEqual(AiLog.entries.first?.feature, "cityScams")
         XCTAssertEqual(AiLog.entries.first?.source, "in_cloud")
         XCTAssertEqual(AiLog.entries.first?.mode, "only_in_cloud")
-        XCTAssertEqual(AiLogWording.onDevice(.simulator, cloudReady: false), "The simulator can't run Apple's on-device model.")
+        XCTAssertEqual(AiLogWording.onDevice(.simulator, cloudReady: false), "This build can't use Apple's on-device model in the simulator.")
 
         // Offline, a new store still has the list.
         let offline = CityScamStore(defaults: defaults)

@@ -98,7 +98,7 @@ enum AiLogWording {
         case .turnedOff: return "Apple Intelligence is off. Turn it on in Settings for answers with no signal."
         case .downloading: return cloudReady ? "Apple Intelligence is still downloading. Until it's done, answers come from the cloud." : "Apple Intelligence is still downloading."
         case .notSupported: return "This iPhone has no Apple Intelligence" + fallback + " Private features use Beacon's plain rules instead."
-        case .simulator: return "The simulator can't run Apple's on-device model" + fallback
+        case .simulator: return cloudReady ? "The simulator can answer on device if this Mac supports Apple Intelligence. Otherwise answers come from the cloud." : "This build can't use Apple's on-device model in the simulator."
         }
     }
 

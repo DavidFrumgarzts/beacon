@@ -12,3 +12,4 @@ One folder per feature.
 | `City/` | Any city: areas to avoid and police-data red zones on Home's map, the area sheet, the safe walk around them | offline logic + on-device AI note |
 | `AiInBeacon/` | "AI in Beacon": whether Apple's model runs here, the last 20 answers and where each ran, each feature's mode and why | no AI (reads the log) |
 | `CityScams/` | Scams reported in the city you're in, and one scam's detail | cloud-only AI once a day, saved for offline |
+| `Scan/` | "Is this legit?": a photo checked against the scams saved for the city (camera or photo library, shrunk to 1024 px) | hybrid AI with the image, rules as fallback |

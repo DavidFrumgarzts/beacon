@@ -355,6 +355,7 @@
 				INFOPLIST_FILE = Beacon/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Beacon;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Beacon uses the camera only when you take a photo to check for a scam.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Beacon uses your location to warn you before red zones and to add where you are to an SOS. It is only read while Beacon is open or an SOS you started is running.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -386,6 +387,7 @@
 				INFOPLIST_FILE = Beacon/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Beacon;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Beacon uses the camera only when you take a photo to check for a scam.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Beacon uses your location to warn you before red zones and to add where you are to an SOS. It is only read while Beacon is open or an SOS you started is running.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

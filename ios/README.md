@@ -12,6 +12,7 @@ Hybrid inference, through the Firebase Apple SDK (Swift Package Manager only):
 | Write the SOS sentence from her words | On the iPhone (Apple's Foundation Models, with Apple Intelligence), Gemini in the cloud as fallback | `Beacon/Features/Sos/SosMessageWriter.swift` |
 | Ask Beacon: answer from the saved pack | On the iPhone, cloud as fallback; plain rules when no AI can answer | `Beacon/Features/Ask/AskBeacon.swift` |
 | Scams travelers report in this city | Cloud only (`AiFeatures.cityScams`), once a day while online, saved for offline; marked "not checked" | `Beacon/Services/CityScamStore.swift` |
+| Scam check from a photo | The hybrid model, but the Firebase SDK doesn't send photos to Apple's model yet, so photos go to Gemini in the cloud. With no answer, she says what she sees and saved rules check it on the phone | `Beacon/Features/Scan/ScanPhoto.swift` |
 | Research a city for a pack | Cloud only, with Google Search (wired, not used on a screen yet) | `Beacon/AI/AiModels.swift` |
 | The note on a safe walk ("Take Rua do Lavradio, then…") | Only on the iPhone (her route never goes to a cloud model); the plain street list when no model answers | `Beacon/Features/City/WalkNote.swift` |
 | Areas to avoid in any city | The `researchAreas` Cloud Function (server AI, quoted sources), saved per city for 14 days; police-data red zones are plain arithmetic, no AI | `Beacon/Services/City/` |
@@ -50,6 +51,7 @@ xcrun simctl launch booted app.homeward
 ```
 
 - Add `-resetBeacon YES` to the launch command to start again from the opening story, or `-demoSetup YES` to skip setup with a made-up traveler and three made-up contacts (debug builds only).
+- Add `-openScan YES` to open the scam photo check straight away, and `-scanSays "a man offering cambio, better rate than the banks"` to check those words at once (debug builds only).
 - To replay the recorded walk in Lapa (`docs/demo/lapa-walk.csv`) as the phone's position:
 
 ```bash
