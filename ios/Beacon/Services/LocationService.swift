@@ -1,10 +1,12 @@
 import CoreLocation
 import CoreMotion
 import Foundation
+import UIKit
 
 // The phone's position, straight from GPS (works with no signal). Location is only read while
-// something needs it: Home is open ("home") or an SOS she started is running ("sos"). When the last
-// user stops, updates stop.
+// something needs it: Home is open ("home"), an SOS she started is running ("sos"), or her people have her link and
+// she hasn't paused sharing ("family"). "sos" and "family" go on in the background, and iOS then shows its own
+// location indicator. If she force-quits Beacon, updates stop. When the last user stops, updates stop.
 @MainActor
 final class LocationService: NSObject, ObservableObject {
     @Published private(set) var lastFix: LocationFix?
@@ -15,8 +17,16 @@ final class LocationService: NSObject, ObservableObject {
     var onFix: ((LocationFix) -> Void)?
 
     private let manager = CLLocationManager()
+    // Asks "where now?" when the updates go quiet. Its own manager: asking on `manager` could end its live updates.
+    private let probe = CLLocationManager()
+    private var heartbeat: Task<Void, Never>?
     private let motion = CMMotionManager()   // how the phone is held, so the arrow shows where she faces (Logic/Facing.swift)
     private var users: Set<String> = []
+    private var inBackground = false
+    private var minMove = 10.0
+    private var watching: [NSObjectProtocol] = []
+    // Without this mode in Info.plist, asking for background updates would crash.
+    private let canRunInBackground = (Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String])?.contains("location") ?? false
     // The compass's last reading, and which motion reading agrees with it (saved: learned once per phone).
     private var compass: (degrees: Double, at: Date)?
     private var calibration = Facing.Calibration(saved: UserDefaults.standard.integer(forKey: LocationService.readingKey))
@@ -27,6 +37,23 @@ final class LocationService: NSObject, ObservableObject {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
         status = manager.authorizationStatus
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.showsBackgroundLocationIndicator = true
+        probe.delegate = self
+        probe.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        // Standing still can mean no updates at all, and then "hasn't moved for 5 minutes" could never be noticed.
+        heartbeat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 45_000_000_000)
+                self?.askIfQuiet()
+            }
+        }
+        // The compass only moves the arrow on the map: off in the background.
+        for (name, background) in [(UIApplication.didEnterBackgroundNotification, true), (UIApplication.willEnterForegroundNotification, false)] {
+            watching.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.inBackground = background; self?.apply() }
+            })
+        }
     }
 
     var allowed: Bool { status == .authorizedWhenInUse || status == .authorizedAlways }
@@ -35,10 +62,30 @@ final class LocationService: NSObject, ObservableObject {
 
     func start(for user: String) {
         users.insert(user)
-        // An SOS wants every move; the map is fine with a fix every 10 m.
-        manager.distanceFilter = users.contains("sos") ? kCLDistanceFilterNone : 10
-        if allowed { manager.startUpdatingLocation(); startCompass() }
+        apply()
     }
+
+    // Starts, changes or stops the updates to fit who needs them now.
+    private func apply() {
+        let sos = users.contains("sos"), family = users.contains("family"), onMap = users.contains("home") && !inBackground
+        guard !users.isEmpty, allowed else { stopCompass(); manager.stopUpdatingLocation(); return }
+        if canRunInBackground { manager.allowsBackgroundLocationUpdates = sos || family; probe.allowsBackgroundLocationUpdates = sos || family }
+        // With a distance filter iOS goes silent while she stands still, and "hasn't moved" could never be noticed. So
+        // there is none here: didUpdateLocations passes on a move of minMove metres, or one fix every 20 s. If it
+        // still goes silent, askIfQuiet asks.
+        manager.distanceFilter = kCLDistanceFilterNone
+        minMove = sos ? 0 : onMap ? 10 : 30
+        manager.desiredAccuracy = sos || onMap ? kCLLocationAccuracyBest : kCLLocationAccuracyNearestTenMeters
+        manager.startUpdatingLocation()
+        if onMap || (sos && !inBackground) { startCompass() } else { stopCompass() }
+    }
+
+    private func askIfQuiet() {
+        guard !users.isEmpty, allowed, lastFix.map({ Clock.nowMillis - $0.takenAtMillis > 40_000 }) ?? true else { return }
+        probe.requestLocation()
+    }
+
+    private func stopCompass() { manager.stopUpdatingHeading(); motion.stopDeviceMotionUpdates() }
 
     // The arrow follows where she faces. Best source: the phone's motion sensors with north as reference, which
     // work flat or upright. Without them (no such sensors): the plain compass, right only while the phone lies flat.
@@ -78,7 +125,7 @@ final class LocationService: NSObject, ObservableObject {
 
     func stop(for user: String) {
         users.remove(user)
-        if users.isEmpty { manager.stopUpdatingLocation(); manager.stopUpdatingHeading(); motion.stopDeviceMotionUpdates() } else { start(for: users.first!) }
+        apply()
     }
 }
 
@@ -89,6 +136,7 @@ extension LocationService: CLLocationManagerDelegate {
                               takenAtMillis: Millis(last.timestamp.timeIntervalSince1970 * 1000),
                               accuracyMeters: last.horizontalAccuracy >= 0 ? last.horizontalAccuracy : nil)
         Task { @MainActor in
+            if let old = self.lastFix, fix.takenAtMillis - old.takenAtMillis < 20_000, old.point.meters(to: fix.point) < self.minMove { return }
             self.lastFix = fix
             self.onFix?(fix)
         }
@@ -98,7 +146,7 @@ extension LocationService: CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.status = status
-            if self.allowed, !self.users.isEmpty { self.manager.startUpdatingLocation(); self.startCompass() }
+            self.apply()
         }
     }
 

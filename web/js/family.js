@@ -16,11 +16,11 @@ import { waitingText } from "./checkin.js";
 // Plain words for every state that has nothing to show yet.
 const NOTES = {
   loading: ["Opening the link…", ""],
-  "bad-link": ["This link doesn't look right", "Copy the whole link from the text message and try again. If you are worried, call the person who sent it."],
-  waiting: ["Nothing from the phone yet", "A text message can arrive before the phone that sent it has an internet connection. This page fills in by itself as soon as it does. Until then, call the person who sent it, and use the location in the text message."],
+  "bad-link": ["This link doesn't look right", "Copy the whole link from the message and try again. If you are worried, call the person who sent it."],
+  waiting: ["Nothing from the phone yet", "The phone may not have an internet connection right now. This page fills in by itself as soon as it does. Until then, call the person who sent it, and use the location in the text message."],
   "no-incident": ["No SOS right now", "This link is working. If an SOS starts, it shows here by itself."],
   off: ["This link has been turned off", "The traveler stopped sharing with this link. If you are worried, call them."],
-  offline: ["Can't reach Beacon right now", "Check this device's internet connection. The page keeps trying. The location in the text message still works."],
+  offline: ["Can't reach Beacon right now", "Check this device's internet connection. The page keeps trying. The location in the last alert still works."],
 };
 // The round status mark at the top, like the "SOS sent" screen: red while the SOS is on, a green check once it is over.
 const MARK = {
@@ -182,8 +182,8 @@ export function familyScreen(app, watch, { demo = false, shareId = null } = {}) 
     if (!$("fam-alerts")) return;
     const her = who || "they", Her = who || "They";
     const body = {
-      on: `<p class="small">Alerts are on. This phone tells you by itself if ${esc(her)} sends an SOS, walks into an area marked dangerous, or stops for 5 minutes on the way back.</p>`,
-      off: `<p class="small">Get a notification by itself if ${esc(her)} sends an SOS, walks into an area marked dangerous, or stops for 5 minutes on the way back.</p><button class="btn" id="fam-alerton">Get alerts on this phone</button>`,
+      on: `<p class="small">Alerts are on. This phone tells you by itself if ${esc(her)} sends an SOS, walks into a red area, stays in one place for 5 minutes, or doesn't finish a walk in time. It needs that phone to be online with Beacon running.</p>`,
+      off: `<p class="small">Get a notification by itself if ${esc(her)} sends an SOS, walks into a red area, stays in one place for 5 minutes, or doesn't finish a walk in time. It needs that phone to be online with Beacon running.</p><button class="btn" id="fam-alerton">Get alerts on this phone</button>`,
       failed: `<p class="small">Couldn't turn alerts on. Check this phone's connection and try again.</p><button class="btn" id="fam-alerton">Try again</button>`,
       blocked: '<p class="small">Notifications are blocked for this page. Turn them on in this browser\'s settings for this site, then reload.</p>',
       "home-screen": `<p class="small">On iPhone, alerts need this page on your Home Screen: tap the Share button <span aria-hidden="true">⬆︎</span>, then <b>Add to Home Screen</b>. Open Beacon from there and tap "Get alerts".</p>`,

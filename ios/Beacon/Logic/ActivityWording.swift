@@ -6,17 +6,17 @@ import Foundation
 
 enum SosActivityWording {
     // nil = no SOS is on, so there is no activity. The headline is the SOS screen's own (SosPathWording).
-    static func content(phase: IncidentPhase, alertSent: Bool, testMode: Bool, names: [String], messages: MessagesPath, link: LinkPath) -> SosActivityAttributes.ContentState? {
+    static func content(phase: IncidentPhase, alertSent: Bool, testMode: Bool, names: [String], alert: AlertPath, link: LinkPath) -> SosActivityAttributes.ContentState? {
         guard phase == .sosActive else { return nil }
         guard alertSent else {
             return .init(title: "SOS started", status: testMode ? "Test mode: nothing was sent" : "Nothing sent yet", note: "Open Beacon to finish your message.")
         }
-        // In test mode no text goes out, but with Firebase on the live link is still saved. Then "nothing" would be wrong.
+        // In test mode no alert goes out, but with Firebase on the live link is still saved. Then "nothing" would be wrong.
         if testMode {
-            return .init(title: "SOS on", status: link == .off ? "Test mode: nothing was sent" : "Test mode: no text was sent",
-                         note: link == .off ? "No texts, calls or live link." : note(link))
+            return .init(title: "SOS on", status: link == .off ? "Test mode: nothing was sent" : "Test mode: no alert was sent",
+                         note: link == .off ? "No alerts, calls or live link." : note(link))
         }
-        return .init(title: "SOS on", status: SosPathWording.summarize(names: names, messages: messages, link: link).headline, note: note(link))
+        return .init(title: "SOS on", status: SosPathWording.summarize(names: names, alert: alert, link: link).headline, note: note(link))
     }
 
     // Never "up to date": location is only read while Beacon is open, so that could go wrong a minute later.

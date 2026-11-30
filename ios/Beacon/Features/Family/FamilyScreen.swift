@@ -1,149 +1,143 @@
 import SwiftUI
 
-// Family (Figma page "iPhone · Family & alerts", frames "Family 01 Link sent" and "Family 02 First time"):
-// send trusted people their family link, pause the answers, and see every answer and alert that went out.
+// People: her name, the link, and the people who get her SOS. Nothing else. A person's number shows when she taps
+// them, and the form shows when she taps "Add person". The ⋯ menu pauses location sharing or turns the link off.
 struct FamilyScreen: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: LocalStore
-    @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var sync: IncidentSync
-    @EnvironmentObject private var incident: IncidentEngine
     @EnvironmentObject private var answering: FamilyAnswering
     @EnvironmentObject private var alerts: FamilyAlerts
     @State private var popup: String?
-    @State private var testLink: String?   // test mode never opens Messages, so the link can be copied instead
-    @State private var compose: ComposeRequest?
+    @State private var share: ShareRequest?
     @State private var confirmOff = false
-
-    private var linkSent: Bool { sync.familyLinkSentAt != nil }
-    private var names: String { Names.join(store.contacts.map(\.name)) }
+    @State private var open: TrustedContact.ID?   // the person whose number is showing
+    @State private var adding = false
+    @State private var picking = false
+    @State private var name = ""
+    @State private var phone = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BeaconSpacing.stack) {
-                ScreenHeader(title: "Family") { dismiss() }
-                shareCard
-                pauseRow
-                // Like the website: a list shows once there is something in it.
-                if !answering.answers.isEmpty {
-                    Text("Answers sent").style(.heading).padding(.top, 4)
-                    answersList
-                }
-                if !alerts.log.isEmpty || !alerts.queue.isEmpty {
-                    Text("Alerts sent").style(.heading).padding(.top, 4)
-                    alertsList
+                ScreenHeader(title: "People") { dismiss() }
+                    .overlay(alignment: .trailing) { menu }
+                field("Your first name", text: $store.profile.name).textContentType(.givenName)
+                PrimaryButton(label: "Share your link", action: sendLink)
+                // Always-on sharing is said in one line, next to the link that turns it on.
+                Text(answering.paused ? "Location sharing is paused." : "Anyone with your link can see where you are at any time.")
+                    .style(.small).fixedSize(horizontal: false, vertical: true)
+                ForEach(store.contacts) { person($0) }
+                SecondaryButton(label: "Choose from contacts") { picking = true }
+                if adding { form } else { SecondaryButton(label: "Add person") { adding = true; typing = true } }
+                // Whether the last alert really reached anyone.
+                if let waiting = alerts.queue.first {
+                    Text("Waiting for internet: \(waiting.kind.what)").style(.small).fixedSize(horizontal: false, vertical: true)
+                } else if let last = alerts.log.first {
+                    Text("Last alert, \(Clock.timeText(last.at)): \(last.kind.what). \(last.status).").style(.small).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, BeaconSpacing.sheet).padding(.top, 4).padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(BeaconColors.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .alert("Beacon", isPresented: .constant(popup != nil), actions: {
-            if let link = testLink { Button("Copy link") { UIPasteboard.general.string = link; testLink = nil; popup = nil } }
-            Button("OK") { testLink = nil; popup = nil }
-        }, message: { Text(popup ?? "") })
-        .confirmationDialog("Turn off their link?", isPresented: $confirmOff, titleVisibility: .visible) {
-            Button("Turn off their link", role: .destructive) { sync.turnOffFamilyLink(); AppServices.shared.family.linkChanged() }
+        // The phone keypad has no return key, so the keyboard gets a Done key of its own.
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { typing = false }.beaconFont(.label)
+            }
+        }
+        .alert("Beacon", isPresented: .constant(popup != nil), actions: { Button("OK") { popup = nil } }, message: { Text(popup ?? "") })
+        .confirmationDialog("Turn off your link?", isPresented: $confirmOff, titleVisibility: .visible) {
+            Button("Turn off your link", role: .destructive) { sync.turnOffFamilyLink(); AppServices.shared.family.linkChanged() }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("The link stops working for everyone. You can send a new one.") }
-        .sheet(item: $compose) { request in
-            MessageComposer(request: request) { outcome in
-                if outcome == .sent { sync.familyLinkSentAt = Date() }
-                compose = nil
+        } message: { Text("It stops working for everyone, and they stop getting your location and alerts. You can share a new one.") }
+        .sheet(isPresented: $picking) {
+            ContactPicker { pickedName, pickedPhone in
+                // A number with a country code is added at once; another opens the form so she can add the code.
+                if PhoneNumber.isValid(pickedPhone) { add(pickedName, pickedPhone) } else { name = pickedName; phone = pickedPhone; adding = true }
             }
             .ignoresSafeArea()
         }
-    }
-
-    // ---- The share card ----
-    private var shareCard: some View {
-        WhiteCard {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 14) {
-                    IconTile(systemName: "person.2")
-                    Text("They can ask how you are").style(.heading)
+        .background {
+            Color.clear.sheet(item: $share) { request in
+                ShareSheet(request: request) { shared in
+                    if shared { sync.familyLinkSentAt = Date() }
+                    share = nil
                 }
-                Text(linkSent
-                     ? "Sent to \(names). Beacon answers with where you are, locked so only they can read it, and alerts them after an SOS or if you walk into an area marked dangerous."
-                     : "Beacon answers by itself with where you are, locked so only they can read it. They also get an alert after an SOS or if you walk into an area marked dangerous.")
-                    .style(.body).fixedSize(horizontal: false, vertical: true)
-                PrimaryButton(label: linkSent ? "Send the link again" : "Send them the link", action: sendLink)
-                if linkSent {
-                    LinkButton(label: "Turn off their link", color: BeaconColors.primary) { confirmOff = true }
-                }
+                .ignoresSafeArea()
             }
         }
     }
 
-    private var pauseRow: some View {
-        WhiteCard(padding: 12) {
-            Toggle(isOn: $answering.paused) {
-                HStack(spacing: 14) {
-                    IconTile(systemName: "pause.circle", tint: BeaconColors.amber, background: BeaconColors.amberTint)
-                    Text("Pause answers").style(.label)
-                }
-            }
-            .toggleStyle(PictureToggleStyle())
-            .accessibilityHint("While paused, Beacon answers that you paused check-ins")
+    private var menu: some View {
+        Menu {
+            Button(answering.paused ? "Resume location sharing" : "Pause location sharing", systemImage: answering.paused ? "play" : "pause") { answering.paused.toggle() }
+            if sync.tripCreated { Button("Turn off your link", systemImage: "link", role: .destructive) { confirmOff = true } }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(BeaconColors.text)
+                .frame(width: BeaconSize.minTap, height: BeaconSize.minTap).contentShape(Rectangle())
         }
+        .accessibilityLabel("Location sharing and link")
     }
 
-    // ---- The logs ----
-    @ViewBuilder private var answersList: some View {
-        ForEach(answering.answers) { answer in
-            WhiteCard {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .center) {
-                        Text("\(answer.who) asked at \(Clock.timeText(answer.askedAt))").style(.label).lineLimit(2)
-                        Spacer(minLength: 8)
-                    }
-                    Text(answer.text).style(.inter(15, 400, .subheadline)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+    private func person(_ contact: TrustedContact) -> some View {
+        let isOpen = open == contact.id
+        return VStack(alignment: .leading, spacing: 4) {
+            Button { withAnimation(.easeOut(duration: 0.15)) { open = isOpen ? nil : contact.id } } label: {
+                HStack {
+                    Text(contact.name).style(.label).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(BeaconColors.textMuted).accessibilityHidden(true)
+                }
+                .frame(minHeight: BeaconSize.minTap).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(isOpen ? "Open" : "Closed")
+            if isOpen {
+                HStack {
+                    Text(contact.phone).style(.small).monospacedDigit().textSelection(.enabled)
+                    Spacer(minLength: 8)
+                    LinkButton(label: "Remove", color: BeaconColors.red) { store.contacts.removeAll { $0 == contact } }
+                        .accessibilityLabel("Remove \(contact.name)")
                 }
             }
-            .accessibilityElement(children: .combine)
         }
+        .padding(.horizontal, 16).padding(.vertical, 4)
+        .pictureBox(BeaconRadius.card)
     }
 
-    @ViewBuilder private var alertsList: some View {
-        WhiteCard {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(alerts.queue) { item in alertRow(item.kind, "\(Clock.timeText(item.at)) · Waiting for signal") }
-                ForEach(alerts.log) { sent in alertRow(sent.kind, "\(Clock.timeText(sent.at)) · \(sent.status)") }
-            }
+    @ViewBuilder private var form: some View {
+        field("Their name, e.g. Mom", text: $name)
+        field("Phone with country code, e.g. +972…", text: $phone).keyboardType(.phonePad)
+        if !phone.isEmpty && !PhoneNumber.isValid(phone) {
+            Text("Use the full number with country code, like +12025550101.").style(.small, color: BeaconColors.red)
         }
+        SecondaryButton(label: "Add", enabled: !name.isBlank && PhoneNumber.isValid(phone)) { add(name, phone) }
+        LinkButton(label: "Cancel", color: BeaconColors.textMuted) { closeForm() }
     }
 
-    private func alertRow(_ kind: FamilyAlerts.Kind, _ line: String) -> some View {
-        HStack(spacing: 14) {
-            switch kind {
-            case .sos: IconTile(systemName: "exclamationmark.triangle", tint: BeaconColors.red, background: BeaconColors.redTint)
-            case .danger: IconTile(systemName: "mappin.and.ellipse", tint: BeaconColors.amber, background: BeaconColors.amberTint)
-            case .still: IconTile(systemName: "figure.stand", tint: BeaconColors.amber, background: BeaconColors.amberTint)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(kind.what).style(.label).fixedSize(horizontal: false, vertical: true)
-                Text(line).style(.small).monospacedDigit()
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
+    private func add(_ name: String, _ phone: String) {
+        store.contacts.append(TrustedContact(name: name.trimmingCharacters(in: .whitespacesAndNewlines), phone: PhoneNumber.clean(phone)))
+        closeForm()
     }
 
-    // ---- Send the link ----
+    private func closeForm() { name = ""; phone = ""; adding = false; typing = false }
+
+    private func field(_ placeholder: String, text: Binding<String>) -> some View {
+        TextField(placeholder, text: text).beaconFont(.body).foregroundStyle(BeaconColors.text).autocorrectionDisabled().focused($typing).fieldBox()
+    }
+
     private func sendLink() {
         guard !store.contacts.isEmpty else { popup = "Add someone first."; return }
         switch FamilyLinkText.make() {
         case .problem(let why): popup = why
-        case .text(let text):
-            if incident.testMode {
-                sync.familyLinkSentAt = Date()
-                testLink = text.split(separator: " ").last.map(String.init) // the text ends with the link
-                popup = "\(TestMode.noTexts) The text would be:\n\n\(text)"
-            } else if incident.canSendText() {
-                compose = ComposeRequest(kind: .checkIn, recipients: store.contacts.map(\.phone), body: text)
-            } else {
-                popup = "This device can't send texts."
-            }
+        case .text(let text): share = ShareRequest(text: text)
         }
     }
 }

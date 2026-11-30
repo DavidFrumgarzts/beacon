@@ -1,7 +1,6 @@
 // Red zones from police data, and which of them to show. Pure logic; live/js/unsafezones.js fetches and caches.
 // A zone is where official crime reports cluster, worked out by arithmetic (no AI picks areas: see areas.js).
-// They're drawn and routed around at night, but never text anyone: only David's reviewed list and her own
-// marks can do that (alerts.js textableAreas).
+// They're drawn and routed around, and walking into one alerts her people (all of them count as one area: alerts.js).
 import { meters, inside, walkDistances } from "./walkroute.js";
 
 export const CELL_M = 150, MIN_COUNT = 5, TOP_SHARE = 0.05, WALK_M = 2400, MAX_ZONES = 12; // 30 min at 80 m/min

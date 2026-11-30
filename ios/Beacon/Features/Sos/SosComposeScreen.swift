@@ -2,7 +2,7 @@ import SwiftUI
 
 // Step 1 of an SOS: say what's happening (type, dictate with the keyboard's mic, or tap a quick
 // pick). The text for her contacts is ready from the first moment (a plain version), the AI improves
-// it when she pauses, and she can edit it. Send opens Messages with everything filled in.
+// it when she pauses, and she can edit it. Send alerts the people who turned on Beacon alerts.
 struct SosComposeScreen: View {
     @EnvironmentObject private var incident: IncidentEngine
     @EnvironmentObject private var store: LocalStore
@@ -40,14 +40,14 @@ struct SosComposeScreen: View {
                     }
                     .padding(16).pictureBox(BeaconRadius.card, line: BeaconColors.primary)   // the message: the one blue outline
 
-                    if view.lastFix == nil { Text("No GPS fix yet. The text will say so; Beacon adds your location as soon as it has one.").style(.small) }
+                    if view.lastFix == nil { Text("No GPS fix yet. The alert will say so; Beacon adds your location as soon as it has one.").style(.small) }
                 }
                 .padding(.horizontal, BeaconSpacing.sheet).padding(.top, 8)
             }
             .scrollDismissesKeyboard(.interactively)
             VStack(spacing: 8) {
                 PrimaryButton(label: names.isEmpty ? "Add a contact first" : "Send to \(names)", color: BeaconColors.red, enabled: !names.isEmpty && !view.contactMessage.isBlank, height: BeaconSize.holdButton) { incident.send() }
-                Text(view.testMode ? FirebaseSetup.started ? "\(TestMode.noTexts) No text is sent; the live link is still saved." : "\(TestMode.noTexts) No text is sent." : "Opens Messages with everything filled in. You press send.").style(.small)
+                Text(view.testMode ? FirebaseSetup.started ? "\(TestMode.noAlerts) The live link is still saved." : TestMode.noAlerts : "Sends an alert to their phones. Needs internet.").style(.small)
             }
             .padding(.horizontal, BeaconSpacing.sheet).padding(.vertical, 12)
         }

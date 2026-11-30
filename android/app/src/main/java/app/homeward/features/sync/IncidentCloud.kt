@@ -9,7 +9,8 @@ interface IncidentCloud {
     // Signs in anonymously if needed. Safe to call any time; does nothing useful while offline.
     fun signIn()
     // Writes (merges) one document. With no connection the write is kept on the phone and synced later.
-    fun set(path: String, data: Map<String, Any?>)
+    // onSaved runs once the server has it.
+    fun set(path: String, data: Map<String, Any?>, onSaved: () -> Unit = {})
     // Whether what contacts see in the browser matches the phone.
     val status: StateFlow<SyncStatus>
 }

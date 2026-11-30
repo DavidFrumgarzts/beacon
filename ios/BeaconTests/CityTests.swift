@@ -207,18 +207,11 @@ final class CityTests: XCTestCase {
         XCTAssertEqual(AreaAlerts.warningZones(areas).count, 1)
     }
 
-    func testOnlyReviewedOfficialOrHerOwnAreasMayAlertNeverPoliceData() {
+    func testResearchedAndMarkedAreasWarnOnHomeAndEveryRedAreaAlertsHerPeople() {
         let ring = box(40.0, -74.0)
-        let police = AvoidArea(id: "p", name: "P", why: "", origin: "Police data", rings: [ring])
-        let travelers = AvoidArea(id: "t", name: "T", why: "", origin: "Reported online", rings: [ring], official: false)
-        let official = AvoidArea(id: "o", name: "O", why: "", origin: "Reported online", rings: [ring], official: true)
-        let team = AvoidArea(id: "b", name: "B", why: "", origin: "Beacon's list", rings: [ring])
-        XCTAssertEqual(AreaAlerts.textable([police, travelers, official, team]).map(\.id), ["o", "b"])
-        var last: [String: Millis] = [:]
-        let first = AreaAlerts.dangerAlerts(at: GeoPoint(lat: 40, lng: -74), areas: [police, official], wasInside: [], lastAlerted: &last, now: 10_000_000)
-        XCTAssertEqual(first.alert.map(\.id), ["o"])
-        let again = AreaAlerts.dangerAlerts(at: GeoPoint(lat: 40, lng: -74), areas: [police, official], wasInside: [], lastAlerted: &last, now: 10_000_000 + 60_000)
-        XCTAssertTrue(again.alert.isEmpty) // not twice within an hour
+        let areas = [("P", "Police data"), ("T", "Reported online"), ("M", "Marked by you")].map { AvoidArea(id: $0.0, name: $0.0, why: "", origin: $0.1, rings: [ring]) }
+        XCTAssertEqual(AreaAlerts.warningZones(areas).map(\.name), ["T", "M"])
+        XCTAssertEqual(AreaAlerts.alertZones(areas).map(\.name), [AreaAlerts.policeName, "T", "M"])
     }
 
     // web/tests/areas.test.js "areaLines"
@@ -276,18 +269,6 @@ final class CityTests: XCTestCase {
         let steps = ["A St", "B St", "C St", "D St"].map { WalkRouter.Step(name: $0, m: 100) }
         XCTAssertTrue(WalkRouter.stepsText(steps).hasSuffix("then C St 100 m, then follow the blue line."))
         XCTAssertTrue(WalkRouter.stepsText(Array(steps.prefix(3))).hasSuffix("then C St 100 m."))
-    }
-
-    func testOnlyAWalkToHerHotelIsAWayBackThatCanAlertFamily() throws {
-        let start = GeoPoint(lat: 41.8827, lng: -87.6278)
-        let hotel = CityService.Place(name: "Hotel", lat: 41.8960, lng: -87.6220)
-        let other = CityService.Place(name: "Museum", lat: 41.8796, lng: -87.6237)
-        XCTAssertNil(CityService.wayBack(from: start, to: other, hotel: hotel, now: 1))
-        XCTAssertNil(CityService.wayBack(from: start, to: hotel, hotel: nil, now: 1))
-        let back = try XCTUnwrap(CityService.wayBack(from: start, to: hotel, hotel: hotel, now: 1))
-        let halfway = GeoPoint(lat: 41.8893, lng: -87.6249)
-        XCTAssertTrue(FamilyAlertRules.shouldAlertStill(trip: back, at: halfway, minutes: 6, now: 60_000, alertedThisStop: false))
-        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(trip: back, at: hotel.point, minutes: 6, now: 60_000, alertedThisStop: false))
     }
 
     func testWalkNoteNeverGoesToTheCloud() {

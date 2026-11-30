@@ -2,14 +2,12 @@
 <!-- App manifest: the permissions Beacon needs, and which classes start the app. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Cloud AI, safety pack download. Not needed for the offline SOS. -->
+    <!-- SOS push alerts, cloud AI, safety pack download. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- GPS works with no signal; used for the SOS location and red-zone warnings. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- SOS by text: works with no mobile data, only cell signal. -->
-    <uses-permission android:name="android.permission.SEND_SMS" />
     <!-- Keeps location updates going during an SOS when the screen is off (SafetySessionService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />

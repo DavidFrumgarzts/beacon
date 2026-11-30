@@ -6,14 +6,14 @@ import Foundation
 // people who opened her family link and turned on "Get alerts on this phone". iOS twin of web/live/js/notify.js.
 // With no signal the alert waits on this phone and goes as soon as there's a connection (checked every minute
 // and when the connection comes back). She sees every alert that went out.
-// Test mode (debug builds): nothing is sent; the log says "Test mode: not sent".
+// Test mode (only in the simulator): nothing is sent; the log says "Test mode: not sent".
 @MainActor
 final class FamilyAlerts: ObservableObject {
     enum Kind: String, Codable, Sendable {
-        case sos, danger, still
+        case sos, danger, still, late, ok, ended
         // What the log says (web WHAT).
         var what: String {
-            switch self { case .sos: "SOS"; case .danger: "Walked into an area marked dangerous"; case .still: "Hasn't moved for 5 minutes" }
+            switch self { case .sos: "SOS"; case .danger: "Walked into an area marked dangerous"; case .still: "Hasn't moved for 5 minutes"; case .late: "Didn't finish the route in time"; case .ok: "I'm OK"; case .ended: "SOS is over" }
         }
     }
 
@@ -57,7 +57,8 @@ final class FamilyAlerts: ObservableObject {
         var id: String { "\(sentAt)-\(what)" }
     }
 
-    enum Outcome: Equatable { case sent(Int), waiting, nobody }
+    // offline: "I'm OK" only. It never waits: arriving hours late, it would say she is fine when she may not be.
+    enum Outcome: Equatable { case sent(Int), waiting, offline, nobody }
 
     @Published private(set) var log: [Sent] = []
     @Published private(set) var queue: [Item] = []
@@ -77,7 +78,7 @@ final class FamilyAlerts: ObservableObject {
     // Danger and stopped: in memory while Beacon is open, as on the web.
     private var insideZones: Set<String> = []
     private var lastDangerAlert: [String: Millis] = [:]
-    private var stillAlerted = false
+    private var alertedStop: GeoPoint?   // where she was when the last "hasn't moved" alert went
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -97,36 +98,48 @@ final class FamilyAlerts: ObservableObject {
     }
 
     // ---- Triggers ----
-    // Every location fix while Beacon is open: walked into an area marked dangerous (once per area an hour),
-    // or stopped for 5+ minutes on the way back (once per stop).
-    func onLocation(_ fix: LocationFix, pack: SafetyPack, trail: [TrailPoint], wayBack: FamilyAlertRules.WayBack?) {
+    // Every location fix, in the background too: walked into a red area, or stopped for 5+ minutes (once per stop).
+    // `zones`: every red area (they alert at any hour). `home`: where she's staying, where stopping is normal.
+    func onLocation(_ fix: LocationFix, zones: [SafetyZone], police: String, trail: [TrailPoint], home: GeoPoint?) {
         guard hasContacts() else { return }
         let now = Clock.nowMillis
-        let d = FamilyAlertRules.dangerAlerts(at: fix.point, zones: pack.zones, hour: Clock.hour, wasInside: insideZones, lastAlerted: &lastDangerAlert, now: now)
+        let d = FamilyAlertRules.dangerAlerts(at: fix.point, zones: zones, hour: Clock.hour, wasInside: insideZones, lastAlerted: &lastDangerAlert, now: now)
         insideZones = d.inside
         for zone in d.alert {
-            Task { await alert(.danger, Fields(place: zone.name, lat: fix.point.lat, lng: fix.point.lng, police: pack.police)) }
+            Task { await alert(.danger, Fields(place: zone.name, lat: fix.point.lat, lng: fix.point.lng, police: police)) }
         }
+        if let stop = alertedStop, stop.meters(to: fix.point) > 60 { alertedStop = nil }   // she moved on: a new stop counts
         let minutes = FamilyAlertRules.stoppedMinutes(trail, now: now)
-        if minutes < 5 { stillAlerted = false }
-        else if FamilyAlertRules.shouldAlertStill(trip: wayBack, at: fix.point, minutes: minutes, now: now, alertedThisStop: stillAlerted) {
-            stillAlerted = true
-            Task { await alert(.still, Fields(lat: fix.point.lat, lng: fix.point.lng, police: pack.police, minutes: minutes)) }
+        if FamilyAlertRules.shouldAlertStill(at: fix.point, home: home, minutes: minutes, alertedThisStop: alertedStop != nil) {
+            alertedStop = fix.point
+            Task { await alert(.still, Fields(lat: fix.point.lat, lng: fix.point.lng, police: police, minutes: minutes)) }
         }
     }
 
-    // Danger and stopped respect "Pause"; an SOS always goes. Danger and stopped need a family link she sent.
+    // She didn't finish the walk Beacon was showing in time.
+    func routeIsLate(to place: String, lastSeen: GeoPoint?, police: String) {
+        guard hasContacts() else { return }
+        Task { await alert(.late, Fields(place: place, lat: lastSeen?.lat, lng: lastSeen?.lng, police: police)) }
+    }
+
+    // Danger, stopped and late respect "Pause"; the rest always go. All but an SOS need a family link she made.
     @discardableResult
     func alert(_ kind: Kind, _ fields: Fields, name: String = "") async -> Outcome {
         guard let sync, hasContacts(), FirebaseSetup.started || testMode else { return .nobody }
-        if kind != .sos && (paused() || !sync.tripCreated) { return .nobody }
+        if kind != .sos && !sync.tripCreated { return .nobody }
+        if [.danger, .still, .late].contains(kind) && paused() { return .nobody }
         var f = fields
         if f.name.isEmpty { f.name = name }
         let item = Item(kind: kind, at: Clock.nowMillis, tripId: sync.tripId, fields: f)
         queue.append(item)
         save()
         await flush()
-        if queue.contains(where: { $0.id == item.id }) { return .waiting }
+        if queue.contains(where: { $0.id == item.id }) {
+            if kind != .ok { return .waiting }
+            queue.removeAll { $0.id == item.id }
+            save()
+            return .offline
+        }
         return .sent(log.first?.count ?? 0)
     }
 

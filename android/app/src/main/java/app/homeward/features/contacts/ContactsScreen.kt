@@ -31,6 +31,7 @@ fun ContactsScreen(onBack: () -> Unit) {
         // When her location is shared, and with whom: this stays.
         Text("Only these people see your exact location: during an SOS you start, or in an \"I'm OK\" if you turned that on.", style = HomewardType.Small)
         ContactsEditor()
+        ShareLinkButton()
         PrimaryButton("Done", Modifier.padding(top = 6.dp), onClick = onBack)
     }
 }

@@ -1,5 +1,4 @@
 import Combine
-import MessageUI
 import SwiftUI
 import UIKit
 
@@ -45,7 +44,6 @@ final class AppServices: ObservableObject {
         watchHelp = city.$city.combineLatest(city.$places).dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.incident.onHelpChanged() }
         if !Self.isRunningTests { activities.start(self) }
-        incident.canSendText = { MFMessageComposeViewController.canSendText() }
         incident.dial = { number in Self.dial(number) }
         UIDevice.current.isBatteryMonitoringEnabled = true
         incident.batteryPercent = {
@@ -68,8 +66,8 @@ final class AppServices: ObservableObject {
 //   -resetBeacon YES     start again from the opening story
 //   -demoSetup YES       skip setup with a made-up traveler ("Noa") and three made-up contacts
 //                        (US 555-01xx numbers, which are reserved for fiction and never reach a real person)
-//   -realTexts YES       on a real iPhone, turn test mode off: open Messages and the dialer for real (TestMode.swift)
-//   -noCalls YES         with -realTexts: never open the dialer (for filming). Both are remembered until set to NO
+//   -noCalls YES         for filming: never open the dialer, so the call buttons do nothing. Remembered until NO
+//   -testDangerArea YES  add the red area on Broadway, New Haven; it alerts like any other; stays until NO (DebugRedArea.swift)
 @MainActor
 enum DebugLaunch {
     static func apply(to store: LocalStore) {
@@ -77,7 +75,7 @@ enum DebugLaunch {
         let args = UserDefaults.standard
         // Remembered once given, so a build opened from the Home Screen behaves like the last launch from Xcode.
         let given = args.volatileDomain(forName: UserDefaults.argumentDomain)
-        for key in ["realTexts", "noCalls"] where given[key] != nil { args.set(args.bool(forKey: key), forKey: key) }
+        for key in ["noCalls"] where given[key] != nil { args.set(args.bool(forKey: key), forKey: key) }
         if args.bool(forKey: "resetBeacon") { store.reset() }
         if args.bool(forKey: "demoSetup") {
             store.profile = UserProfile(name: "Noa")

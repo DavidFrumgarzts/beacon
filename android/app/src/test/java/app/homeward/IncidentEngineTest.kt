@@ -30,8 +30,7 @@ class IncidentEngineTest {
         override fun pack() = DemoRioPack.pack
         override fun profile() = UserProfile("Noa")
         override fun lastFix() = fix
-        override fun online() = false
-        override fun canSendSms() = true
+        override fun online() = true
         override fun batteryPercent() = 80
         override fun testMode() = false
         override fun familyLink(incidentId: String): String? = null
@@ -42,7 +41,8 @@ class IncidentEngineTest {
         override fun send(incidentId: String, kind: MessageKind, text: String) { sent += kind to text }
         override fun flushOutbox() = Unit
         val recorded = mutableListOf<MessageKind>()
-        override fun record(kind: MessageKind, state: app.homeward.features.incident.IncidentState, fix: LocationFix?, pointsHeld: Int) { recorded += kind }
+        override fun record(kind: MessageKind, state: app.homeward.features.incident.IncidentState, fix: LocationFix?, pointsHeld: Int, onSaved: () -> Unit) { recorded += kind; saved = onSaved }
+        var saved: () -> Unit = {}
         override fun startSession() { sessions++ }
         override fun stopSession() { sessions-- }
         override fun askSafetyCheck(urgent: Boolean) = Unit
@@ -81,6 +81,9 @@ class IncidentEngineTest {
         phone.clock += 3 * 60_000
         engine.onLocation(LocationFix(GeoPoint(-22.9150, -43.18421), phone.clock, 5f)) // 330 m on, 3 minutes later
         assertEquals(MessageKind.Update, phone.sent.last().first)
+        assertNull("not called sent before the server has it", engine.view.value.lastUpdateSentAtMillis.takeIf { it == phone.clock + 1 })
+        phone.clock += 1; phone.saved()
+        assertEquals(phone.clock, engine.view.value.lastUpdateSentAtMillis)
 
         engine.imOk()
         assertEquals(IncidentPhase.Resolved, engine.view.value.phase)

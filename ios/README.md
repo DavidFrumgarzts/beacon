@@ -84,10 +84,9 @@ To test hybrid AI with your own Firebase project, follow the [iPhone steps in th
 3. A free Apple ID signs an app for 7 days and cannot use TestFlight. TestFlight, and App Attest for release builds, need the paid Apple Developer Program.
 4. If Xcode says the bundle id `app.homeward` is not available for your team, choose your own ID. Select the Beacon project, open Build Settings and change `BEACON_BUNDLE_ID` for Debug. Register an iOS app with that ID in Firebase, then use its config file. Don't commit the change.
 
-**Safe demo.** A debug build on a phone starts in test mode, so it can't text your family or call the police by accident:
-- Messages never opens. The screen shows "Test mode: no real texts." and the text that would have gone out (SOS, I'm OK, and the "it's over" text).
-- "Police 190", "Call police" and "Call ambulance" don't dial. An alert shows "Test mode: would call 190" instead.
-- To try the real Messages sheet and dialer on purpose, add the launch argument `-realTexts YES` (Product > Scheme > Edit Scheme > Run > Arguments) and run again. The choice is remembered, so it also holds when Beacon is opened from the Home Screen; launch once with `-realTexts NO` to go back to test mode. Add `-noCalls YES` to keep texts and family alerts real but never open the dialer (for filming). Release builds have no test mode.
+**Alerts and calls are real on every iPhone, debug builds too.** Only the simulator is in test mode: there nothing is sent or dialed, and the screens say so.
+
+For filming, a debug build launched with `-noCalls YES` keeps alerts real but never opens the dialer: **the call buttons then do nothing**, also when Beacon is opened from the Home Screen, until a launch with `-noCalls NO`.
 - `-demoSetup YES` fills in three made-up contacts with US numbers +1 202-555-0101, -0102 and -0103. The 555-0100 to 555-0199 range is reserved for fiction, so these numbers belong to no one.
 - Firestore writes are the same in test mode: with `GoogleService-Info.plist` present, an SOS still writes the trip, incident and updates to the team's Firebase project. Without the file nothing is written.
 
@@ -98,12 +97,12 @@ This section describes the first version. The app now also has family check-ins,
 - Setup: the two-part story on the drawn Lapa map, welcome, contacts (her name, how to refer to her, the iOS contact picker, typed numbers), location permission, "get ready" with the bundled Rio pack and an honest line about Apple Intelligence on this device.
 - Home: Apple Maps with the pack's zones and places drawn on it, the red-zone alert and buzz, the nearest open place to get help, I'm OK, Police, Hold for SOS (1.5 second hold with a visible fill; VoiceOver double tap).
 - Ask Beacon: chat answered from the pack.
-- SOS: describe (type, dictate with the keyboard, five quick picks), editable text, Send. Send opens Messages with every contact and the text filled in, and at the same moment writes the trip, share, incident and first update to Firestore with the family link in the text. While the SOS is on, location updates go to Firestore under the same rules as Android (200 m or 5 minutes, at most one every 2 minutes, one catch-up update after a gap with no connection). The active screen says honestly what happened on each path.
+- SOS: describe (type, dictate with the keyboard, five quick picks), editable text, Send. Send writes the trip, share, incident and first update to Firestore, and sends a push alert to the people who turned on alerts. While the SOS is on, location updates go to Firestore under the same rules as Android (200 m or 5 minutes, at most one every 2 minutes, one catch-up update after a gap with no connection). The active screen says honestly what happened on each path.
 - The same pure logic as Android, checked by the nine shared vector files in `shared/test-vectors/`.
 
 ## What is not built yet, and limits to know about
 
-- **An iPhone app cannot send a text by itself.** She presses send in Messages. iOS never tells an app that a text was delivered, so the screen says "Sent to …" at most, never "… knows".
+- **Alerts need internet, and people who turned them on.** Beacon sends no text messages. The screen says "Alert sent to 1 phone" at most, never "… knows". Location sharing runs in the background after she shares her link, until she pauses it in People or force-quits Beacon.
 - **The simulator cannot open Messages.** Debug builds show "Test mode: Messages is not available in the simulator" with the text instead (on a phone, "Test mode: no real texts."; see Safe demo above).
 - **The simulator isn't proof for a real iPhone.** On Nov 29, on an Apple silicon Mac, the hybrid model answered two Ask Beacon questions with the Mac's Apple model, and the SDK reported them as on-device. An earlier check saw the simulator refuse Apple's model, so results can vary. iPhone-only jobs use plain fallbacks on the simulator when they check whether the model is ready. Testing on-device AI properly needs a real iPhone with Apple Intelligence.
 - **Location is "While Using the App" only.** Updates go out while Beacon is on screen during an SOS; background updates are a later phase. Live Activities show the last state Beacon set; only their timers keep moving while iOS has Beacon suspended.

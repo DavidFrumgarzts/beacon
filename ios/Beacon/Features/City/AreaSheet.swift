@@ -59,9 +59,7 @@ struct AreaSheet: View {
     // What Beacon does about it, in one line.
     private var note: String? {
         if area.careful { return nil }
-        if area.isPolice { return "Safe walks go around it when they can. It never alerts your contacts." }
-        if !AreaAlerts.textable([area]).isEmpty { return "Safe walks go around it when they can. Beacon warns you when you get close." }
-        return "Safe walks go around it when they can."
+        return "Safe walks go around it when they can. Your people get an alert if you walk into it."
     }
 
     private func field(_ label: String, @ViewBuilder _ value: () -> some View) -> some View {

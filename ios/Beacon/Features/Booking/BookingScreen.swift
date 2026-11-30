@@ -11,6 +11,8 @@ struct BookingScreen: View {
     var onNext: () -> Void = {}       // setup only: Skip, or Next after a check
     var first: BookingCheck? = nil    // setup only: opens on this result (the address she just typed on "Where are you staying?")
 
+    var onChange: (() -> Void)? = nil // Home only: "Change address"
+
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var city: CityService
@@ -109,7 +111,8 @@ struct BookingScreen: View {
                 EmptyView()
             } else if result != nil {
                 PrimaryButton(label: mode == .onboarding ? "Next" : "Done", action: mode == .onboarding ? onNext : onBack)
-                SecondaryButton(label: "Check another booking") { result = nil; note = nil; text = "" }
+                if let onChange { SecondaryButton(label: "Change address", action: onChange) }
+                else { SecondaryButton(label: "Check another booking") { result = nil; note = nil; text = "" } }
             } else {
                 PrimaryButton(label: "Check this booking", enabled: !text.isBlank) { run(text) }
                 SecondaryButton(label: "Try a sample booking") { run(Booking.sample) }

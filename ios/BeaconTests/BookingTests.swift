@@ -88,10 +88,9 @@ final class BookingTests: XCTestCase {
                      countryCode: "us", hospitalCount: 1, nearest: nil, warning: HospitalWarning(warn: false, text: ""), aiSource: nil, sample: sample, savedAt: 1, exact: exact)
     }
 
-    // One saved hotel: the booking's is the one Safe walk goes back to, so a stop on the way can still alert family.
+    // One saved hotel: the booking's is the one Safe walk goes back to, and where stopping alerts nobody.
     func testTheBookingsHotelIsTheOneSafeWalkUses() throws {
-        let hotel = try XCTUnwrap(BookingStore.hotel(for: booking(exact: true)))
-        XCTAssertNotNil(CityService.wayBack(from: GeoPoint(lat: 41.8827, lng: -87.6278), to: hotel, hotel: hotel, now: 1))
+        XCTAssertNotNil(BookingStore.hotel(for: booking(exact: true)))
         XCTAssertNil(BookingStore.hotel(for: booking(exact: false)))                // only the town was found
         XCTAssertNil(BookingStore.hotel(for: booking(exact: true, sample: true)))   // the sample is never saved
     }

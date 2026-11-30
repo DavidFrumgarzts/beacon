@@ -11,17 +11,16 @@ final class HomeMenuTests: XCTestCase {
         XCTAssertNil(HomeDrawer.afterTap(.more, open: .more))
     }
 
-    func testMoreListsEverythingElseHomeCanOpen() {
-        let items = HomeMenu.more(savedHotel: nil, hasContacts: true)
-        XCTAssertEqual(items.map(\.row), [.safeWalk, .hotel, .scams, .contacts])
-        XCTAssertEqual(items.map(\.label), ["Safe walk", "Check your hotel", "Scams here", "Who gets your SOS"])
-        XCTAssertEqual(HomeMenu.more(savedHotel: nil, hasContacts: true, showAi: true).map(\.row), [.safeWalk, .hotel, .scams, .ai, .contacts])
+    func testMoreHasScanAndNothingThatIsOnTheBarOrInPeople() {
+        let items = HomeMenu.more(savedHotel: nil)
+        XCTAssertEqual(items.map(\.row), [.scan, .hotel, .scams])
+        XCTAssertEqual(HomeMenu.more(savedHotel: nil, showAi: true).map(\.row), [.scan, .hotel, .scams, .ai])
+        XCTAssertEqual(items.map(\.label), ["Scan", "Add where you're staying", "Scams here"])
     }
 
-    func testMoreShowsTheSavedHotelAndTheWalkBeingWorkedOut() {
-        let items = HomeMenu.more(savedHotel: "Hotel Lapa", hasContacts: false, planning: "Finding the streets…")
-        XCTAssertEqual(items.map(\.label), ["Finding the streets…", "Hotel Lapa", "Scams here", "Add who gets your SOS"])
-        XCTAssertEqual(HomeMenu.more(savedHotel: "", hasContacts: true)[1].label, "Check your hotel")
+    func testMoreShowsTheSavedAddress() {
+        XCTAssertEqual(HomeMenu.more(savedHotel: "Hotel Lapa")[1].label, "Hotel Lapa")
+        XCTAssertEqual(HomeMenu.more(savedHotel: "")[1].label, "Add where you're staying")
     }
 
     func testPlaceCardLines() throws {

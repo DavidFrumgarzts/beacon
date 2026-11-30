@@ -84,7 +84,6 @@ enum PeoplePage {
     static let back = "Back"
     static let remove = "Remove"
     static func familyTitle(_ names: [String]) -> String { "Send \(Names.join(names)) the Beacon Family app" }
-    static let textLink = "Text them the link"
     static let copyLink = "Copy the link"
     static let copied = "Copied. Paste it in a message to them."
     static let more = "Add another person"

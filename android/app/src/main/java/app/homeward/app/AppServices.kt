@@ -3,30 +3,25 @@ package app.homeward.app
 import android.content.Context
 import app.homeward.contacts.TrustedContactsStore
 import app.homeward.device.BatteryReader
+import app.homeward.device.GeoPoint
 import app.homeward.device.Haptics
 import app.homeward.device.LocationReader
 import app.homeward.device.LocationUpdates
 import app.homeward.device.NetworkChecker
-import app.homeward.device.SignalChecker
 import app.homeward.features.checkin.LocationSharing
 import app.homeward.features.incident.AndroidIncidentDeps
 import app.homeward.features.incident.IncidentEngine
 import app.homeward.features.nearhelp.NearHelp
 import app.homeward.features.nearhelp.NearbyPlacesStore
 import app.homeward.features.onboarding.OnboardingStore
-import app.homeward.features.safetyphoto.OutboxSender
-import app.homeward.features.safetyphoto.PhotoOutbox
 import app.homeward.features.safetypack.SafetyPackBuilder
 import app.homeward.features.safetypack.SafetyPackStore
 import app.homeward.features.sos.SosMessageWriter
 import app.homeward.features.stay.StayStore
-import app.homeward.features.sos.sending.OutboxFlusher
-import app.homeward.features.sos.sending.PushSender
-import app.homeward.features.sos.sending.SmsGateway
-import app.homeward.features.sos.sending.SmsSender
-import app.homeward.features.sos.sending.SosDispatcher
-import app.homeward.features.sos.sending.SosOutbox
-import app.homeward.features.sos.sending.handOff
+import app.homeward.features.sos.sending.AlertFamilyCall
+import app.homeward.features.sos.sending.AlertKind
+import app.homeward.features.sos.sending.FamilyAlert
+import app.homeward.features.sos.sending.FamilyAlerts
 import app.homeward.features.sync.FirestoreCloud
 import app.homeward.features.sync.IncidentSync
 import app.homeward.features.sync.TripStore
@@ -56,12 +51,10 @@ object AppServices {
     val locationUpdates by lazy { LocationUpdates(appContext) }
     val haptics by lazy { Haptics(appContext) }
     val network by lazy { NetworkChecker(appContext) }
-    val signal by lazy { SignalChecker(appContext) }
     val battery by lazy { BatteryReader(appContext) }
     val packStore by lazy { SafetyPackStore(appContext) }
     val packBuilder by lazy { SafetyPackBuilder(packStore) }
     val sosWriter by lazy { SosMessageWriter() }
-    val photoOutbox by lazy { PhotoOutbox(appContext) }
     val onboarding by lazy { OnboardingStore(appContext) }
     val locationSharing by lazy { LocationSharing(appContext) }
     val stay by lazy { StayStore(appContext) } // the place she is staying, typed in onboarding
@@ -84,22 +77,19 @@ object AppServices {
     }
     private const val SOS_FIX_FRESH_MILLIS = 30 * 60_000L // older than this, she may have flown since
 
-    // Texts: the real radio, unless a debug build is in "Test mode: no real SMS" (never in release).
-    private val realSms by lazy { SmsSender(appContext) }
-    val sms: SmsGateway get() = TestMode.smsGateway(appContext) ?: realSms
-
-    // SOS texts wait in the outbox until the radio has taken them; the flusher reports back to the engine.
-    val sosOutbox by lazy { SosOutbox(File(appContext.filesDir, "sos_outbox.json")) }
-    private val sosFlusher by lazy {
-        OutboxFlusher(sosOutbox, gateway = { sms }, canSend = { signal.canSendSms() }).also { flusher ->
-            flusher.onChange = { entry -> incident.onOutboxChange(entry) }
-        }
+    // Push alerts to her people. Nothing is sent in a debug build's test mode (never in release).
+    val familyAlerts by lazy {
+        FamilyAlerts(File(appContext.filesDir, "family_alerts.json"), online = { network.hasInternet() }, tripSaved = { trip.saved },
+            testMode = { TestMode.isOn(appContext) }, call = AlertFamilyCall::send)
     }
-    val sosDispatcher by lazy { SosDispatcher(sosOutbox, sosFlusher, PushSender(), hasInternet = { network.hasInternet() }) }
+    fun newAlert(kind: AlertKind, incidentId: String? = null, message: String? = null, here: GeoPoint? = null) =
+        FamilyAlert(kind, trip.tripId, incidentId, profile.load().displayName, message, here?.lat, here?.lng, System.currentTimeMillis())
+    fun sendAlert(alert: FamilyAlert) { appScope.launch { familyAlerts.send(alert) } }
+    fun flushAlerts() { appScope.launch { familyAlerts.flush() } }
 
-    // Mirrors an SOS to Firestore for the web family view, and makes the family link for the SMS.
+    // Mirrors an SOS to Firestore for the web family view, and makes the family link.
     private val trip by lazy { TripStore(appContext) }
-    val incidentSync by lazy { IncidentSync(FirestoreCloud(), { trip.tripId }, { trip.shareId }, { trip.createdAtMillis }) }
+    val incidentSync by lazy { IncidentSync(FirestoreCloud(), { trip.tripId }, { trip.shareId }, { trip.createdAtMillis }, onTripSaved = { trip.saved = true; flushAlerts() }) }
 
     // The incident engine: the state machine behind every SOS.
     val incident by lazy {
@@ -108,6 +98,4 @@ object AppServices {
             appScope.launch { engine.view.map { it.alertSent }.distinctUntilChanged().collect { sent -> if (sent) sosLog.markSent() } }
         }
     }
-
-    val outboxSender by lazy { OutboxSender(photoOutbox, { contacts.all() }, { phone, text -> sms.handOff(phone, text) }) }
 }

@@ -48,7 +48,7 @@ export function onboarding(app, ctx) {
         field: `<input class="field" id="f" placeholder="Your first name" value="${esc(store.name)}" autocomplete="given-name" aria-label="Your first name">` },
       who: { h: "Who should<br>hear from you?", p: "Someone who would want to know you're OK. You can add more people after.", btn: "Next", back: "me",
         field: `<input class="field" id="f" placeholder="Their name, e.g. Mom" value="${esc(their)}" autocomplete="off" aria-label="Their name">` },
-      phone: { h: `What's ${esc(their)}'s<br>number?`, p: "It's where your SOS text and their Beacon Family link go.", btn: `Add ${esc(their)}`, back: "who",
+      phone: { h: `What's ${esc(their)}'s<br>number?`, p: "So you can call them from Beacon. SOS alerts go to their Beacon Family app.", btn: `Add ${esc(their)}`, back: "who",
         field: '<input class="field" id="f" placeholder="Phone with country code, e.g. +972…" inputmode="tel" autocomplete="off" aria-label="Their phone number">' },
     };
     const a = asks[q];
@@ -62,7 +62,7 @@ export function onboarding(app, ctx) {
            ${store.contacts.map((c, i) => { const [t, col] = TINTS[i % 3]; return `<div class="card"><div class="tile" style="background:${t};color:${col};font-weight:600">${esc(c.name[0]?.toUpperCase())}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(shortPhone(c.phone))}</p></div><button class="link small" data-del="${i}">Remove</button></div>`; }).join("")}
            <div class="card col" id="family"><div class="label">Send ${esc(joinNames(store.contacts.map((c) => c.name)))} the Beacon Family app</div>
              <p class="small" id="famlink" style="word-break:break-all;color:var(--muted)">${familyLink ? "" : navigator.onLine ? "Making their link…" : "Beacon needs a connection once to make the link."}</p>
-             <button class="btn quiet" id="link">Text them the link</button><button class="link" id="copy">Copy the link</button></div>
+             <button class="btn quiet" id="copy">Copy the link</button></div>
            <button class="btn" id="go">Continue</button><button class="btn quiet" id="more">Add another person</button></div>`;
     app.innerHTML = page(`people${cheer ? " cheer" : ""}`, "#E4F4EC", "#BFE6D2", "6-family", "The traveler in a hug with her mother and father, a dog beside them.", body);
     cheer = false; note = "";
@@ -88,7 +88,6 @@ export function onboarding(app, ctx) {
     app.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => { store.removeContact(+b.dataset.del); people(); }));
     $("#more").onclick = () => to("who");
     $("#go").onclick = next;
-    $("#link").onclick = async () => { const link = await makeFamilyLink(); if (link) location.href = `sms:${store.contacts.map((c) => c.phone).join(",")}?&body=${encodeURIComponent(familyText(link))}`; };
     $("#copy").onclick = async () => {
       const link = await makeFamilyLink();
       if (!link) return;

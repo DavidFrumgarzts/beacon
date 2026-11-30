@@ -10,7 +10,7 @@ enum HomeDrawer: String, Equatable, Sendable {
 
 // What the More drawer lists: everything Home can open that is not on the bar or in Help. One line each.
 enum HomeMenu {
-    enum Row: String, Equatable, Sendable { case safeWalk, hotel, scams, ai, contacts }
+    enum Row: String, Equatable, Sendable { case scan, hotel, scams, ai }
 
     struct Item: Equatable, Identifiable, Sendable {
         var row: Row
@@ -18,15 +18,14 @@ enum HomeMenu {
         var id: String { row.rawValue }
     }
 
-    // `savedHotel` is the name of the hotel she checked (nil = none yet); `planning` is "Finding the streets…"
-    // while a safe walk is being worked out. "AI in Beacon" is for debugging, so it's hidden unless `showAi`.
-    static func more(savedHotel: String?, hasContacts: Bool, planning: String? = nil, showAi: Bool = false) -> [Item] {
+    // `savedHotel` is where she is staying, her home or her hotel (nil = none yet). The house on the bar goes there.
+    // "AI in Beacon" is for debugging, so it's hidden unless `showAi`.
+    static func more(savedHotel: String?, showAi: Bool = false) -> [Item] {
         let items = [
-            Item(row: .safeWalk, label: planning ?? "Safe walk"),
-            Item(row: .hotel, label: savedHotel.flatMap { $0.isEmpty ? nil : $0 } ?? "Check your hotel"),
+            Item(row: .scan, label: "Scan"),
+            Item(row: .hotel, label: savedHotel.flatMap { $0.isEmpty ? nil : $0 } ?? "Add where you're staying"),
             Item(row: .scams, label: "Scams here"),
             Item(row: .ai, label: "AI in Beacon"),
-            Item(row: .contacts, label: hasContacts ? "Who gets your SOS" : "Add who gets your SOS"),
         ]
         return showAi ? items : items.filter { $0.row != .ai }
     }

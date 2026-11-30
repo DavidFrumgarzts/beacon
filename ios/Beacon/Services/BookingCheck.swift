@@ -99,6 +99,19 @@ enum BookingFlow {
         return .success(await finish(StayPage.fields(address, city: place.city, country: place.country), place, aiSource: nil, sample: false, typed: true, onStage: onStage))
     }
 
+    // The same check for one of Apple's suggestions: Apple already knows exactly which place it is. If Apple
+    // can't open it, its text is looked up like a typed address.
+    static func checkPicked(_ completion: MKLocalSearchCompletion, label: String, onStage: (Int, String?) -> Void = { _, _ in }) async -> Result<BookingCheck, BookingError> {
+        onStage(1, nil)
+        guard let item = try? await MKLocalSearch(request: MKLocalSearch.Request(completion: completion)).start().mapItems.first else {
+            return await checkAddress(label, onStage: onStage)
+        }
+        let mark = item.placemark
+        let place = Found(at: mark.coordinate, countryCode: (mark.isoCountryCode ?? "").lowercased(), exact: mark.thoroughfare != nil || item.pointOfInterestCategory != nil,
+                          city: mark.locality ?? "", country: mark.country ?? "")
+        return .success(await finish(StayPage.fields(label, city: place.city, country: place.country), place, aiSource: nil, sample: false, typed: true, onStage: onStage))
+    }
+
     // The rest of a check once the place is on the map: hospitals around it, the drive to the nearest one, the
     // warning. Then it is saved as her trip and as the one saved hotel (the sample never is).
     private static func finish(_ booking: BookingFields, _ place: Found, aiSource: String?, sample: Bool, typed: Bool, onStage: (Int, String?) -> Void) async -> BookingCheck {

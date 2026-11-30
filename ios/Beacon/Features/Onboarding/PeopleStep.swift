@@ -22,7 +22,6 @@ struct PeopleStep: View {
     @State private var linkNote = ""                // under the family card: why there is no link
     @State private var copied = false
     @State private var popup: String?
-    @State private var compose: ComposeRequest?
     @FocusState private var focused: Bool
 
     private var now: PeopleQuestion { question ?? PeoplePage.first(name: store.profile.name, contacts: store.contacts.count) }
@@ -54,13 +53,6 @@ struct PeopleStep: View {
             }
         }
         .sheet(isPresented: $picking) { ContactPicker(onPick: picked).ignoresSafeArea() }
-        .sheet(item: $compose) { request in
-            MessageComposer(request: request) { outcome in
-                if outcome == .sent { sync.familyLinkSentAt = Date() }
-                compose = nil
-            }
-            .ignoresSafeArea()
-        }
         .alert("Beacon", isPresented: .constant(popup != nil), actions: { Button("OK") { popup = nil } }, message: { Text(popup ?? "") })
     }
 
@@ -154,32 +146,15 @@ struct PeopleStep: View {
         }
         VStack(alignment: .leading, spacing: 8) {
             Text(PeoplePage.familyTitle(store.contacts.map(\.name))).style(.label).fixedSize(horizontal: false, vertical: true)
+            Text("Anyone with your link can see where you are at any time.").style(.small).fixedSize(horizontal: false, vertical: true)
             if !linkNote.isEmpty { Text(linkNote).style(.small).fixedSize(horizontal: false, vertical: true) }
-            SecondaryButton(label: PeoplePage.textLink, fill: BeaconColors.background, action: textLink)
-            LinkButton(label: copied ? PeoplePage.copied : PeoplePage.copyLink, action: copyLink)
+            SecondaryButton(label: copied ? PeoplePage.copied : PeoplePage.copyLink, fill: BeaconColors.background, action: copyLink)
         }
-        .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 6)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .pictureBox(BeaconRadius.card)
         PrimaryButton(label: PeoplePage.button(.list), enabled: OnboardingSteps.canContinue(.contacts, contactCount: store.contacts.count), action: onNext)
         SecondaryButton(label: PeoplePage.more) { go(.who) }
-    }
-
-    // Opens Messages with the link for everyone on the list. In test mode it shows the text instead.
-    private func textLink() {
-        switch FamilyLinkText.make() {
-        case .problem(let why): linkNote = why
-        case .text(let text):
-            linkNote = ""
-            if incident.testMode {
-                sync.familyLinkSentAt = Date()
-                popup = "\(TestMode.noTexts) The text would be:\n\n\(text)"
-            } else if incident.canSendText() {
-                compose = ComposeRequest(kind: .checkIn, recipients: store.contacts.map(\.phone), body: text)
-            } else {
-                linkNote = "This device can't send texts."
-            }
-        }
     }
 
     private func copyLink() {
@@ -188,6 +163,7 @@ struct PeopleStep: View {
         case .text(let text):
             linkNote = ""
             UIPasteboard.general.string = text
+            sync.familyLinkSentAt = Date()
             copied = true
         }
     }

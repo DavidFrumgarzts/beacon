@@ -28,7 +28,7 @@ object AskBeacon {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val prompt = AskBeaconPrompt.build(question, pack, here, hour, earlier)
         val ai = runCatching { AiModels.hybrid.ask(prompt) }.getOrNull()
-        if (ai != null && ai.text.isNotBlank() && !GAVE_UP.containsMatchIn(ai.text)) return ai
+        if (ai != null && ai.text.isNotBlank() && !GAVE_UP.containsMatchIn(ai.text) && !AskScope.isOffTopic(ai.text)) return ai
         // Online: Gemini with Google Search, given the facts part of the same prompt.
         if (AppServices.network.hasInternet()) {
             val city = here?.let { AppServices.hereAreas.cityAt(it) }
@@ -36,7 +36,10 @@ object AskBeacon {
             val chat = earlier.takeLast(2).joinToString("\n") { (q, a) -> "Traveler: $q\nBeacon: $a" }
             searched(question, city?.first ?: pack.city, city?.second ?: pack.country, facts, chat)?.let { return AiAnswer(it, ranOnDevice = false) }
         }
-        return if (ai == null || ai.text.isBlank()) AiAnswer(AskBeaconRules.answer(question, pack, here, hour), ranOnDevice = false, fromAi = false) else ai
+        // Off-topic gets the one fixed reply, but never someone who may be in trouble: the plain rules answer them.
+        val off = ai != null && AskScope.isOffTopic(ai.text)
+        if (off && !AskScope.isUrgent(question)) return AiAnswer(AskScope.OFF_TOPIC, ranOnDevice = ai!!.ranOnDevice)
+        return if (ai == null || ai.text.isBlank() || off) AiAnswer(AskBeaconRules.answer(question, pack, here, hour), ranOnDevice = false, fromAi = false) else ai
     }
 
     // The askBeacon Cloud Function (us-central1, App Check enforced, capped per person and per day): null on any failure.

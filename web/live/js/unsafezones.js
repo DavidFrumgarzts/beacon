@@ -1,7 +1,7 @@
 // Red zones from police data around her (js/crimedata.js reads the data, js/unsafe.js finds the clusters).
 // Fetched while online, once per ~2 km square, and saved on the phone with the time (refreshed after 7 days)
 // so they still show and still shape routes with no signal. Only the zones are saved, never the reports.
-// No crime layer where there's no official adapter. These zones never text anyone (alerts.js textableAreas).
+// No crime layer where there's no official adapter. Walking into one alerts her people (alerts.js).
 import { sourceFor, boxAround, nycUrls, parseNyc, ukUrls, lastMonths, parseUk, describe, US_CITIES, cityLatestUrl, cityUrl, parseCity } from "../../js/crimedata.js";
 import { hotspots, metresTo } from "../../js/unsafe.js";
 

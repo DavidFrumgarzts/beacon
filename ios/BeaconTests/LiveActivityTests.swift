@@ -29,39 +29,39 @@ final class LiveActivityTests: XCTestCase {
         try await Task.sleep(nanoseconds: 800_000_000)
         XCTAssertEqual(incident.state.phase, .inactive)
         XCTAssertNil(incident.state.input)
-        XCTAssertNil(incident.compose)
+        XCTAssertEqual(incident.alert, .notSent)
     }
 
-    private func sos(_ messages: MessagesPath, link: LinkPath = .upToDate, sent: Bool = true, test: Bool = false) -> SosActivityAttributes.ContentState? {
-        SosActivityWording.content(phase: .sosActive, alertSent: sent, testMode: test, names: ["Mom", "Dad"], messages: messages, link: link)
+    private func sos(_ alert: AlertPath, link: LinkPath = .upToDate, sent: Bool = true, test: Bool = false) -> SosActivityAttributes.ContentState? {
+        SosActivityWording.content(phase: .sosActive, alertSent: sent, testMode: test, names: ["Mom", "Dad"], alert: alert, link: link)
     }
 
     func testNoSosMeansNoActivity() {
         for phase in [IncidentPhase.inactive, .safetyCheckRequested, .resolved] {
-            XCTAssertNil(SosActivityWording.content(phase: phase, alertSent: true, testMode: false, names: ["Mom"], messages: .sent, link: .upToDate))
+            XCTAssertNil(SosActivityWording.content(phase: phase, alertSent: true, testMode: false, names: ["Mom"], alert: .sent(1), link: .upToDate))
         }
     }
 
-    func testSentIsOnlySaidAfterShePressedSend() {
-        XCTAssertEqual(sos(.sent)?.status, "Sent to Mom and Dad")
-        XCTAssertEqual(sos(.notOpened, sent: false)?.status, "Nothing sent yet")
-        XCTAssertEqual(sos(.composing)?.status, "Press send in Messages")
-        XCTAssertEqual(sos(.cancelled)?.status, "Not sent yet")
-        XCTAssertEqual(sos(.sent)?.note, "Location updates go out only while Beacon is open.")
+    func testSentIsOnlySaidAfterAPhoneWasSentTheAlert() {
+        XCTAssertEqual(sos(.sent(2))?.status, "Alert sent to 2 phones")
+        XCTAssertEqual(sos(.notSent, sent: false)?.status, "Nothing sent yet")
+        XCTAssertEqual(sos(.sent(0))?.status, "Your SOS didn't reach anyone")
+        XCTAssertEqual(sos(.waiting)?.status, "Not sent yet")
+        XCTAssertEqual(sos(.sent(1))?.note, "Location updates go out only while Beacon is open.")
     }
 
     func testTestModeSaysSo() {
-        XCTAssertEqual(sos(.notOpened, sent: false, test: true)?.status, "Test mode: nothing was sent")
+        XCTAssertEqual(sos(.notSent, sent: false, test: true)?.status, "Test mode: nothing was sent")
         XCTAssertEqual(sos(.testMode, link: .off, test: true)?.status, "Test mode: nothing was sent")
-        // With Firebase on, the live link is saved even in test mode, so only the text wasn't sent.
-        XCTAssertEqual(sos(.testMode, link: .upToDate, test: true)?.status, "Test mode: no text was sent")
+        // With Firebase on, the live link is saved even in test mode, so only the alert wasn't sent.
+        XCTAssertEqual(sos(.testMode, link: .upToDate, test: true)?.status, "Test mode: no alert was sent")
     }
 
     func testNoPromisesAnywhere() {
-        for messages in [MessagesPath.notOpened, .composing, .sent, .cancelled, .failed, .testMode, .unavailable] {
+        for alert in [AlertPath.notSent, .sending, .sent(0), .sent(2), .waiting, .nobody, .testMode] {
             for path in [LinkPath.off, .upToDate, .savedOnPhone, .waitingForFirstConnection, .failed] {
                 for (sent, test) in [(true, false), (false, false), (true, true), (false, true)] {
-                    let c = sos(messages, link: path, sent: sent, test: test)!
+                    let c = sos(alert, link: path, sent: sent, test: test)!
                     let all = "\(c.title) \(c.status) \(c.note)".lowercased()
                     for promise in ["help is", "on the way", "can see you", "know", "up to date"] { XCTAssertFalse(all.contains(promise), all) }
                 }

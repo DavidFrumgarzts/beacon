@@ -43,6 +43,11 @@ enum StayPage {
         String(address.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    // A suggestion as it goes into the field: "283 Main St" + "New Haven, CT" -> "283 Main St, New Haven, CT".
+    static func suggestionLabel(title: String, subtitle: String) -> String {
+        [title, subtitle].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     static func canSave(_ address: String) -> Bool { !cleaned(address).isEmpty }
 
     // Why the check gave nothing: without a connection the map can't be asked at all.

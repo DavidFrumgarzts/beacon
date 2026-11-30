@@ -1,14 +1,10 @@
 package app.homeward.features.incident
 
 import app.homeward.features.incident.contracts.ActivationMethod
-import app.homeward.features.incident.contracts.ContactDelivery
 import app.homeward.features.incident.contracts.IncidentInput
 import app.homeward.features.incident.contracts.IncidentPhase
 import app.homeward.features.incident.contracts.IncidentViewState
 import app.homeward.features.incident.contracts.LocationFix
-import app.homeward.features.sos.sending.MessageKind
-import app.homeward.features.sos.sending.SosOutbox
-import app.homeward.features.incident.contracts.DeliveryStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -33,7 +29,7 @@ class IncidentEngine(private val scope: CoroutineScope, private val deps: Incide
     fun startSos(method: ActivationMethod, description: String = "", reasons: List<String> = emptyList()) {
         val input = IncidentInput(UUID.randomUUID().toString(), method, userConfirmed = true, description.trim(), reasons, deps.lastFix(), deps.online(), deps.now())
         dispatch(IncidentEvent.StartSos(input))
-        dispatch(IncidentEvent.Signal(deps.canSendSms()))
+        dispatch(IncidentEvent.Signal(deps.online()))
         describe(state.description) // sets the plain message at once, and asks the AI if there are words
     }
 
@@ -60,16 +56,6 @@ class IncidentEngine(private val scope: CoroutineScope, private val deps: Incide
         }
     }
 
-    // The outbox reports every status change. Only this incident's messages matter here.
-    fun onOutboxChange(entry: SosOutbox.Entry) {
-        if (entry.incidentId != state.input?.sessionId) return
-        when (entry.kind) {
-            MessageKind.Alert -> dispatch(IncidentEvent.Delivery(ContactDelivery(entry.contactName, entry.channel, entry.status, entry.updatedAtMillis)))
-            MessageKind.Update -> if (entry.status == DeliveryStatus.Sent || entry.status == DeliveryStatus.Delivered) dispatch(IncidentEvent.UpdateConfirmed(entry.updatedAtMillis))
-            else -> Unit
-        }
-    }
-
     @Synchronized
     fun dispatch(event: IncidentEvent) {
         val result = IncidentReducer.reduce(state, event, deps.now())
@@ -84,7 +70,7 @@ class IncidentEngine(private val scope: CoroutineScope, private val deps: Incide
     }
 
     // While something is active, time has to pass: the safety-check countdown every second, and during
-    // an SOS a slower beat that re-checks signal and battery and sends the 5-minute update. No AI here.
+    // an SOS a slower beat that re-checks the connection and battery and sends the 5-minute update. No AI here.
     private fun keepTime() {
         val active = state.phase == IncidentPhase.SosActive || state.phase == IncidentPhase.SafetyCheckRequested
         if (!active) { ticker?.cancel(); ticker = null; return }
@@ -93,7 +79,7 @@ class IncidentEngine(private val scope: CoroutineScope, private val deps: Incide
             while (isActive) {
                 delay(if (state.phase == IncidentPhase.SafetyCheckRequested) 1_000L else SOS_BEAT_MILLIS)
                 if (state.phase == IncidentPhase.SosActive) {
-                    dispatch(IncidentEvent.Signal(deps.canSendSms()))
+                    dispatch(IncidentEvent.Signal(deps.online()))
                     dispatch(IncidentEvent.Battery(deps.batteryPercent()))
                     deps.flushOutbox()
                 }

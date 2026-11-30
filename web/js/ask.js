@@ -5,6 +5,7 @@
 import { askAi } from "./ai.js";
 import { pack, clock, nearestPlace, zoneCloseness, zoneRiskyAt, METERS_PER_STEP } from "./pack.js";
 import { ASK_BEACON, fill } from "./prompts.js";
+import { OFF_TOPIC, isOffTopic, isUrgent } from "./scope.js";
 
 // Everything the model may use, in the shape of shared/prompts/ask-beacon.txt (js/prompts.js).
 // It cannot search, so every fact comes from the saved pack and where you are on the map.
@@ -44,5 +45,7 @@ function plainAnswer(question, you, hour) {
 // { text, source }: source is "on_device" or "in_cloud" when AI answered, null when the plain rules did.
 export async function answer(question, earlier, you) {
   const hour = new Date().getHours();
-  return (await askAi(prompt(question, earlier, you, hour), { feature: "ask" })) ?? { text: plainAnswer(question, you, hour), source: null };
+  const ai = await askAi(prompt(question, earlier, you, hour), { feature: "ask" });
+  if (ai && !isOffTopic(ai.text)) return ai;
+  return ai && !isUrgent(question) ? { ...ai, text: OFF_TOPIC } : { text: plainAnswer(question, you, hour), source: null };
 }

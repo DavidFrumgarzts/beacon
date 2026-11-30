@@ -7,7 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Carries out what the reducer asked for: start the session, write the message, send texts.
+// Carries out what the reducer asked for: start the session, write the message, send alerts.
 // The reducer decides WHAT happens; this file only does it. All wording comes from IncidentMessages.
 class IncidentEffects(
     private val deps: IncidentDeps,
@@ -51,7 +51,7 @@ class IncidentEffects(
         }
     }
 
-    // The effects that put a text in the outbox for every trusted contact.
+    // The effects that tell her people something: a push alert (Alert, Ended) and the family page (all of them).
     private fun send(effect: IncidentEffect, state: IncidentState) {
         val input = state.input ?: return
         val profile = deps.profile()
@@ -66,7 +66,10 @@ class IncidentEffects(
             }
             is SendUpdate -> {
                 deps.send(input.sessionId, MessageKind.Update, IncidentMessages.update(profile, effect.fix, deps.timeText(effect.fix.takenAtMillis), effect.pointsHeld))
-                deps.record(MessageKind.Update, state, effect.fix, effect.pointsHeld)
+                // "Sent" is only said once the server has the update.
+                deps.record(MessageKind.Update, state, effect.fix, effect.pointsHeld) {
+                    if (current().input?.sessionId == input.sessionId) dispatch(IncidentEvent.UpdateConfirmed(deps.now()))
+                }
             }
             is SendBatteryLow -> { deps.send(input.sessionId, MessageKind.BatteryLow, IncidentMessages.batteryLow(profile, effect.fix, time(effect.fix))); deps.record(MessageKind.BatteryLow, state, effect.fix, 0) }
             SendEnded -> { deps.send(input.sessionId, MessageKind.Ended, IncidentMessages.ended(profile, deps.timeText(deps.now()))); deps.record(MessageKind.Ended, state, state.lastFix, 0) }

@@ -45,11 +45,12 @@ test("traveler: setup, Ask Beacon, SOS, and the family page it creates", async (
   const draft = page.locator("#draft");
   await expect(draft).toHaveValue(/^Noa needs help: Being followed\.\nLocation: -22\.9095, -43\.1842 at \d{1,2}:\d\d [AP]M\nMap: https:\/\/maps\.google\.com\/\?q=-22\.90950,-43\.18421\nFollow live: http:\/\/127\.0\.0\.1:5005\/\?f=[0-9a-f]{32}#k=[A-Za-z0-9_-]{43}\nCall Noa now\. If there is no answer, call 190 \(police\)\.$/);
   const link = (await draft.inputValue()).match(/Follow live: (\S+)/)[1];
-  await expect(page.locator("#send")).toHaveAttribute("href", /^sms:\+972501234567\?&body=Noa%20needs%20help/);
-  // Don't really hand over to the Mac's Messages app: Chrome would ask "Open Messages?" and wait for an answer.
-  await page.locator("#send").evaluate((a) => a.addEventListener("click", (e) => e.preventDefault()));
-  await page.locator("#send").click();
-  await expect(page.getByRole("heading", { name: "Press send so Mom knows" })).toBeVisible();
+  await page.route(/cloudfunctions\.net/, (r) => r.abort()); // no functions emulator here: the alert can't go out
+  await page.getByRole("button", { name: "Send to Mom" }).click();
+  // The alert never claims to have been sent when it wasn't, and offers a call instead. No text message anywhere.
+  await expect(page.getByRole("heading", { name: "Your SOS hasn't been sent yet" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Call Mom" })).toHaveAttribute("href", "tel:+972501234567");
+  await expect(page.locator("a[href^='sms:']")).toHaveCount(0);
   await expect(page.locator("#sync")).toHaveText(/Family page updated/);
 
   // What reached the database is what shared/schema/README.md describes.

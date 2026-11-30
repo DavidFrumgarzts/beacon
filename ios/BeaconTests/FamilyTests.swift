@@ -106,16 +106,16 @@ final class FamilyTests: XCTestCase {
         SafetyZone(name: name, level: level, polygon: [[-22.92, -43.19], [-22.92, -43.17], [-22.90, -43.17], [-22.90, -43.19]], riskyFromHour: from, riskyToHour: to, reasons: [])
     }
 
-    func testDangerAlertsOncePerAreaAnHour() {
+    func testDangerAlertsEveryTimeSheWalksIn() {
         var last: [String: Millis] = [:]
         let zones = [zone("Lapa arches"), zone("Careful street", level: .careful), zone("Night only", from: 23, to: 5)]
         let a = FamilyAlertRules.dangerAlerts(at: lapa, zones: zones, hour: 14, wasInside: [], lastAlerted: &last, now: now)
         XCTAssertEqual(a.alert.map(\.name), ["Lapa arches"])
         let b = FamilyAlertRules.dangerAlerts(at: lapa, zones: zones, hour: 14, wasInside: a.inside, lastAlerted: &last, now: now + 60_000)
         XCTAssertTrue(b.alert.isEmpty) // still inside
-        let c = FamilyAlertRules.dangerAlerts(at: lapa, zones: zones, hour: 14, wasInside: [], lastAlerted: &last, now: now + 30 * 60_000)
-        XCTAssertTrue(c.alert.isEmpty) // left and came back within the hour
-        let d = FamilyAlertRules.dangerAlerts(at: lapa, zones: zones, hour: 23, wasInside: [], lastAlerted: &last, now: now + 61 * 60_000)
+        let c = FamilyAlertRules.dangerAlerts(at: lapa, zones: zones, hour: 14, wasInside: [], lastAlerted: &last, now: now + 4 * 60_000)
+        XCTAssertTrue(c.alert.isEmpty) // in and out at the edge: the same visit
+        let d = FamilyAlertRules.dangerAlerts(at: lapa, zones: zones, hour: 23, wasInside: [], lastAlerted: &last, now: now + 6 * 60_000)
         XCTAssertEqual(Set(d.alert.map(\.name)), ["Lapa arches", "Night only"])
     }
 
@@ -127,13 +127,17 @@ final class FamilyTests: XCTestCase {
         XCTAssertEqual(FamilyAlertRules.stoppedMinutes(moved, now: now), 2)
     }
 
-    func testStillOnlyOnTheWayBack() {
-        let trip = FamilyAlertRules.WayBack(place: GeoPoint(lat: -22.95, lng: -43.18), home: GeoPoint(lat: -22.97, lng: -43.18), savedAt: now - 3_600_000)
-        XCTAssertTrue(FamilyAlertRules.shouldAlertStill(trip: trip, at: lapa, minutes: 6, now: now, alertedThisStop: false))
-        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(trip: trip, at: lapa, minutes: 4, now: now, alertedThisStop: false))
-        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(trip: trip, at: lapa, minutes: 6, now: now, alertedThisStop: true))
-        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(trip: trip, at: trip.home, minutes: 6, now: now, alertedThisStop: false))
-        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(trip: nil, at: lapa, minutes: 6, now: now, alertedThisStop: false))
+    func testStoppedAlertsOncePerStopAnywhereButHome() {
+        let home = GeoPoint(lat: -22.97, lng: -43.18)
+        XCTAssertTrue(FamilyAlertRules.shouldAlertStill(at: lapa, home: home, minutes: 5, alertedThisStop: false))
+        XCTAssertTrue(FamilyAlertRules.shouldAlertStill(at: lapa, home: nil, minutes: 5, alertedThisStop: false))
+        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(at: lapa, home: home, minutes: 4, alertedThisStop: false))
+        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(at: lapa, home: home, minutes: 9, alertedThisStop: true))
+        XCTAssertFalse(FamilyAlertRules.shouldAlertStill(at: home, home: home, minutes: 60, alertedThisStop: false))
+        // Back at the same spot after hours with no position: not one long stop.
+        let min: Millis = 60_000
+        let back = [180, 178, 2, 0].map { TrailPoint(lat: lapa.lat, lng: lapa.lng, t: now - Millis($0) * min) }
+        XCTAssertEqual(FamilyAlertRules.stoppedMinutes(back, now: now), 2)
     }
 
     @MainActor
@@ -152,6 +156,62 @@ final class FamilyTests: XCTestCase {
         XCTAssertEqual(alerts.log.first?.status, "Test mode: not sent")
         XCTAssertEqual(alerts.log.first?.what, "SOS")
         XCTAssertTrue(alerts.queue.isEmpty)
+    }
+
+    // David's rule: every red area alerts, at any hour, whatever its source. Police zones that overlap are one area.
+    func testEveryRedAreaAlertsAtAnyHourAndOverlappingPoliceZonesOnce() {
+        func box(_ d: Double) -> [[Double]] { [[lapa.lat - d, lapa.lng - d], [lapa.lat - d, lapa.lng + d], [lapa.lat + d, lapa.lng + d], [lapa.lat + d, lapa.lng - d]] }
+        func area(_ id: String, _ origin: String, official: Bool = false) -> AvoidArea { AvoidArea(id: id, name: id, why: "", origin: origin, rings: [box(0.001)], fromHour: 21, toHour: 5, official: official) }
+        let zones = AreaAlerts.alertZones([area("Posts", AvoidArea.reportedOnline), area("Official", AvoidArea.reportedOnline, official: true), area("Mine", AvoidArea.markedByYou),
+                                           area("p1", AvoidArea.policeData), area("p2", AvoidArea.policeData)])
+        for hour in 0..<24 {
+            var last: [String: Millis] = [:]
+            let d = FamilyAlertRules.dangerAlerts(at: lapa, zones: zones, hour: hour, wasInside: [], lastAlerted: &last, now: now)
+            XCTAssertEqual(d.alert.map(\.name), ["Posts", "Official", "Mine", AreaAlerts.policeName], "hour \(hour)")
+        }
+        var careful = area("Careful", AvoidArea.beaconsList); careful.careful = true
+        XCTAssertTrue(AreaAlerts.alertZones([careful]).isEmpty)   // amber, not red
+    }
+
+    // The area on Broadway: only where it was turned on, marked as the user's own, and it alerts like any other.
+    func testTheBroadwayAreaWorksLikeAnyOtherRedArea() {
+        XCTAssertEqual(DebugRedArea.added(to: [], on: false), [])
+        let areas = DebugRedArea.added(to: [], on: true)
+        XCTAssertEqual(areas.first?.origin, AvoidArea.markedByYou); XCTAssertEqual(AreaAlerts.warningZones(areas).count, 1)
+        let zones = AreaAlerts.alertZones(areas)
+        var last: [String: Millis] = [:]
+        func walk(_ lat: Double, _ lng: Double, _ inside: Set<String>, at time: Millis) -> (inside: Set<String>, alert: [SafetyZone]) {
+            FamilyAlertRules.dangerAlerts(at: GeoPoint(lat: lat, lng: lng), zones: zones, hour: 13, wasInside: inside, lastAlerted: &last, now: time)
+        }
+        XCTAssertTrue(walk(41.3102, -72.9300, [], at: now).alert.isEmpty)
+        let shahs = walk(41.3111482, -72.9298684, [], at: now)
+        XCTAssertEqual(shahs.alert.count, 1)
+        XCTAssertTrue(walk(41.3110568, -72.9304394, shahs.inside, at: now + 60_000).alert.isEmpty)   // still inside
+        XCTAssertTrue(walk(41.3111482, -72.9298684, [], at: now + 2 * 60_000).alert.isEmpty)         // GPS wobble at the edge
+        XCTAssertEqual(walk(41.3111482, -72.9298684, [], at: now + 6 * 60_000).alert.count, 1)       // back again
+    }
+
+    func testLateOnlyAfterSheStartedWalkingAndNotIfSheArrived() {
+        let start = GeoPoint(lat: 41.3083, lng: -72.9279), onTheWay = GeoPoint(lat: 41.3093, lng: -72.9279), end = GeoPoint(lat: 41.3163, lng: -72.9279)
+        func route() -> RouteWatch { RouteWatch(id: "r", name: "Home", to: end, minutes: 10, startedAt: now, from: start) }
+        let due = now + 15 * 60_000   // 10 minutes and 5 more
+
+        var looking = route()
+        looking.onFix(start, accuracyMeters: 10)
+        XCTAssertFalse(looking.becameLate(now: due + 60_000), "only looked at the route")
+
+        var late = route()
+        late.onFix(onTheWay, accuracyMeters: 10)
+        XCTAssertFalse(late.becameLate(now: due - 1)); XCTAssertTrue(late.becameLate(now: due))
+        XCTAssertFalse(late.becameLate(now: due + 60_000), "only once")
+
+        var arrived = route()
+        arrived.onFix(onTheWay, accuracyMeters: 10); arrived.onFix(end, accuracyMeters: 20)
+        XCTAssertFalse(arrived.becameLate(now: due + 60_000))
+
+        var unsure = route()   // a reading this rough can't say she arrived
+        unsure.onFix(onTheWay, accuracyMeters: 10); unsure.onFix(end, accuracyMeters: 500)
+        XCTAssertTrue(unsure.becameLate(now: due))
     }
 
     func testAiLogKeepsTwentyNewestFirstWithoutText() {

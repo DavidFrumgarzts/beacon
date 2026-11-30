@@ -16,16 +16,15 @@ interface IncidentDeps {
     fun profile(): UserProfile
     fun lastFix(): LocationFix?
     fun online(): Boolean
-    fun canSendSms(): Boolean
     fun batteryPercent(): Int
-    fun testMode(): Boolean               // debug builds only: no real SMS
+    fun testMode(): Boolean               // debug builds only: no real alerts
     fun familyLink(incidentId: String): String? // the link contacts can follow, once there is one
 
     suspend fun rewrite(profile: UserProfile, description: String): SosMessageWriter.Sentence
-    fun send(incidentId: String, kind: MessageKind, text: String) // to every trusted contact
+    fun send(incidentId: String, kind: MessageKind, text: String) // a push alert, for Alert and Ended
     fun flushOutbox()
     // Mirror what was just sent to the cloud, for the family view (does nothing if never signed in).
-    fun record(kind: MessageKind, state: IncidentState, fix: LocationFix?, pointsHeld: Int)
+    fun record(kind: MessageKind, state: IncidentState, fix: LocationFix?, pointsHeld: Int, onSaved: () -> Unit = {})
     fun startSession()                    // keep location (and later the microphone) running
     fun stopSession()
     fun askSafetyCheck(urgent: Boolean)   // show "Are you OK?"

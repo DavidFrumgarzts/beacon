@@ -1,13 +1,8 @@
 package app.homeward.app
 
 import android.app.Application
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import app.homeward.device.ConnectivityWatcher
 import app.homeward.features.offlinemap.OfflineMapSaver
-import app.homeward.features.sos.sending.SmsStatusReceiver
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
@@ -33,16 +28,11 @@ class HomewardApplication : Application() {
         }
         AppServices.init(this)
         OfflineMapSaver.deleteIfTooOld(this) // map provider rule: max 30 days on the phone
-        SmsStatusReceiver.register(this)     // hears from the radio whether each SOS text was sent and delivered
-        AppServices.sosOutbox.prune(System.currentTimeMillis())
         AppServices.incidentSync.signIn()    // anonymous; needed once, while online, so an SOS can carry a family link
 
-        // Back in reach? Send what was saved while there was no signal: SOS texts first, then safety photos.
-        val sendWaiting = { AppServices.incidentSync.signIn(); Thread { AppServices.sosDispatcher.flush(); AppServices.outboxSender.flush() }.start() }
+        // Back online? Send any SOS alert that was waiting.
+        val sendWaiting = { AppServices.incidentSync.signIn(); AppServices.flushAlerts() }
         ConnectivityWatcher(this).start { sendWaiting() }
-        // SMS needs cell signal, not data, so also try when airplane mode is switched off.
-        registerReceiver(object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) { if (!intent.getBooleanExtra("state", false)) sendWaiting() }
-        }, IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED))
+        sendWaiting()
     }
 }

@@ -1,47 +1,56 @@
-// When Beacon texts her trusted people by itself (no tap): she walked into an area marked dangerous,
-// or she hasn't moved for 5 minutes on her way back. Pure logic; live/js/notify.js sends.
-import { meters, inside } from "./walkroute.js";
+// When Beacon alerts her trusted people by itself (no tap), the same rules as the iPhone app: every red area she walks
+// into (any source, any hour), every stop of 5 minutes away from where she's staying, and every walk not finished in
+// time. Pure logic; live/js/notify.js sends. A web page can only do this while it's open.
+import { meters } from "./walkroute.js";
+import { inZone } from "./unsafe.js";
 
-const key = (a) => a.id || a.name;
+const MIN = 60000;
+// Red zones from police data often overlap: they count as one area.
+export const POLICE_NAME = "an area with many crime reports";
+const police = (a) => a.origin === "Police data";
+const key = (a) => (police(a) ? POLICE_NAME : a.id || a.name);
 
-// at: [lat,lng]; areas: [{id?, name, ring}]; wasInside: Set of keys. -> {inside: Set, entered: [area]}
-export function entered(at, areas, wasInside) {
-  const now = areas.filter((a) => inside(at, a.ring));
-  return { inside: new Set(now.map(key)), entered: now.filter((a) => !wasInside.has(key(a))) };
+// Which areas to alert about now: walked into since the last position. Going out and in again within 5 minutes (GPS
+// wobbles at an edge) is the same visit. lastAlerted: {key: time}, updated in place. -> {inside: Set, alert: [name]}
+export function dangerAlerts(at, areas, wasInside, lastAlerted, now) {
+  const inside = areas.filter((a) => inZone(at, a)), alert = [];
+  for (const a of inside) {
+    const k = key(a);
+    if (wasInside.has(k) || now - (lastAlerted[k] ?? -Infinity) < 5 * MIN) continue;
+    lastAlerted[k] = now;
+    alert.push(police(a) ? POLICE_NAME : a.name);
+  }
+  return { inside: new Set(inside.map(key)), alert };
 }
 
-// The only areas that may text her people by themselves: David's reviewed list ("Beacon's list", already gated by
-// `reviewed` in areas.js) and the ones she marked. Never red zones from police data or OpenStreetMap "quiet after
-// dark" notes: a text costs money (Twilio) and alarms her family, so it needs a person's judgement behind it.
-// Areas researched online (arearesearch.js) alert too, but only with an official, police or news source behind them;
-// travelers' posts alone only colour the map and steer the route.
-export const TEXT_ORIGINS = ["Beacon's list", "Marked by you"];
-export const textableAreas = (areas) => areas.filter((a) => TEXT_ORIGINS.includes(a.origin) || (a.origin === "Reported online" && a.official === true));
-
-// Which areas to text about now: walked into, allowed to text, not texted in the last hour.
-// lastTexted: {key: time}, updated in place. -> {inside: Set, text: [area]}
-export function dangerTexts(at, areas, wasInside, lastTexted, now) {
-  const e = entered(at, textableAreas(areas), wasInside);
-  const text = e.entered.filter((a) => now - (lastTexted[key(a)] || 0) >= 3600000);
-  for (const a of text) lastTexted[key(a)] = now;
-  return { inside: e.inside, text };
-}
-
-// Minutes she has stayed within radiusM of her last saved position. 0 when that position is
-// older than 4 minutes (the GPS stopped), so a phone left in a bag doesn't look like her standing still.
+// Minutes she has stayed within radiusM of her last saved position. 0 when that position is older than 4 minutes
+// (the GPS stopped). A gap of 5 minutes with no position ends the count: she may have left and come back.
 export function stoppedMinutes(trail, now, radiusM = 40) {
   const last = trail[trail.length - 1];
-  if (!last || now - last.t > 4 * 60000) return 0;
+  if (!last || now - last.t > 4 * MIN) return 0;
   let since = last.t;
   for (let i = trail.length - 2; i >= 0; i--) {
-    if (meters([trail[i].lat, trail[i].lng], [last.lat, last.lng]) > radiusM) break;
+    if (meters([trail[i].lat, trail[i].lng], [last.lat, last.lng]) > radiusM || since - trail[i].t > 5 * MIN) break;
     since = trail[i].t;
   }
-  return Math.floor((now - since) / 60000);
+  return Math.floor((now - since) / MIN);
 }
 
-// Only on the way back of a trip saved in the last 12 hours, away from the place she went to and from home.
-export function shouldTextStill({ trip, at, minutes, now, textedThisStop = false }) {
-  if (!trip || textedThisStop || minutes < 5 || now - trip.savedAt > 12 * 3600000) return false;
-  return meters(at, trip.place.at) > 150 && meters(at, trip.home) > 100;
+// Once per stop, anywhere but within 100 m of where she's staying (home: [lat,lng] or null).
+export const shouldAlertStill = ({ at, home = null, minutes, alertedThisStop = false }) =>
+  !alertedThisStop && minutes >= 5 && !(home && meters(at, home) <= 100);
+
+// The walk on the map. Its time starts when it's shown, but only counts once she has walked 50 m: looking at a route
+// alerts nobody. Arriving (within 100 m) or closing the route ends it.
+export const watchRoute = ({ name, to, minutes, from = null, now }) => ({ name, to, minutes, from, startedAt: now, walking: false, done: false });
+// Updates the route in place. True once: planned time plus 5 minutes has passed and she hasn't arrived.
+export function routeIsLate(route, at, now) {
+  if (!route || route.done) return false;
+  if (at) {
+    route.from ??= at;
+    if (meters(at, route.from) >= 50) route.walking = true;
+    if (meters(at, route.to) < 100) { route.done = true; return false; }
+  }
+  if (!route.walking || now < route.startedAt + (route.minutes + 5) * MIN) return false;
+  return (route.done = true);
 }

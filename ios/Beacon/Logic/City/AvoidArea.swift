@@ -3,7 +3,7 @@ import Foundation
 // An area to avoid at night, from one of four places (`origin`, the same words as the web app):
 //   "Beacon's list"   the saved pack's red zones (written and reviewed by the team; the Rio demo)
 //   "Reported online" researched for her city by the researchAreas Cloud Function, every area backed by a quote
-//   "Police data"     where official crime reports cluster (Hotspots.swift): drawn and walked around, never alerts
+//   "Police data"     where official crime reports cluster (Hotspots.swift): drawn, walked around, and alerts as one area
 //   "Marked by you"   (web only for now)
 // Rings are [[lat, lng], ...]. Police zones have one square ring per busy cell; the others have one ring.
 struct AvoidArea: Codable, Equatable, Sendable, Identifiable {
@@ -109,26 +109,21 @@ struct AvoidArea: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-// PURE LOGIC: when Beacon may alert by itself (web/js/alerts.js). Only the team's reviewed list, her own marks,
-// and researched areas with an official source behind them. Never red zones from police data or "quiet after
-// dark" notes: an alert alarms her family, so it needs a person's or an official judgement behind it.
+// PURE LOGIC: which red areas warn her and alert her people. David's rule (2026-11-30): every one of them alerts.
 enum AreaAlerts {
-    static func textable(_ areas: [AvoidArea]) -> [AvoidArea] {
-        areas.filter { [AvoidArea.beaconsList, AvoidArea.markedByYou].contains($0.origin) || ($0.origin == AvoidArea.reportedOnline && $0.official) }
+    static let policeName = "an area with many crime reports"
+
+    // For the alerts to her people: every red area, at any hour. Police zones often overlap, so they share one name
+    // and count as one area (FamilyAlertRules.dangerAlerts goes by name).
+    static func alertZones(_ areas: [AvoidArea]) -> [SafetyZone] {
+        areas.filter { !$0.careful }.flatMap { a in
+            a.rings.map { SafetyZone(name: a.isPolice ? policeName : a.name, level: .avoid, polygon: $0, riskyFromHour: 0, riskyToHour: 24, reasons: []) }
+        }
     }
 
-    // Which textable areas she just walked into (not in `wasInside`, not alerted in the last hour).
-    // `lastAlerted` (key -> millis) is updated for the ones returned.
-    static func dangerAlerts(at: GeoPoint, areas: [AvoidArea], wasInside: Set<String>, lastAlerted: inout [String: Millis], now: Millis) -> (inside: Set<String>, alert: [AvoidArea]) {
-        let inside = textable(areas).filter { a in a.rings.contains { ZoneChecker.isInside(at, polygon: $0) } }
-        let entered = inside.filter { !wasInside.contains($0.id) && now - (lastAlerted[$0.id] ?? 0) >= 3_600_000 }
-        for a in entered { lastAlerted[a.id] = now }
-        return (Set(inside.map(\.id)), entered)
-    }
-
-    // Researched areas that may warn her, as zones for the existing red-zone banner and buzz (Home).
+    // For the red-zone banner and buzz on Home: researched and marked areas, at their own hours.
     static func warningZones(_ areas: [AvoidArea]) -> [SafetyZone] {
-        textable(areas).filter { $0.origin == AvoidArea.reportedOnline }.compactMap { a in
+        areas.filter { [AvoidArea.reportedOnline, AvoidArea.markedByYou].contains($0.origin) && !$0.careful }.compactMap { a in
             guard let ring = a.rings.first else { return nil }
             return SafetyZone(name: a.name, level: .avoid, polygon: ring, riskyFromHour: a.fromHour, riskyToHour: a.toHour, reasons: a.why.isEmpty ? [] : [a.why])
         }

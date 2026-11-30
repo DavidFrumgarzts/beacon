@@ -17,7 +17,7 @@ Every folder has its own README listing its files. The package name is still `ap
 | Layer | What it does | Where |
 |---|---|---|
 | **Input** | How a safety session starts and what it captures. Produces an `IncidentInput` and nothing else | Hold for SOS on Home (`design/components/HoldButton.kt`, `navigation/AppNavGraph.kt`). The tile, widget, Safe Walk and listening arrive in Phase 4 |
-| **Processing** | The incident state machine and everything an SOS does | `features/incident/` (engine, reducer, messages, update throttle), `features/sos/sending/` (outbox, SMS), `features/session/` (foreground service) |
+| **Processing** | The incident state machine and everything an SOS does | `features/incident/` (engine, reducer, messages, update throttle), `features/sos/sending/` (push alerts and their queue), `features/session/` (foreground service) |
 | **Display** | Screens. They only draw `IncidentViewState` and call a few intents | `features/sos/` (compose and sent screens), `features/home/` |
 
 The layers talk only through the contracts in `features/incident/contracts/`. The same shapes are written down for iOS and web in `shared/schema/`.
@@ -39,7 +39,7 @@ This table is for Android. iPhone has the most AI features: see `ios/Beacon/AI/A
 | Research travel scams and fair prices for the pack (Reddit threads, forums, advisories) | **Cloud** (Gemini + Google Search) | `features/scancheck/ScamResearcher.kt`, `ScamResearchPrompt.kt` |
 | Scan check: read a photo of a board, meter, ticket or price | **On device first**, cloud fallback | `features/scancheck/ScanReader.kt` |
 | Scan check: Looks fair / Be careful / Walk away | **No AI**, numbers compared with the pack | `features/scancheck/ScanJudge.kt` |
-| Red zone ahead? Buzz now? Nearest open safe place? Push or SMS? | **No AI**, plain logic, offline | `ZoneChecker.kt`, `ApproachDetector.kt`, `SafePlacePicker.kt`, `ChannelChooser.kt` |
+| Red zone ahead? Buzz now? Nearest open safe place? | **No AI**, plain logic, offline | `ZoneChecker.kt`, `ApproachDetector.kt`, `SafePlacePicker.kt` |
 | Map of the city | Downloaded once on wifi, then offline | `features/offlinemap/` |
 | Real places to get help (police, hospitals, pharmacies, gas stations) | OpenStreetMap, downloaded on wifi | `features/osmplaces/` |
 
@@ -49,9 +49,9 @@ AI models are created in one place: `ai/AiModels.kt`. The screens don't show whe
 
 1. She holds "Hold for SOS" on Home for 1.5 s. `IncidentEngine.startSos()` moves to `SosActive`, starts `SafetySessionService` (GPS every 5 s) and puts a plain, usable message in the draft at once.
 2. `SosComposeScreen`: she types, speaks or taps a quick pick. After a pause the hybrid model rewrites her words into one sentence. `IncidentMessages` adds the facts around it by code: location, time, map link, what to do. She can edit everything.
-3. Send: `SosDispatcher` puts one text per contact in `SosOutbox` (a file), and `OutboxFlusher` hands them to `SmsSender` when there is cell signal. `SmsStatusReceiver` hears from the radio whether each text was sent and delivered.
+3. Send: `FamilyAlerts` saves one push alert to a file and sends it through the `alertFamily` Cloud Function (`AlertFamilyCall`) when there is internet and the server has the trip. The screen says "sent" only when at least one phone was sent the alert. Beacon sends no text messages.
 4. `SosSentScreen` shows what is really true: "Saved on your phone", "Sent to Mom", and "Mom knows" only once delivered. Below: the reviewed steps for her situation, the call button, the nearest open place, a phrase to show someone nearby.
-5. While the SOS is active, `UpdateThrottle` decides when contacts get a location update (200 m or 5 minutes, at most one per 2 minutes, one catch-up text after a stretch with no signal).
+5. While the SOS is active, `UpdateThrottle` decides when contacts get a location update (200 m or 5 minutes, at most one per 2 minutes, one catch-up update after a stretch with no signal).
 6. "I'm safe now, end SOS" asks once, tells contacts it is over, and stops GPS.
 
 Everything sent to contacts is also mirrored to Firestore by `features/sync/IncidentSync.kt` (trip, share, incident, one update per message), and the alert carries a family link (`https://homeward-6999c.web.app/f/{shareId}`) that opens the live web view. Nothing is written before she presses Send. The document shapes and the access rules are in `shared/schema/README.md` and `backend/firebase/firestore.rules`.
@@ -72,11 +72,11 @@ Everything sent to contacts is also mirrored to Firestore by `features/sync/Inci
 | SOS moves to the wrong state, or an update is sent at the wrong time | `features/incident/IncidentReducer.kt`, `UpdateThrottle.kt` (+ their tests) |
 | SOS text is wrong | `features/incident/IncidentMessages.kt` (the facts), `features/sos/SosPrompt.kt` (the AI sentence) |
 | "Sent" / "Delivered" never shows, or shows too early | `features/sos/sending/SmsStatusReceiver.kt`, `OutboxFlusher.kt`, `features/sos/DeliveryWording.kt` |
-| SMS not sent | `features/sos/sending/SmsSender.kt` (SEND_SMS permission), `device/SignalChecker.kt` |
+| SOS alert not sent | `features/sos/sending/FamilyAlerts.kt`, logcat tag `AlertFamily`. Her people must have opened the family link and turned on alerts |
 | No location updates during an SOS | `features/session/SafetySessionService.kt` (location permission), `device/LocationUpdates.kt` |
-| Family link missing from the SMS | The phone has never signed in (it needs to be online once): `features/sync/FirestoreCloud.kt`, logcat tag `FirestoreCloud` |
+| No family link | The phone has never signed in (it needs to be online once): `features/sync/FirestoreCloud.kt`, logcat tag `FirestoreCloud` |
 | Family view shows nothing | Logcat tag `FirestoreCloud` ("was refused" = the Firestore rules); the SOS screen says "Live link is not updating" |
-| No real SMS in a debug build | "Test mode" is on: `android/app/src/debug/java/app/homeward/testmode/` |
+| No real alerts in a debug build | "Test mode" is on: `android/app/src/debug/java/app/homeward/testmode/` |
 | Red zone warning wrong | `features/safetymap/ZoneChecker.kt` (+ `ZoneCheckerTest`) |
 | No buzz near a red zone | `features/safetymap/ApproachDetector.kt` (+ test), location permission |
 | Pack fails to build | `features/safetypack/SafetyPackBuilder.kt` (JSON parsing), `SafetyPackPrompt.kt` |

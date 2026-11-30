@@ -35,24 +35,44 @@ final class SosWordingTests: XCTestCase {
         XCTAssertFalse(prompt.contains("190")); XCTAssertFalse(prompt.contains("maps.google"))
     }
 
-    func testSentOnlyWhenShePressedSend() {
+    func testSentOnlyWhenAPhoneWasSentTheAlert() {
         let names = ["Mom", "Dad"]
-        let sent = SosPathWording.summarize(names: names, messages: .sent, link: .upToDate)
-        XCTAssertEqual(sent.headline, "Sent to Mom and Dad"); XCTAssertTrue(sent.sent)
+        let sent = SosPathWording.summarize(names: names, alert: .sent(2), link: .upToDate)
+        XCTAssertEqual(sent.headline, "Alert sent to 2 phones"); XCTAssertTrue(sent.sent)
         XCTAssertTrue(sent.lines.contains("Live link is up to date."))
-        XCTAssertFalse(sent.headline.contains("know")) // an iPhone can never say a contact knows
+        XCTAssertFalse(sent.headline.contains("know")) // Beacon can never say a contact knows
+        XCTAssertEqual(SosPathWording.summarize(names: names, alert: .sent(1), link: .upToDate).headline, "Alert sent to 1 phone")
 
-        let cancelled = SosPathWording.summarize(names: names, messages: .cancelled, link: .savedOnPhone)
-        XCTAssertEqual(cancelled.headline, "Not sent yet"); XCTAssertFalse(cancelled.sent)
-        XCTAssertTrue(cancelled.lines.contains("Saved on your phone. The live link updates when you have signal."))
+        // Accepted by the server but no phone has alerts on: that is not "sent".
+        for path in [AlertPath.sent(0), .nobody] {
+            let none = SosPathWording.summarize(names: names, alert: path, link: .upToDate)
+            XCTAssertEqual(none.headline, "Your SOS didn't reach anyone"); XCTAssertFalse(none.sent)
+        }
+        let waiting = SosPathWording.summarize(names: names, alert: .waiting, link: .savedOnPhone)
+        XCTAssertEqual(waiting.headline, "Not sent yet"); XCTAssertFalse(waiting.sent)
+        XCTAssertTrue(waiting.lines[0].contains("needs internet"))
+        XCTAssertTrue(waiting.lines.contains("Saved on your phone. The live link updates when you have signal."))
 
-        let test = SosPathWording.summarize(names: names, messages: .testMode, link: .failed)
-        XCTAssertEqual(test.headline, "Test mode: Messages is not available in the simulator"); XCTAssertFalse(test.sent)
+        let test = SosPathWording.summarize(names: names, alert: .testMode, link: .failed)
+        XCTAssertEqual(test.headline, "Test mode: nothing was sent"); XCTAssertFalse(test.sent)
 
-        let off = SosPathWording.summarize(names: names, messages: .sent, link: .off)
+        let off = SosPathWording.summarize(names: names, alert: .sent(1), link: .off)
         XCTAssertEqual(off.lines.last, "Live link isn't available. Family can't follow you live.")
 
-        let nobody = SosPathWording.summarize(names: [], messages: .sent, link: .upToDate)
+        let nobody = SosPathWording.summarize(names: [], alert: .sent(1), link: .upToDate)
         XCTAssertEqual(nobody.headline, "No one to send to yet"); XCTAssertFalse(nobody.sent)
+    }
+
+    func testEndedSaysWhetherTheAlertWent() {
+        XCTAssertEqual(SosPathWording.ended(.sent(1)), "Alert sent: your SOS is over.")
+        for path in [AlertPath.sent(0), .nobody, .notSent] { XCTAssertTrue(SosPathWording.ended(path).contains("didn't reach anyone")) }
+        XCTAssertTrue(SosPathWording.ended(.waiting).contains("when you're back online"))
+    }
+
+    @MainActor
+    func testImOkSaysWhenItWasNotSent() {
+        XCTAssertEqual(CheckIn.result(.sent(1), testMode: false), "\"I'm OK\" was sent to 1 phone.")
+        for outcome in [FamilyAlerts.Outcome.sent(0), .nobody, .offline] { XCTAssertTrue(CheckIn.result(outcome, testMode: false).hasPrefix("Not sent.")) }
+        XCTAssertTrue(CheckIn.result(.sent(0), testMode: true).hasPrefix("Test mode"))
     }
 }

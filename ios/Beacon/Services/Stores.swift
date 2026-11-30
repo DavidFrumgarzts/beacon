@@ -10,14 +10,12 @@ final class LocalStore: ObservableObject {
 
     @Published var profile = UserProfile() { didSet { save(profile, "profile") } }
     @Published var contacts: [TrustedContact] = [] { didSet { save(contacts, "contacts") } }
-    // Her choice from setup: may "I'm OK" include where she is? Off by default. An SOS always does.
-    @Published var shareLocationOnCheckIn = false { didSet { defaults.set(shareLocationOnCheckIn, forKey: "shareLocationOnCheckIn") } }
     @Published var onboardingDone = false { didSet { defaults.set(onboardingDone, forKey: "onboardingDone") } }
 
     func load() {
         profile = read("profile") ?? UserProfile()
+        if profile.pronoun != .useName { profile.pronoun = .useName }   // messages use the name; the choice is gone
         contacts = read("contacts") ?? []
-        shareLocationOnCheckIn = defaults.bool(forKey: "shareLocationOnCheckIn")
         onboardingDone = defaults.bool(forKey: "onboardingDone")
     }
 
