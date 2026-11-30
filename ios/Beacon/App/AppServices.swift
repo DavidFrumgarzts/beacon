@@ -18,6 +18,7 @@ final class AppServices: ObservableObject {
     let city = CityService()
     let incident: IncidentEngine
     let family = FamilyServices()     // "How is she?" answers, saved updates and automatic alerts (Features/Family)
+    let activities = LiveActivities() // the SOS on the Lock Screen and in the Dynamic Island
 
     private var watchHelp: AnyCancellable?
 
@@ -43,6 +44,7 @@ final class AppServices: ObservableObject {
         // A new country or new places: an open SOS gets the right number and place at once.
         watchHelp = city.$city.combineLatest(city.$places).dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.incident.onHelpChanged() }
+        if !Self.isRunningTests { activities.start(self) }
         incident.canSendText = { MFMessageComposeViewController.canSendText() }
         incident.dial = { number in Self.dial(number) }
         UIDevice.current.isBatteryMonitoringEnabled = true
