@@ -121,13 +121,28 @@ enum Booking {
     }
 }
 
-// Is the hotel inside one of the saved areas to avoid? Areas are only known for the city of the saved pack,
-// so a hotel far from it gets "none saved" rather than a false "all clear".
+// Is the hotel inside one of the saved areas to avoid: the pack's, or the ones researched for the city she is in
+// (never police data)? A hotel far from both gets "none saved" rather than a false "all clear".
 enum HotelArea {
     enum Result: Equatable {
         case inside(SafetyZone)       // an Avoid or Careful zone, at any hour (she sleeps there)
-        case outside(city: String)    // checked against the pack's areas
+        case outside(city: String)    // checked against that city's areas
         case noAreas                  // no areas saved near the hotel
+    }
+
+    static func check(_ at: GeoPoint, pack: SafetyPack, researched: [AvoidArea], city: String) -> Result {
+        let fromPack = check(at, pack: pack)
+        if case .inside = fromPack { return fromPack }
+        // One zone per ring, in the pack's shape, so both are checked the same way.
+        var here = pack
+        here.city = city
+        here.zones = researched.filter { !$0.isPolice }.flatMap { area in
+            area.rings.map { SafetyZone(name: area.name, level: .avoid, polygon: $0, riskyFromHour: area.fromHour, riskyToHour: area.toHour,
+                                        reasons: area.why.isEmpty ? [] : [area.why.hasSuffix(".") ? String(area.why.dropLast()) : area.why]) }
+        }
+        let fromCity = check(at, pack: here)
+        if case .inside = fromCity { return fromCity }
+        return fromPack == .noAreas ? fromCity : fromPack
     }
 
     static func check(_ at: GeoPoint, pack: SafetyPack) -> Result {

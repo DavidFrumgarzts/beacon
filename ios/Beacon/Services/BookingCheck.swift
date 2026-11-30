@@ -14,6 +14,7 @@ struct BookingCheck: Codable, Equatable, Sendable {
     var aiSource: String?         // "on_device", "in_cloud", nil = plain reading
     var sample: Bool
     var savedAt: Double
+    var exact: Bool? = nil        // the map found its street address, not just its town
 
     var hotelPoint: GeoPoint { GeoPoint(lat: at[0], lng: at[1]) }
     var ranOnDevice: Bool? { aiSource.map { $0 == "on_device" } }
@@ -42,6 +43,29 @@ enum BookingStore {
     static func save(_ check: BookingCheck) {
         if let data = try? JSONEncoder().encode(check) { UserDefaults.standard.set(data, forKey: key) }
     }
+
+    // There is one saved hotel, CityService.hotel (Safe walk goes back to it). A booking sets it, but only when
+    // its street was found: a pin in the middle of the town is not a place to walk back to at night.
+    static func hotel(for check: BookingCheck) -> CityService.Place? {
+        guard !check.sample, check.exact == true else { return nil }
+        return CityService.Place(name: check.booking.hotel, lat: check.at[0], lng: check.at[1], detail: "Your hotel")
+    }
+
+    // She picked her hotel on the map herself. A booking found only by its town gets that exact place; a booking
+    // for another place is no longer her hotel (nil).
+    static func afterPicking(_ place: CityService.Place, _ check: BookingCheck) -> BookingCheck? {
+        if check.hotelPoint.meters(to: place.point) < 50 { return check }
+        guard check.exact != true, check.hotelPoint.meters(to: place.point) < 30_000 else { return nil }
+        var moved = check
+        moved.at = [place.lat, place.lng]
+        moved.exact = true
+        return moved
+    }
+
+    static func hotelPicked(_ place: CityService.Place) {
+        guard let check = saved else { return }
+        if let next = afterPicking(place, check) { save(next) } else { UserDefaults.standard.removeObject(forKey: key) }
+    }
 }
 
 // Booking text (pasted, shared in, or the sample) -> the hotel on the map, hospitals around it, the drive to the
@@ -61,7 +85,7 @@ enum BookingFlow {
         }
         onStage(1, booking.hotel)
         var found = await geocode(booking.place)
-        if found == nil { found = await geocode(booking.cityLine) }
+        if found == nil { found = await geocode(booking.cityLine).map { ($0.0, $0.1, false) } }
         guard let place = found else { return .failure(.notFound) }
         onStage(2, nil)
         let hospitals = await hospitalsAround(place.0)
@@ -70,20 +94,18 @@ enum BookingFlow {
         let warning = Booking.hospitalWarning(nearest: drive.map { ($0.name, $0.minutes) }, failed: hospitals == nil, found: hospitals?.count ?? 0)
         let result = BookingCheck(booking: booking, at: [place.0.latitude, place.0.longitude], countryCode: place.1, hospitalCount: hospitals?.count,
                                   nearest: drive, warning: warning, aiSource: ai.map { $0.ranOnDevice ? "on_device" : "in_cloud" }, sample: sample,
-                                  savedAt: Date().timeIntervalSince1970 * 1000)
-        if !sample { BookingStore.save(result) }
+                                  savedAt: Date().timeIntervalSince1970 * 1000, exact: place.2)
+        if !sample {
+            BookingStore.save(result)
+            AppServices.shared.city.hotel = BookingStore.hotel(for: result)
+        }
         return .success(result)
     }
 
-    private static func geocode(_ query: String) async -> (CLLocationCoordinate2D, String)? {
+    // Where it is, its two-letter country, and whether a street or a named place was found (not just the town).
+    private static func geocode(_ query: String) async -> (CLLocationCoordinate2D, String, Bool)? {
         guard !query.isEmpty, let mark = try? await CLGeocoder().geocodeAddressString(query).first, let loc = mark.location else { return nil }
-        return (loc.coordinate, (mark.isoCountryCode ?? "").lowercased())
-    }
-
-    // The two-letter country the phone is in, for the emergency numbers ("" when not known).
-    static func country(at point: GeoPoint) async -> String {
-        let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: point.lat, longitude: point.lng)).first
-        return (mark?.isoCountryCode ?? "").lowercased()
+        return (loc.coordinate, (mark.isoCountryCode ?? "").lowercased(), mark.thoroughfare != nil || !(mark.areasOfInterest ?? []).isEmpty)
     }
 
     private struct Hospital { var name: String; var at: CLLocationCoordinate2D; var airM: Double }

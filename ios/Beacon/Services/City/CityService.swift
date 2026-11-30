@@ -250,6 +250,12 @@ final class CityService: ObservableObject {
         return FamilyAlertRules.WayBack(place: from, home: hotel.point, savedAt: now)
     }
 
+    // She picked her hotel on the map (the Safe walk picker).
+    func pickHotel(_ place: Place) {
+        hotel = place
+        BookingStore.hotelPicked(place)
+    }
+
     func endWalk() { walk = nil; walkProblem = nil; wayBack = nil }
 
     // MARK: storage (UserDefaults, JSON, like the web app's localStorage)

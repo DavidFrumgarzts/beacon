@@ -6,6 +6,8 @@ import SwiftUI
 struct BookingResultView: View {
     var result: BookingCheck
     var pack: SafetyPack
+    var researched: [AvoidArea]   // the areas to avoid found for `city`, the city she is in (Any city)
+    var city: String
     var phoneCountry: String
 
     @Environment(\.openURL) private var openURL
@@ -13,7 +15,7 @@ struct BookingResultView: View {
     var body: some View {
         let b = result.booking
         let w = result.warning
-        let area = HotelArea.check(result.hotelPoint, pack: pack)
+        let area = HotelArea.check(result.hotelPoint, pack: pack, researched: researched, city: city)
         let areaWords = HotelArea.words(area, hotelCity: b.city)
         let numbers = EmergencyNumbers.here(phone: phoneCountry, booking: result.countryCode)
         let numbersCountry = phoneCountry.isEmpty ? result.countryCode : phoneCountry

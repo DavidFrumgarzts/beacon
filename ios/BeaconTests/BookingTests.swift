@@ -69,6 +69,43 @@ final class BookingTests: XCTestCase {
         XCTAssertTrue(HotelArea.words(.noAreas, hotelCity: "Jaisalmer").title.contains("Jaisalmer"))
     }
 
+    func testHotelAreaAlsoUsesTheAreasResearchedForTheCity() {
+        let pack = PackStore.bundled()
+        let ring = [[41.88, -87.64], [41.88, -87.63], [41.89, -87.63], [41.89, -87.64]]
+        let area = AvoidArea(id: "a", name: "Test blocks", why: "Robberies reported.", origin: AvoidArea.reportedOnline, rings: [ring])
+        let police = AvoidArea(id: "p", name: "Busy", why: "", origin: AvoidArea.policeData, rings: [ring])
+        let inside = GeoPoint(lat: 41.885, lng: -87.635), near = GeoPoint(lat: 41.90, lng: -87.62)
+        guard case .inside(let zone) = HotelArea.check(inside, pack: pack, researched: [area], city: "Chicago") else { return XCTFail("inside a researched area") }
+        XCTAssertEqual(zone.name, "Test blocks")
+        XCTAssertEqual(HotelArea.words(.inside(zone), hotelCity: "Chicago").detail, "Test blocks. Robberies reported. Come back by taxi to the door.")
+        XCTAssertEqual(HotelArea.check(near, pack: pack, researched: [area], city: "Chicago"), .outside(city: "Chicago")) // never "for Rio"
+        XCTAssertEqual(HotelArea.check(inside, pack: pack, researched: [police], city: "Chicago"), .noAreas)
+        XCTAssertEqual(HotelArea.check(GeoPoint(lat: -22.97, lng: -43.18), pack: pack, researched: [area], city: "Chicago"), .outside(city: pack.city))
+    }
+
+    private func booking(exact: Bool?, sample: Bool = false) -> BookingCheck {
+        BookingCheck(booking: BookingFields(hotel: "Hotel", address: "", city: "Chicago", country: "", checkIn: "", checkOut: ""), at: [41.8960, -87.6220],
+                     countryCode: "us", hospitalCount: 1, nearest: nil, warning: HospitalWarning(warn: false, text: ""), aiSource: nil, sample: sample, savedAt: 1, exact: exact)
+    }
+
+    // One saved hotel: the booking's is the one Safe walk goes back to, so a stop on the way can still alert family.
+    func testTheBookingsHotelIsTheOneSafeWalkUses() throws {
+        let hotel = try XCTUnwrap(BookingStore.hotel(for: booking(exact: true)))
+        XCTAssertNotNil(CityService.wayBack(from: GeoPoint(lat: 41.8827, lng: -87.6278), to: hotel, hotel: hotel, now: 1))
+        XCTAssertNil(BookingStore.hotel(for: booking(exact: false)))                // only the town was found
+        XCTAssertNil(BookingStore.hotel(for: booking(exact: true, sample: true)))   // the sample is never saved
+    }
+
+    func testPickingAHotelNeverLeavesASecondOne() {
+        let same = CityService.Place(name: "Hotel", lat: 41.8960, lng: -87.6220)
+        let other = CityService.Place(name: "Other", lat: 41.8796, lng: -87.6237)
+        let rio = CityService.Place(name: "Rio", lat: -22.9095, lng: -43.18421)
+        XCTAssertEqual(BookingStore.afterPicking(same, booking(exact: true)), booking(exact: true))
+        XCTAssertNil(BookingStore.afterPicking(other, booking(exact: true)))
+        XCTAssertEqual(BookingStore.afterPicking(other, booking(exact: false))?.at, [other.lat, other.lng])
+        XCTAssertNil(BookingStore.afterPicking(rio, booking(exact: false)))
+    }
+
     func testARealBookingIsNeverReadInTheCloud() {
         XCTAssertEqual(AiFeatures.booking.mode, .onlyOnDevice)
         XCTAssertEqual(AiFeatures.bookingSample.mode, .preferOnDevice) // made-up text

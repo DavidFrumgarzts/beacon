@@ -12,13 +12,13 @@ struct BookingScreen: View {
 
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var city: CityService
     @State private var text = ""
     @State private var busy = false
     @State private var stage = 0
     @State private var hotel: String?
     @State private var note: String?
     @State private var result: BookingCheck?
-    @State private var phoneCountry = ""
     @State private var checked = 0     // haptic trigger
     @FocusState private var typing: Bool
 
@@ -28,7 +28,8 @@ struct BookingScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: result == nil ? BeaconSpacing.section : 12) {
                     if busy { checking }
-                    else if let result { BookingResultView(result: result, pack: packs.pack, phoneCountry: phoneCountry) }
+                    else if let result { BookingResultView(result: result, pack: packs.pack, researched: city.researched, city: city.city.name,
+                                                              phoneCountry: city.help(packs.pack, at: location.lastFix?.point).countryCode) }
                     else { entry }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,9 +44,6 @@ struct BookingScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: checked)
         .onAppear { if mode == .home, result == nil { result = BookingStore.saved } }
-        .task(id: location.lastFix?.point) {
-            if phoneCountry.isEmpty, let here = location.lastFix?.point { phoneCountry = await BookingFlow.country(at: here) }
-        }
     }
 
     @ViewBuilder private var topBar: some View {

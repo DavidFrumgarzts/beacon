@@ -62,6 +62,8 @@ struct HomeScreen: View {
             .cityOverlay(here: here, bannerShown: redZone != nil, bottomInset: sheetHeight)
         }
         .onAppear { location.start(for: "home"); hotel = HotelCardText.now() }
+        .onChange(of: city.hotel) { hotel = HotelCardText.now() }
+        .onChange(of: showBooking) { hotel = HotelCardText.now() }
         .navigationDestination(isPresented: $showBooking) { BookingScreen(onBack: { showBooking = false }) }
         .onDisappear { location.stop(for: "home") }
         // Walking toward a red zone? Buzz once (ApproachDetector decides when) and the banner shows.
