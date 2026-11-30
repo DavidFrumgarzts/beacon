@@ -13,7 +13,8 @@ import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } fr
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
 import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
-import { researchedAreas, areaState } from "./areasearch.js";
+import { researchedAreas, researchAreas, findCity, areaState } from "./areasearch.js";
+import { cityAsked } from "../../js/arearesearch.js";
 import { areaLines } from "../../js/areas.js";
 import { holdButton } from "./holdbutton.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
@@ -137,7 +138,9 @@ function setup() {
 
 // ---------- Home: the map, Ask Beacon, the nearest place to get help, Scan, SOS ----------
 let map = null;
-function home(highlight = null, way = null) {
+// look: another city she asked Ask Beacon to show ({ name, country, at }): the map opens there with its areas
+// to avoid, for checking a place before she books a hotel in it.
+function home(highlight = null, way = null, look = null) {
   const shown = here.places.find((p) => p.name === highlight) || null;
   const card = shown && where() ? { ...shown, meters: meters(where(), shown) } : helpPlace();
   app.innerHTML = `
@@ -147,6 +150,7 @@ function home(highlight = null, way = null) {
     <div class="sheet"><div class="grab"></div>${city.name ? `<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span><span class="small">${esc(`${city.name}${city.country ? `, ${city.country}` : ""}`)}</span></div>` : '<div class="side-head"><span class="brand"><img class="logo" src="/icons/mark.svg" alt="">Beacon</span></div>'}
       <button class="askbar" id="ask"><span>Ask Beacon anything</span><i class="sq">${icon.arrow}</i></button>
       <div class="chips">${[savedTrip() ? (savedTrip().homeIsHotel ? "Way back to my hotel" : "Way back to where I started") : "I'm going out tonight", "Where can I get help?", "I think I'm being followed"].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join("")}</div>
+      ${look ? `<div class="card"><div class="grow"><div class="label">${esc(look.name)}: ${lookAreas(look).length || "no"} ${lookAreas(look).length === 1 ? "area" : "areas"} to avoid at night</div><p class="small">${lookAreas(look).length ? "Tap a red area to see why and where it comes from." : "None named in travel advice or reports. That doesn't mean everywhere is safe."}</p></div><button class="link small" id="unlook">Back to you</button></div>` : ""}
       ${way?.drive ? `<div class="card route-card"><div class="label">Drive to ${esc(way.drive.name)}</div><p class="small">${esc(driveText(way.drive))} · saved for no signal · route © OpenStreetMap contributors</p></div>` : ""}
       ${way && !way.drive ? `<div class="card route-card"><div class="label">Back to ${homeName()}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p><p class="small">Saved for no signal · route © OpenStreetMap contributors</p>` : ""}</div>` : ""}
       ${card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></button>`
@@ -156,8 +160,9 @@ function home(highlight = null, way = null) {
       <button class="btn red hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself."><span>Hold for SOS</span></button>
       <div class="foot small"><span>Goes to ${esc(joinNames(store.contacts.map((c) => c.name)))}</span><button class="link small" id="edit">Edit</button></div>
     </div>`;
-  drawMap(shown, way);
-  $("#avoid").onclick = () => { avoiding = avoiding ? null : []; home(highlight, way); };
+  drawMap(shown, way, look);
+  $("#unlook")?.addEventListener("click", () => home());
+  $("#avoid").onclick = () => { avoiding = avoiding ? null : []; home(highlight, way, look); };
   $("#ask").onclick = () => ask("");
   app.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => ask(b.dataset.q)));
   $("#place")?.addEventListener("click", () => home(card.name));
@@ -189,7 +194,9 @@ function openScan() {
 
 // The street map (OpenStreetMap through Leaflet): you as a green dot, places to get help, and a yellow ring
 // that blinks around a recommended place (`shown`) and then stays until you tap the map.
-function drawMap(shown, way = null) {
+// The areas of a city she is only looking at: the ones within 20 km of it (a name the map search put elsewhere stays out).
+const lookAreas = (look) => areasAllNight(look.name).filter((a) => meters({ lat: look.at[0], lng: look.at[1] }, { lat: a.ring[0][0], lng: a.ring[0][1] }) < 20000);
+function drawMap(shown, way = null, look = null) {
   if (!window.L) { $("#map").innerHTML = '<p class="small" style="padding:16px">The map needs a connection. Everything else works offline.</p>'; return; }
   map?.remove();
   const at = where();
@@ -231,6 +238,11 @@ function drawMap(shown, way = null) {
   drawExtras(map, { way, home: hotel, places: here.places, at: here.at });
   zoneWay = way; redrawZones();
   if (way?.route) map.fitBounds(L.latLngBounds(way.route.path).pad(0.15));
+  if (look) {
+    const areas = lookAreas(look), box = L.latLngBounds(areas.flatMap((a) => a.ring));
+    drawAreas(map, areas);
+    if (box.isValid()) map.fitBounds(box.pad(0.25), { maxZoom: 14 }); else map.setView(look.at, 12);
+  }
   if (avoiding) map.on("click", (e) => {
     avoiding.push([e.latlng.lat, e.latlng.lng]);
     if (avoiding.length < 4) { $("#avoid").textContent = `Tap corner ${avoiding.length + 1} of 4`; L.circleMarker(e.latlng, { radius: 4, color: "#E5484D" }).addTo(map); return; }
@@ -390,7 +402,7 @@ function ask(question) {
     panel().innerHTML = `<div class="screen" style="gap:0;padding-top:12px">
       <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button><h2>Ask Beacon</h2></div>
       <div class="bubbles" id="bubbles">
-        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
+        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
         ${thinking ? '<div class="bubble beacon">…</div>' : ""}
         ${chat.length || thinking ? "" : `<div class="stack center">${["Where can I get help?", "Is a ticket seller in Battery Park legit?", "What's the emergency number?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
       </div>
@@ -402,6 +414,7 @@ function ask(question) {
     // On desktop the map is beside the chat: ring the place there and stay in the chat.
     app.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => { const p = here.places.find((x) => x.name === b.dataset.place); if (p && $(":scope > .side") && $("#map")) drawMap(p); else home(b.dataset.place); }));
     app.querySelectorAll("[data-drive]").forEach((b) => (b.onclick = () => { const d = driveHere(); if (!d) return; home(null, { route: { path: d.line, steps: [], metres: Math.round(d.km * 1000), minutes: d.minutes }, drive: d }); }));
+    app.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => home(null, null, chat[+b.dataset.look].look)));
     app.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => home(null, where() ? wayBack([where().lat, where().lng]) : null)));
     const bubbles = $("#bubbles"); bubbles.scrollTop = bubbles.scrollHeight;
   };
@@ -432,6 +445,16 @@ function ask(question) {
       chat.pop();
       if (trip.error) return said(trip.error === "streets" ? "The map servers are busy. Try again in a minute; nothing was saved yet." : "I couldn't save a walking route for that trip. Try a place nearer by.");
       return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
+    }
+    // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
+    const named = navigator.onLine ? cityAsked(text) : null, other = named && (await findCity(named));
+    if (other && other.name.toLowerCase() !== (city.name || "").toLowerCase()) {
+      chat.push({ you: false, text: `Looking up areas to avoid in ${other.name}. The first time for a city, this can take a minute…` }); draw();
+      await researchAreas(other.name, other.country);
+      chat.pop();
+      const areas = lookAreas(other);
+      return said(areas.length ? `${areas.length} ${areas.length === 1 ? "area" : "areas"} to avoid at night in ${other.name}, ${other.country}: ${areas.slice(0, 6).map((a) => a.name).join("; ")}${areas.length > 6 ? "; and more" : ""}. From travel advice and local reports; open the map to see where they are.`
+        : `I found no areas to avoid named for ${other.name}, ${other.country} in travel advice or reports. That doesn't mean everywhere there is safe: ask your hotel which streets to skip at night.`, { look: other });
     }
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
     const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer from the FACTS below.
