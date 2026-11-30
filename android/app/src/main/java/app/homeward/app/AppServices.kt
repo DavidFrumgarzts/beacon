@@ -74,6 +74,14 @@ object AppServices {
         return NearHelp.packFor(here, packStore.load(), here?.let { nearby.saved(it) }.orEmpty(), nearby.countryCode())
     }
 
+    // The same for an SOS, which never uses another country's number or phrases (nearhelp/NearHelp.packForSos).
+    fun packForSos(): app.homeward.features.safetypack.SafetyPack {
+        val fix = location.lastFix()
+        val fresh = fix != null && System.currentTimeMillis() - fix.takenAtMillis < SOS_FIX_FRESH_MILLIS
+        return NearHelp.packForSos(fix?.point, fresh, packStore.load(), packStore.hasRealPack(), fix?.let { nearby.saved(it.point) }.orEmpty(), nearby.countryCode())
+    }
+    private const val SOS_FIX_FRESH_MILLIS = 30 * 60_000L // older than this, she may have flown since
+
     // Texts: the real radio, unless a debug build is in "Test mode: no real SMS" (never in release).
     private val realSms by lazy { SmsSender(appContext) }
     val sms: SmsGateway get() = TestMode.smsGateway(appContext) ?: realSms

@@ -6,6 +6,9 @@ package app.homeward.features.nearhelp
 object EmergencyNumbers {
     data class Numbers(val police: String, val ambulance: String)
 
+    // The SOS's number when the country isn't known: mobile phones treat 112 as an emergency number (as on iPhone and web).
+    const val UNKNOWN = "112"
+
     private fun same(n: String) = Numbers(n, n)
     private val eu112 = listOf("at", "be", "bg", "hr", "cy", "cz", "dk", "ee", "fi", "fr", "de", "gr", "hu", "ie", "it", "lv", "lt", "lu", "mt", "nl",
         "pl", "pt", "ro", "sk", "si", "es", "se", "is", "no", "ch", "li", "ru", "ua", "tr")

@@ -72,5 +72,51 @@ class NearHelpTest {
         assertEquals("18th District Police", SafePlacePicker.pick(chicago, some.safePlaces, 1)?.place?.name)
     }
 
+    private fun sos(here: GeoPoint?, code: String, fresh: Boolean = true, saved: Boolean = true, nearby: List<SafePlace> = emptyList(), from: app.homeward.features.safetypack.SafetyPack = pack) =
+        NearHelp.packForSos(here, fresh, from, saved, nearby, code)
+
+    @Test fun sosInThePacksCityUsesThePack() {
+        assertSame(pack, sos(lapa, "br"))
+        assertSame(pack, sos(lapa, "us")) // a fresh fix in Rio beats the network (the emulator always says "us")
+        assertSame(pack, sos(lapa, "", saved = false))
+        assertSame(pack, sos(null, "br"))
+        assertSame(pack, sos(null, "")) // nothing known: the pack she saved is the best there is
+    }
+
+    @Test fun sosInANewCountryHasThatCountrysHelp() {
+        val there = sos(chicago, "us", nearby = listOf(station))
+        assertEquals("911", there.police); assertEquals("911", there.ambulance)
+        assertEquals(listOf(station), there.safePlaces); assertTrue(there.zones.isEmpty())
+        assertEquals("United States", there.country); assertEquals("United States", there.city)
+        assertEquals("", there.embassyName); assertEquals("", there.embassyPhone)
+        assertEquals(pack.localPhrases.map { it.english }, there.localPhrases.map { it.local }) // never Portuguese here
+    }
+
+    @Test fun sosJustLandedFollowsTheNetworkNotAnOldFix() {
+        val landed = sos(lapa, "fr", fresh = false, nearby = listOf(station))
+        assertEquals("112", landed.police); assertEquals("France", landed.country)
+        assertTrue(landed.safePlaces.isEmpty()) // what was found around the old fix isn't near her
+        assertEquals("999", sos(null, "gb").police)
+        assertSame(pack, sos(lapa, "", fresh = false)) // no network to say she left
+    }
+
+    @Test fun sosWithNoKnownCountryCalls112() {
+        for (code in listOf("", "zz")) {
+            val unknown = sos(chicago, code)
+            assertEquals("112", unknown.police); assertEquals("112", unknown.ambulance); assertEquals("an unknown country", unknown.city)
+            assertTrue(unknown.localPhrases.all { it.local == it.english })
+        }
+        assertEquals("112", sos(null, "", saved = false).police) // the built-in Rio pack says nothing about where she is
+    }
+
+    @Test fun sosInAnotherCityOfThePacksCountryKeepsItsPhrases() {
+        val saoPaulo = sos(GeoPoint(-23.5505, -46.6333), "br")
+        assertEquals("190", saoPaulo.police); assertEquals("192", saoPaulo.ambulance)
+        assertEquals(pack.localPhrases, saoPaulo.localPhrases); assertEquals("Brazil", saoPaulo.country)
+        assertTrue(saoPaulo.safePlaces.isEmpty())
+        // Kenya isn't in the table, but the pack is for Kenya: its own number, not 112.
+        assertEquals("999", sos(GeoPoint(-1.29, 36.82), "ke", from = pack.copy(country = "Kenya", police = "999")).police)
+    }
+
     @Test fun thePlainLine() = assertEquals("No saved places near you yet.", NearHelp.NONE)
 }

@@ -19,7 +19,7 @@ class AndroidIncidentDeps(private val context: Context) : IncidentDeps {
     override fun now() = System.currentTimeMillis()
     override fun hour() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     override fun timeText(millis: Long): String = SimpleDateFormat("h:mm a", Locale.US).format(Date(millis))
-    override fun pack() = AppServices.packStore.load()
+    override fun pack() = AppServices.packForSos() // the right numbers, places and phrases for where she is
     override fun profile() = AppServices.profile.load()
     override fun lastFix(): LocationFix? = AppServices.location.lastFix()
     override fun online() = AppServices.network.hasInternet()
