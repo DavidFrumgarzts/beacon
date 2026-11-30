@@ -8,7 +8,7 @@ struct StepLayout<Content: View>: View {
     var button: String
     var buttonEnabled: Bool = true
     var onBack: (() -> Void)? = nil
-    var header: AnyView? = nil          // shown above the title (the picture on Welcome)
+    var header: AnyView? = nil          // shown above the title
     var onButton: () -> Void
     @ViewBuilder var content: () -> Content
 

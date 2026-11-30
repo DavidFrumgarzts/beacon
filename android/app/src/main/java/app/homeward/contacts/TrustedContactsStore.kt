@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
 class TrustedContactsStore(context: Context) {
     private val prefs = context.getSharedPreferences("trusted_contacts", Context.MODE_PRIVATE)
 
-    // Empty until the user adds people (onboarding step 2 makes sure there's at least one).
+    // Empty until the user adds people (onboarding makes sure there's at least one).
     fun all(): List<TrustedContact> =
         prefs.getString(KEY, null)?.let { Json.decodeFromString<List<TrustedContact>>(it) } ?: emptyList()
 

@@ -16,7 +16,7 @@ import app.homeward.design.components.WhiteCard
 import app.homeward.features.contacts.ContactsEditor
 import app.homeward.features.contacts.ProfileEditor
 
-// Setup step 2 (Figma "04 Who gets your SOS"): add at least one person. "Continue" stays off until there's one.
+// Setup step 1 (Figma "04 Who gets your SOS"): add at least one person. "Continue" stays off until there's one.
 @Composable
 fun ContactsStep(onNext: () -> Unit) {
     var count by remember { mutableIntStateOf(0) }

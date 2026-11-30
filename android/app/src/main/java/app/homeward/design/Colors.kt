@@ -22,14 +22,12 @@ object HomewardColors {
     val AmberTint = Color(0xFFFFEBDA)    // warm accent icon tiles
     val Blue = Color(0xFF2F6BFF)         // your location dot
 
-    // Night colors: only for the Rio story at the start of onboarding.
-    val Night = Color(0xFF0A1630)
-    val NightCard = Color(0xFF13244A)
-    val NightLine = Color(0xFF22396B)
-    val NightRoad = Color(0xFF2C4A85)
-    val OnNight = Color(0xFFEAF0FF)
-    val OnNightMuted = Color(0xFF93A3C7)
-    val Sky = Color(0xFF7FB2FF)          // the safe route on the night map
+    // Intro shapes (features/onboarding/IntroStep): the flat shapes behind each picture, one step deeper than
+    // the screen's tint (PrimaryTint, AmberTint, GreenTint, RedTint). The red pair is ONLY on the SOS screen.
+    val PrimaryShape = Color(0xFFC9D8FF)
+    val AmberShape = Color(0xFFFFD5AE)
+    val GreenShape = Color(0xFFBFE6D2)
+    val RedShape = Color(0xFFF9C6C6)
 
     // Illustrated map colors (features/lapamap): a light grey city map with white streets.
     val MapPaper = Color(0xFFE9EBEE)     // the ground between streets

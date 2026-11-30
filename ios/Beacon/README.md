@@ -14,4 +14,4 @@ The iPhone app. One folder per layer; every folder has its own README listing it
 `Info.plist` only registers the two fonts; everything else (name, usage strings) is in the target's build settings.
 `GoogleService-Info.plist` is the Firebase config: download it from the console, keep it here, never commit it.
 `BeaconAI-Info.plist` is the same for the AI project (no billing, used only for the hybrid model's cloud side): keep it here, never commit it.
-`Assets.xcassets` holds the app icon and copies of the map pictures (`sh ios/scripts/sync-landmarks.sh` refreshes them).
+`Assets.xcassets` holds the app icon and copies of the map pictures (`sh ios/scripts/sync-landmarks.sh` refreshes them) and of the intro's picture layers (`sh ios/scripts/sync-intro.sh`).

@@ -8,5 +8,6 @@ Unit tests for the pure logic. They run inside the app on the simulator and read
 - `SosWordingTests.swift`: the SOS writer always returns a sentence; the "sent" screen never overclaims.
 - `IncidentViewTests.swift`: what the SOS screens are given; the saved incident has the shared schema's fields.
 - `ScamCheckTests.swift`: the scam check's prompt, reading the model's pick, the no-AI word match, photo shrinking.
+- `IntroPagesTests.swift`: the picture intro: four screens in the website's order and words, red only on SOS, layers and speeds, what each screen asks for, and the pictures match `docs/design/onboarding-figures/layers/`.
 - `AssetsInSyncTests.swift`: the map pictures match `docs/design/landmarks/`.
 - `AreaLookupTests.swift`: another city's areas to avoid: which city a question names (the website's cases), small shapes, the 20 km rule, reading the server's answer, the wording.

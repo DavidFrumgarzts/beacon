@@ -60,9 +60,9 @@ final class SmallLogicTests: XCTestCase {
     }
 
     func testSetupOrderAndTheContactRule() {
-        XCTAssertEqual(OnboardingSteps.next(.story), .welcome)
-        XCTAssertNil(OnboardingSteps.next(.getReady)); XCTAssertNil(OnboardingSteps.previous(.story))
-        XCTAssertEqual(OnboardingSteps.progressIndex(.welcome), 0)
+        XCTAssertEqual(OnboardingSteps.next(.intro), .contacts)
+        XCTAssertNil(OnboardingSteps.next(.getReady)); XCTAssertNil(OnboardingSteps.previous(.intro))
+        XCTAssertEqual(OnboardingSteps.progressIndex(.contacts), 0)
         XCTAssertEqual(OnboardingSteps.progressIndex(.getReady), OnboardingSteps.setupSteps - 1)
         XCTAssertFalse(OnboardingSteps.canContinue(.contacts, contactCount: 0)); XCTAssertTrue(OnboardingSteps.canContinue(.contacts, contactCount: 1))
     }
