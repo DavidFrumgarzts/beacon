@@ -18,3 +18,6 @@ struct IconTile: View {
             .accessibilityHidden(true)
     }
 }
+
+// David's Android name for it, so code reads the same on both platforms.
+typealias IconCircle = IconTile

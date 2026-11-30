@@ -2,6 +2,7 @@ import SwiftUI
 
 // Corner radii and spacing, the same numbers David uses in the Android app (design/components and the
 // screens on main) and in the Figma file "Beacon v2". Colors are in Colors.swift, text in Type.swift.
+// The widgets use this file too, so keep it free of app-only types.
 // Use these instead of typing numbers into a screen, so every screen keeps the same look.
 enum BeaconRadius {
     static let card: CGFloat = 22        // WhiteCard, the Ask box, the red-zone banner
@@ -38,7 +39,3 @@ extension TextLook {
     // The "DONE" / "64%" tags on the Get ready step (Figma shows them in a monospaced face).
     static let status = TextLook(face: .mono, size: 13, weight: 700, scale: .footnote, color: BeaconColors.green, tracking: 0.6)
 }
-
-// David's Android names for the same components, so code reads the same on both platforms.
-typealias IconCircle = IconTile
-typealias ProgressDots = ProgressBars

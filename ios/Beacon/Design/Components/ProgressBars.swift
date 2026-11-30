@@ -15,3 +15,6 @@ struct ProgressBars: View {
         .accessibilityLabel("Step \(current + 1) of \(total)")
     }
 }
+
+// David's Android name for it, so code reads the same on both platforms.
+typealias ProgressDots = ProgressBars

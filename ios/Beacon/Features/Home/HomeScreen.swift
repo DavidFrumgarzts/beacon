@@ -8,6 +8,7 @@ struct HomeScreen: View {
     var onEditContacts: () -> Void
     var onFamily: (() -> Void)? = nil
     var onOpen: (Route) -> Void = { _ in }
+    var visit: DeepLinkInbox.Visit? = nil   // a beacon:// link, a widget or a shortcut brought her here
 
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var packs: PackStore
@@ -64,7 +65,7 @@ struct HomeScreen: View {
                           onEditContacts: onEditContacts, onFamily: onFamily,
                           onOpen: onOpen,
                           hotel: hotel, onHotel: { showBooking = true },
-                          maxHeight: geo.size.height * 0.68, walking: city.walk != nil)
+                          maxHeight: geo.size.height * 0.68, walking: city.walk != nil, visit: visit)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { sheetHeight = $0 })
             }
             .cityOverlay(here: here, bannerShown: redZone != nil || looking.look != nil, bottomInset: sheetHeight)
@@ -74,6 +75,12 @@ struct HomeScreen: View {
         .onChange(of: showBooking) { hotel = HotelCardText.now() }
         .navigationDestination(isPresented: $showBooking) { BookingScreen(onBack: { showBooking = false }) }
         .onDisappear { location.stop(for: "home") }
+        // Close whatever covers Home, so "Hold for SOS" is in view.
+        .onChange(of: visit, initial: true) {
+            guard visit != nil else { return }
+            popup = nil; checkIn = nil; showBooking = false
+            city.selected = nil; city.choosingWalk = false; city.walkProblem = nil
+        }
         // Walking toward a red zone? Buzz once (ApproachDetector decides when) and the banner shows.
         .onChange(of: location.lastFix) {
             guard let fix = location.lastFix else { return }
