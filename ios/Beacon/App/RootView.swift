@@ -18,12 +18,14 @@ extension DeepLink {
 }
 
 // Decides what is on screen: setup on first launch, then Home (the map). The SOS screens cover
-// everything whenever an SOS is active, however it was started.
+// everything when an SOS starts, however it was started. From the SOS screen she can open the map (and the walk
+// to a place to get help); the SOS stays on, and Home's red "SOS on" bar brings the screen back.
 struct RootView: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var incident: IncidentEngine
     @ObservedObject private var inbox = DeepLinkInbox.shared
     @State private var path: [Route] = []
+    @State private var showSos = false   // the SOS screens are up (follows sosOnScreen)
     @State private var pointAt: DeepLinkInbox.Visit?   // Home closes its sheets and points at the button the link is about
 
     var body: some View {
@@ -47,6 +49,11 @@ struct RootView: View {
         pointAt = visit
     }
 
+    // Up while an SOS is on or has just ended, unless she opened the map from it.
+    private var sosOnScreen: Bool {
+        incident.view.phase == .resolved || (incident.view.phase == .sosActive && !incident.onMap)
+    }
+
     private var main: some View {
         NavigationStack(path: $path) {
             HomeScreen(onAsk: { path.append(.ask($0)) }, onEditContacts: { path.append(.contacts) }, onFamily: { path.append(.family) }, onOpen: { path.append($0) }, visit: pointAt)
@@ -67,8 +74,10 @@ struct RootView: View {
         // Debug builds: `-openScan YES` opens the scam check straight away (screenshots, demos).
         .task { if UserDefaults.standard.bool(forKey: "openScan") && path.isEmpty { path = [.scan] } }
         #endif
-        .fullScreenCover(isPresented: .constant(incident.view.phase == .sosActive || incident.view.phase == .resolved)) {
+        .fullScreenCover(isPresented: $showSos) {
             SosFlow()
         }
+        .onChange(of: sosOnScreen, initial: true) { showSos = sosOnScreen }
+        .onChange(of: incident.view.phase) { if incident.view.phase != .sosActive { incident.onMap = false } }
     }
 }

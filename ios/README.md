@@ -87,7 +87,7 @@ To test hybrid AI with your own Firebase project, follow the [iPhone steps in th
 **Safe demo.** A debug build on a phone starts in test mode, so it can't text your family or call the police by accident:
 - Messages never opens. The screen shows "Test mode: no real texts." and the text that would have gone out (SOS, I'm OK, and the "it's over" text).
 - "Police 190", "Call police" and "Call ambulance" don't dial. An alert shows "Test mode: would call 190" instead.
-- To try the real Messages sheet and dialer on purpose, add the launch argument `-realTexts YES` (Product > Scheme > Edit Scheme > Run > Arguments) and run again. Remove it to go back to test mode. Release builds have no test mode.
+- To try the real Messages sheet and dialer on purpose, add the launch argument `-realTexts YES` (Product > Scheme > Edit Scheme > Run > Arguments) and run again. The choice is remembered, so it also holds when Beacon is opened from the Home Screen; launch once with `-realTexts NO` to go back to test mode. Add `-noCalls YES` to keep texts and family alerts real but never open the dialer (for filming). Release builds have no test mode.
 - `-demoSetup YES` fills in three made-up contacts with US numbers +1 202-555-0101, -0102 and -0103. The 555-0100 to 555-0199 range is reserved for fiction, so these numbers belong to no one.
 - Firestore writes are the same in test mode: with `GoogleService-Info.plist` present, an SOS still writes the trip, incident and updates to the team's Firebase project. Without the file nothing is written.
 

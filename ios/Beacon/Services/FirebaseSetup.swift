@@ -42,6 +42,11 @@ enum FirebaseSetup {
         // Debug builds: the debug provider. Its token is printed once (below); register it in the Firebase
         // console > App Check > Apps > Beacon iOS > Manage debug tokens, in both projects. Until then every
         // cloud AI call is refused, and Beacon answers from the iPhone or its saved rules instead.
+        // A token given for this launch (the FIRAAppCheckDebugToken environment variable) is kept on the phone, where
+        // the SDK keeps its own, so Beacon still reaches Firebase when it is opened from the Home Screen.
+        if let given = ProcessInfo.processInfo.environment["FIRAAppCheckDebugToken"], !given.isEmpty {
+            UserDefaults.standard.set(given, forKey: "GACAppCheckDebugToken")
+        }
         AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
         #else
         // Release builds: App Attest (needs the app registered for App Attest in the console).

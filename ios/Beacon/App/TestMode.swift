@@ -10,7 +10,9 @@ import Foundation
 //   Debug build, real iPhone    -> on by default, so installing a debug build on a personal phone
 //                                  can't text family or call 190 by accident. To test the real
 //                                  Messages sheet and dialer on purpose, launch with `-realTexts YES`
-//                                  (Xcode: Product > Scheme > Edit Scheme > Run > Arguments).
+//                                  (Xcode: Product > Scheme > Edit Scheme > Run > Arguments). The choice is
+//                                  remembered, so it still holds when Beacon is opened from the Home Screen;
+//                                  `-realTexts NO` turns test mode back on.
 enum TestMode {
     static let isOn: Bool = {
         #if DEBUG
@@ -19,6 +21,16 @@ enum TestMode {
         #else
         return !UserDefaults.standard.bool(forKey: "realTexts")
         #endif
+        #else
+        return false
+        #endif
+    }()
+
+    // Debug builds only, for filming on a real iPhone: `-noCalls YES` keeps texts and family alerts real but never
+    // opens the dialer, so nobody calls the police by accident. The call buttons then do nothing.
+    static let noCalls: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "noCalls")
         #else
         return false
         #endif

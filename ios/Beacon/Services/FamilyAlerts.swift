@@ -82,7 +82,8 @@ final class FamilyAlerts: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         queue = read(Keys.queue) ?? []
-        log = read(Keys.log) ?? []
+        // Entries from an earlier test-mode run aren't shown once test mode is off.
+        log = (read(Keys.log) ?? []).filter { TestMode.isOn || !$0.status.hasPrefix("Test mode") }
     }
 
     func start() {

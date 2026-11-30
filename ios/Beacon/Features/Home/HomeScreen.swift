@@ -59,6 +59,19 @@ struct HomeScreen: View {
 
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 8) {
+                        // She opened the map during an SOS: it is still on, and this brings its screen back.
+                        if incident.view.phase == .sosActive {
+                            Button { incident.onMap = false } label: {
+                                HStack(spacing: 10) {
+                                    Text("SOS on").style(.label, color: .white)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold))
+                                }
+                                .foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 48)
+                                .pictureBox(BeaconRadius.card, fill: BeaconColors.red)
+                            }
+                            .buttonStyle(.plain).accessibilityHint("Opens your SOS")
+                        }
                         HomeAskBar { onAsk("") }
                         if here == nil { HomeLocationHint(denied: location.status == .denied || location.status == .restricted) }
                         if let redZone, let here {
@@ -80,7 +93,7 @@ struct HomeScreen: View {
                                 onTab: { tab in withAnimation(.easeOut(duration: 0.15)) { drawer = HomeDrawer.afterTap(tab, open: drawer) } },
                                 onPeople: onFamily,
                                 onScan: { onOpen(.scan) },
-                                onSos: { incident.startSos(method: .sosButton) })
+                                onSos: { if incident.view.phase == .sosActive { incident.onMap = false } else { incident.startSos(method: .sosButton) } })
                     }
                     .padding(.horizontal, 16).padding(.bottom, bottomGap)
                     // The map makes room for the bar and for the card about what it shows, not for Help or More:
