@@ -356,3 +356,8 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .chatlogo.thinking { animation: logo-think 1s ease-in-out infinite; }
 @keyframes logo-think { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .chatlogo.thinking { animation: none; } }
+/* Hotel check: the same arrival picture as "Where are you staying?", on its blue tint. */
+.hotel-art { background: #E7EEFF; padding: 18px 12px 0; display: grid; place-items: end center; }
+.hotel-art img { width: 100%; max-width: 380px; height: auto; display: block; }
+@media (min-width: 900px) { .onb > .hotel-art { position: absolute; left: calc(50% - (var(--art) + var(--gap) + var(--col)) / 2); top: max(110px, calc(50% - var(--art) / 2)); width: var(--art); height: var(--art); border-radius: 28px; box-sizing: border-box; place-items: center; }
+  .onb:has(> .hotel-art) > :not(.hotel-art) { margin-left: calc(50% + (var(--art) + var(--gap) - var(--col)) / 2); margin-right: 0; } }

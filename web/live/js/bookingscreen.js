@@ -24,7 +24,7 @@ export function bookingScreen(app, { back, backIcon, skip = null, start = null }
   const tile = (warn) => `<div class="tile" style="background:${warn ? "var(--amber-tint)" : "var(--green-tint)"};color:${warn ? "var(--amber)" : "var(--green)"};width:36px;height:36px;border-radius:12px">${warn ? "!" : "✓"}</div>`;
 
   const body = {
-    busy: () => `<img class="onb-img" src="img/onb-booking.png" alt="">
+    busy: () => `<div class="hotel-art"><img src="img/intro/5-stay.webp" alt=""></div>
       <div class="onb-pad stack"><h1>${s.typed ? "Checking your address" : "Checking your booking"}</h1>
         <ol class="onb-steps" aria-live="polite">${STAGES.map((t, i) => s.typed && i === 0 ? "" : s.typed && i === 1 ? `<li class="${i < s.stage ? "done" : i === s.stage ? "now" : ""}"><i></i>Finding your address on the map</li>` : `<li class="${i < s.stage ? "done" : i === s.stage ? "now" : ""}"><i></i>${i === 1 && s.hotel ? `Finding ${esc(s.hotel)} on the map` : t}</li>`).join("")}</ol>
         ${skip ? '<div class="grow"></div><button class="btn quiet" id="later">Keep going</button>' : ""}</div>`,
@@ -36,7 +36,7 @@ export function bookingScreen(app, { back, backIcon, skip = null, start = null }
         ${r.sample ? '<p class="small">This was the sample, so nothing was saved.</p>' : ""}
         <div class="grow"></div><button class="btn" id="done">${skip ? "Next" : "Done"}</button><button class="btn quiet" id="again">Check another booking</button></div>`;
     },
-    idle: () => `<img class="onb-img" src="img/onb-booking.png" alt="Map: the hotel, police and embassy inside a 30-minute drive, and no hospital">
+    idle: () => `<div class="hotel-art"><img src="img/intro/5-stay.webp" alt="The traveler arrives with a suitcase at a small hotel."></div>
       <div class="onb-pad stack"><h2>${skip ? "Traveling somewhere new?" : "Is there a hospital near your hotel?"}</h2>
         <div class="grow"></div>
         <button class="btn" id="${s.gmail ? "gmail" : "sample"}">${s.gmail ? "Let Beacon find my bookings" : "Try a sample booking"}</button>
