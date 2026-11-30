@@ -282,3 +282,26 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .ready-mark.done::after { content: "✓"; }
 @media (prefers-reduced-motion: reduce) { .intro-text.ask, .stay-choices.ask, .intro.people.cheer .intro-layer, .ready-mark { animation: none; } }
 
+
+/* ---------- The picture look for boxes and buttons (Figma "Boxes and buttons") ----------
+   Drawn like the onboarding pictures: a 2 px dark outline and flat color. Anything she can press stands on a
+   3 px solid step and sinks onto it when pressed. No blur, no gradients. */
+:root { --ol: 2px solid var(--ink); --step: 0 3px 0 var(--ink); }
+.card, .field, .askbar, .ready-rows, .outline, .bubble, .chip, .sheet .two > *, .intro-left.boxed { border: var(--ol); }
+.field, .stay-choices .card, .ready-rows { background: var(--surface); }
+@media (min-width: 900px) { .field { border: var(--ol); } }
+.msgcard { border: 2px solid var(--blue); }
+.chip { background: var(--surface); border-color: var(--ink); }
+.chip.on { background: var(--blue); color: #fff; }
+.btn, .intro-next, .askbar .sq, button.card, .sheet .two > *, .chip { box-shadow: var(--step); }
+.btn, .intro-next { border: var(--ol); }
+.btn, .sheet .two > *, button.card, .askbar { margin-bottom: 3px; } /* room for the step */
+.btn:active, .intro-next:active, button.card:active, .sheet .two > *:active, .chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:disabled { box-shadow: none; transform: none; }
+.askbar { box-shadow: var(--step); }
+.askbar .sq { box-shadow: none; border: var(--ol); }
+.switch { border: var(--ol); }
+.switch::before { left: 0; top: 0; border: var(--ol); box-sizing: border-box; }
+.ready-row + .ready-row { border-top: 2px solid var(--ink); }
+.rows > * + * { border-top: 2px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .btn:active, .intro-next:active, button.card:active, .sheet .two > *:active, .chip:active { transform: none; } }
