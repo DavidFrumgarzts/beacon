@@ -39,6 +39,7 @@ final class CityService: ObservableObject {
         var ranOnDevice: Bool?     // nil = no AI wrote the note
         var way = ""               // a place she typed in Ask Beacon: "2.9 km · 36 min on busy, lit streets." ("" for other walks)
         var shortest: [[Double]] = []   // the shortest way, drawn as grey dashes; only when the walk above is longer than it
+        var quick = false          // Apple's walking route, which touches no area to avoid: `way` says only that, and nothing about the streets
     }
 
     @Published private(set) var city: City
@@ -215,6 +216,7 @@ final class CityService: ObservableObject {
         guard let found = await routes(from: from, to: place, packZones: packZones, onStreets: { self.planning = "Walking around the areas to avoid…" }) else {
             walkProblem = "The map servers are busy. Try again in a minute."; return
         }
+        if let quick = found.quick { show(quick, from: from, to: place, police: found.police); return }
         let (g, fastest, areas, police) = (found.graph, found.fastest, found.areas, found.police)
         let a = [from.lat, from.lng], b = [place.lat, place.lng]
         guard let safe = found.safe, safe.path.count > 1 else {
@@ -244,21 +246,43 @@ final class CityService: ObservableObject {
         var fastest: WalkRouter.Route?
         var areas: [AvoidArea]
         var police: [AvoidArea]
+        var quick: Quick?          // set = Apple's route touches no area to avoid: show it; the graph is empty and unused
     }
 
-    // The streets around both ends, and the routes between them: around every area to avoid, and the shortest.
-    // Both ends start from the main street network (WalkRouter.onMainStreets). nil = the map servers didn't answer.
+    private struct Quick: Sendable { var path: [[Double]]; var metres: Int }
+
+    // Apple's route as the walk on the map. Its card says the distance, the time and that no area to avoid is on
+    // the way; nothing about lit streets, quiet paths or a shortest way, which only Beacon's own router knows.
+    private func show(_ quick: Quick, from: GeoPoint, to place: Place, police: [AvoidArea]) {
+        walkProblem = nil
+        walk = Walk(to: place, path: quick.path, metres: quick.metres, minutes: QuickWalk.minutes(metres: quick.metres),
+                    zoneLine: "", quietNote: "", stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
+                    way: Destination.quickWayText(metres: quick.metres), quick: true)
+        policeSaved = police
+        wayBack = Self.wayBack(from: from, to: place, hotel: hotel, now: Clock.nowMillis)
+    }
+
+    // The way between two points. Apple's walking route first (a second or two): when it touches no area to avoid
+    // it is the answer (`quick`). Only when it touches one, or Apple has no route, the slow way: every street around
+    // both ends from OpenStreetMap, and Beacon's own routes between them, around every area to avoid and the shortest.
+    // Those start from the main street network (WalkRouter.onMainStreets). nil = the map servers didn't answer.
     private func routes(from: GeoPoint, to place: Place, packZones: [SafetyZone], onStreets: () -> Void = {}) async -> Routes? {
         let a = [from.lat, from.lng], b = [place.lat, place.lng]
-        // The streets and the police data for both ends are asked for at the same time, as on the website.
-        async let streets = fetch.overpass(WalkRouter.streetsQuery(box: WalkRouter.boxFor(a, b)), timeout: 30)
+        // Apple's route and the police data for both ends are asked for at the same time.
+        async let apple = fetch.appleWalk(from: from, to: place.point)
         async let zonesHere: Void = loadZones(around: from)
         async let zonesThere: Void = loadZones(around: place.point)
         _ = await (zonesHere, zonesThere)
-        guard let ways = await streets else { return nil }
         let police = Self.zonesAround([from, place.point])
         let areas = packZones.filter { $0.level == .avoid }.map(AvoidArea.init(zone:)) + researched
         let rings = (areas + police).flatMap(\.rings)
+        if let found = await apple {
+            let path = [a] + found.path + [b]
+            if !QuickWalk.touches(path, rings: rings) {
+                return Routes(graph: WalkRouter.Graph(), areas: areas, police: police, quick: Quick(path: path, metres: found.metres))
+            }
+        }
+        guard let ways = await fetch.overpass(WalkRouter.streetsQuery(box: WalkRouter.boxFor(a, b)), timeout: 30) else { return nil }
         onStreets()
         return await Task.detached {
             let g = WalkRouter.buildGraph(ways, avoid: rings)
@@ -281,6 +305,7 @@ final class CityService: ObservableObject {
     // way beside it when that is different. Ask Beacon says what went wrong, so no alert is raised here.
     func showWay(from: GeoPoint, to place: Place, packZones: [SafetyZone]) async -> Way {
         guard let found = await routes(from: from, to: place, packZones: packZones) else { return .busy }
+        if let quick = found.quick { show(quick, from: from, to: place, police: found.police); return .shown }
         guard let safe = found.safe, safe.path.count > 1 else { return .noRoute }
         let a = [from.lat, from.lng], b = [place.lat, place.lng]
         let longer = found.fastest.map { safe.metres > $0.metres } ?? false
