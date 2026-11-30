@@ -7,28 +7,39 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 // Downloads REAL safe places (police, hospitals, pharmacies, gas stations) from OpenStreetMap
 // for the city box, while online. Verified map data instead of AI guesses. Free (ODbL, credited).
-// The public servers are slow and sometimes busy, so: long timeout, then a backup server.
+// The public servers are slow and sometimes busy, so: long timeout, and every server is asked at once.
 object OsmPlacesFetcher {
     private const val TAG = "OsmPlacesFetcher"
-    private val SERVERS = listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+    private val SERVERS = listOf("https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 
     // Blocking network call: run on Dispatchers.IO. Returns empty list if every server fails.
     fun fetch(box: OfflineArea.Box): List<SafePlace> =
         ask(OverpassQuery.safePlaces(box)) { OverpassParser.parse(it.bufferedReader().readText()) } ?: emptyList()
 
-    // Blocking: run on Dispatchers.IO. Asks each server in turn; `read` turns its answer into what the caller
-    // needs (null = not an answer). Null when every server fails. Also used for streets (walkroute/).
-    fun <T : Any> ask(query: String, read: (InputStream) -> T?): T? {
+    // Blocking: run on Dispatchers.IO. Asks every server at once and takes the first real answer, as the website
+    // does (one of the public servers is often busy or down); `read` turns an answer into what the caller needs
+    // (null = not an answer). Null when every server fails. Also used for streets (walkroute/).
+    // A round where every server is busy is common and short-lived, so it is tried once more before giving up.
+    fun <T : Any> ask(query: String, read: (InputStream) -> T?): T? =
+        askOnce(query, read) ?: run { Thread.sleep(2_000); askOnce(query, read) }
+
+    private fun <T : Any> askOnce(query: String, read: (InputStream) -> T?): T? {
         val body = "data=" + URLEncoder.encode(query, "UTF-8")
-        for (server in SERVERS) {
-            val result = runCatching { post(server, body, read) }
-            result.onFailure { Log.w(TAG, "$server failed: ${it.message}") }
-            result.getOrNull()?.let { return it }
-        }
-        return null
+        val pool = Executors.newFixedThreadPool(SERVERS.size)
+        return try {
+            pool.invokeAny(SERVERS.map { server ->
+                Callable {
+                    runCatching { post(server, body, read) }
+                        .onFailure { Log.w(TAG, "$server failed: ${it.message}") }
+                        .getOrNull() ?: throw IllegalStateException("no answer from $server")
+                }
+            })
+        } catch (e: Exception) { null } finally { pool.shutdownNow() }
     }
 
     private fun <T> post(server: String, body: String, read: (InputStream) -> T): T {
