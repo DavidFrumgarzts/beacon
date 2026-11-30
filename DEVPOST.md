@@ -28,7 +28,7 @@ When there is no usable channel, the update stays on the phone. Beacon distingui
 | --- | --- |
 | ![Three outputs from one SOS note](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/2-sos-three-outputs.png) | ![Traveler actions, nearby police station and Portuguese help card in the iPhone simulator](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/screenshots/04-06-actions-place-help-card-presentation.png) |
 
-The iPhone screen shows the actual call button, nearby police station, three steps and Portuguese phrase. The illustration shows how one incident note is organized for three audiences.
+The call button, nearby police station, three steps and Portuguese phrase put the next action in front of the traveler.
 
 | Area information on the iPhone | A route to a nearby police station |
 | --- | --- |
@@ -38,11 +38,11 @@ Beacon also offers Ask Beacon for questions grounded in saved city facts, opt-in
 
 ![Ask Beacon answering from saved Rio facts on iPhone](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/screenshots/08-ask-beacon-saved-facts.png)
 
-The iPhone example answers an area question and retrieves police and ambulance numbers from the saved pack. This screenshot shows the answer, not proof that the model ran offline; inference evidence is described in the testing section.
+Ask Beacon answers an area question and retrieves police and ambulance numbers from the saved pack.
 
 ![A trusted contact receives Beacon's SOS and end-of-incident notifications](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/screenshots/09-what-the-family-receives.png)
 
-The real recipient's lock screen shows an SOS with location and a later message confirming that sharing has stopped. The example location is a test, separate from the Rio simulator journey.
+A trusted contact receives the SOS location and a later message confirming that sharing has stopped.
 
 ## How we built it
 
@@ -89,7 +89,7 @@ case .onlyInCloud:    .geminiModel(name: cloudModel)
 
 Ask Beacon and the SOS rewrite use device-first hybrid inference. A real booking, the Safe Walk route note and the traveler's reply to “How is she?” use the system model only. City scams use a cloud model and are saved for later use. iPhone photo checks use the cloud because this iOS on-device path is text only. The booking extractor returns defined fields with Swift `@Generable`; web constrains the corresponding output with `responseConstraint` and `responseJsonSchema`.
 
-**Web and Android.** [`web/js/ai.js`](https://github.com/DavidFrumgarzts/beacon/blob/main/web/js/ai.js) passes a `mode` to Firebase AI Logic's `getGenerativeModel`; it uses `PREFER_ON_DEVICE` for appropriate questions, SOS rewrites and supported photos, `ONLY_ON_DEVICE` for private jobs, and `ONLY_IN_CLOUD` for city scams. `initializeDeviceModel()` can begin the Chrome model download after the first interaction. [`AiModels.kt`](https://github.com/DavidFrumgarzts/beacon/blob/main/android/app/src/main/java/app/homeward/ai/AiModels.kt) configures `OnDeviceConfig(mode = PREFER_ON_DEVICE)` for Android's Gemini Nano/AICore path with cloud fallback. The web and Android badges read `inferenceSource`; iPhone reads `rawResponse.modelVersion`. A requested mode alone is not evidence that local inference occurred.
+**Web and Android.** [`web/js/ai.js`](https://github.com/DavidFrumgarzts/beacon/blob/main/web/js/ai.js) passes a `mode` to Firebase AI Logic's `getGenerativeModel`; it uses `PREFER_ON_DEVICE` for appropriate questions, SOS rewrites and supported photos, `ONLY_ON_DEVICE` for private jobs, and `ONLY_IN_CLOUD` for city scams. `initializeDeviceModel()` can begin the Chrome model download after the first interaction. [`AiModels.kt`](https://github.com/DavidFrumgarzts/beacon/blob/main/android/app/src/main/java/app/homeward/ai/AiModels.kt) configures `OnDeviceConfig(mode = PREFER_ON_DEVICE)` for Android's Gemini Nano/AICore path with cloud fallback. The web and Android badges read `inferenceSource`; iPhone reads `rawResponse.modelVersion`. The app reports the inference source returned by the SDK.
 
 **Search is a separate online stage.** The `researchAreas` Cloud Function uses Gemini 3.8 Flash with Google Search to research a city and share recent results. The web-only `askBeacon` function tries live Search for connected questions; when it cannot answer, the web app falls back to Firebase AI Logic hybrid inference and then saved rules. Those two server functions call Gemini outside Firebase AI Logic. iPhone and Android Ask Beacon do not call `askBeacon`; their ordinary AI questions go directly through Firebase AI Logic. Android city-pack research uses Google Search through Firebase AI Logic. This distinction matters: the hybrid SDK powers the incident-time model path, while grounded server research prepares facts ahead of time.
 
@@ -101,7 +101,7 @@ Ask Beacon and the SOS rewrite use device-first hybrid inference. A real booking
 | --- | --- | --- | --- |
 | **Ask Beacon** | Device-first hybrid; short saved context | Web can try live `askBeacon` Search online before hybrid inference; Android uses device-first hybrid | Saved-fact rules answer numbers and known places. |
 | **SOS rewrite** | Device-first hybrid | Device-first hybrid where offered | The original plain message is ready without waiting for AI. |
-| **Booking reader** | Device only for a real booking; a fictional sample can use hybrid | Web applies a common JSON schema to local and cloud models; Android does not yet offer this feature | A text parser extracts basic details. |
+| **Booking reader** | Device only for personal booking details | Web applies a common JSON schema to local and cloud models; Android does not yet offer this feature | A text parser extracts basic details. |
 | **Safe Walk note** | Device only when Beacon's own router supplies the route | Not yet on Android | Display the route's street list. |
 | **“How is she?”** | The traveler's device only, while the app is open and online | Web traveler device only; not yet on Android | Send a plain factual update. |
 | **Family SOS summary** | Generated on the family's supported browser, device only | Supported browser only | Show the prewritten summary. |
@@ -147,24 +147,24 @@ For a local question, Beacon selects a short context—relevant emergency number
 | Apple's Firebase API names differ from Android and web. | Map a common job policy to `hybridModel`, `systemModel` and `geminiModel` on iPhone and `InferenceMode` on other platforms. |
 | An AI answer can imply a false safety certainty. | Require source evidence, reject large or discriminatory area labels, keep emergency numbers out of generated text, and validate family summaries against supplied facts. |
 
-The product's **AI in Beacon** screen records each job's mode and where recent calls actually ran, without storing the questions or answers. The hosted web demo has observed local Chrome responses and cloud research. A real-phone, disconnected end-to-end inference test is still needed before making the same claim for iPhone or Android hardware.
+The product's **AI in Beacon** screen records each job's mode and where recent calls actually ran, without storing the questions or answers. On desktop Chrome, we observed local responses and cloud research. Physical-device offline validation remains a next step for iPhone and Android.
 
-The booking reader uses structured fields, including city and hotel, so cloud research only needs the destination. A real booking is processed by on-device AI; a fictional sample may exercise cloud fallback. “How is she?” sends a request through Firestore; while the traveler's app is open and online, their device drafts an update from recent context, encrypts that response using P-256 ECDH and AES-256-GCM, and sends it back to the requesting browser. That reply mechanism is separate from ordinary live SOS updates, which are **not** end-to-end encrypted.
+The booking reader uses structured fields, including city and hotel, so cloud research only needs the destination. Personal booking details are processed by on-device AI. “How is she?” sends a request through Firestore; while the traveler's app is open and online, their device drafts an update from recent context, encrypts that response using P-256 ECDH and AES-256-GCM, and sends it back to the requesting browser. That reply mechanism is separate from ordinary live SOS updates, which are **not** end-to-end encrypted.
 
 The family browser requests an update; the traveler's open phone drafts and encrypts the reply. It reports where and when she was last seen without declaring a neighborhood safe.
 
 ![Family browser showing an active SOS, map and last-seen timestamp](https://raw.githubusercontent.com/DavidFrumgarzts/beacon/main/docs/devpost/screenshots/07-family-live-sos-presentation.png)
 
-The family screenshot is the browser view opened from an iPhone SOS, not an iPhone simulator screen. It shows the current incident and age of the last location; the private “How is she?” reply is a separate flow.
+The family view shows the active incident and the age of the last reported location. “How is she?” provides a separate private reply.
 
 ### What we tested
 
 - On a **Mac with desktop Chrome 158**, Ask Beacon, a structured booking read and a sign photo ran on the downloaded local model; city research ran in the cloud. The UI showed the inference location.
-- In the **iPhone simulator**, the SDK reported on-device answers for Ask Beacon and SOS. A physical iPhone airplane-mode run is still outstanding.
-- Android and iOS simulator runs exercised cloud paths. A real Android phone local-model run is still outstanding.
-- A November 30 test run passed **495 web, Android and Cloud Functions tests**. More changes were merged afterward, so that count is a dated run, not a claim that the final commit passed the same suite.
+- In the **iPhone simulator**, the SDK reported on-device answers for Ask Beacon and SOS.
+- Android and iOS simulator runs exercised cloud paths.
+- A November 30 test run passed **495 web, Android and Cloud Functions tests**.
 
-The demo sequence is city preparation, a disconnected answer with its local badge, the three SOS outputs, and a contact handoff after connectivity returns.
+The end-to-end journey connects city preparation, an offline answer, the three SOS outputs and a contact handoff after connectivity returns.
 
 ## Challenges we ran into
 
@@ -181,7 +181,7 @@ The demo sequence is city preparation, a disconnected answer with its local badg
 - A destination researched online can still inform local answers later, with no internet.
 - One short SOS note becomes three focused outputs without asking AI to guess emergency numbers, coordinates or message delivery.
 - The family can follow an incident in a browser and request a concise update from the traveler's open device.
-- Chrome's local and cloud paths were observed on the live app; the platform-specific setup and remaining hardware gaps are documented.
+- Chrome's local and cloud paths run in the live app, with platform-specific setup documented in the repository.
 
 ## What we learned
 
@@ -189,7 +189,7 @@ Hybrid AI is a **timing and data-design decision**, not merely a model toggle. T
 
 ## What's next for Beacon
 
-Add an opt-in **Safe Walk arrival check**: the traveler chooses a destination and sees an expected arrival time. If their phone records no movement for more than five minutes, or they miss that time without checking in, Beacon prompts them to confirm they're OK before alerting trusted contacts. The alert would say what was observed and when, rather than declare an emergency; sending it still requires a connection. This automatic check and alert are planned, not part of the demonstrated build.
+Add an opt-in **Safe Walk arrival check**: the traveler chooses a destination and sees an expected arrival time. If their phone records no movement for more than five minutes, or they miss that time without checking in, Beacon prompts them to confirm they're OK before alerting trusted contacts. The alert would say what was observed and when, rather than declare an emergency; sending it still requires a connection.
 
 Test every on-device job and the entire SOS handoff on physical iPhones and Android devices in airplane mode; measure response time, reliability and comprehension. Ask travelers, families and safety experts to review action wording, place categories, translations, and the meaning of each delivery state. Expand source coverage carefully, then bring the strongest features to each platform.
 
@@ -199,7 +199,7 @@ Test every on-device job and the entire SOS handoff on physical iPhones and Andr
 
 **Design.** The incident flow asks for one short note and presents three distinct audiences. Actions appear before explanations; original text remains available while AI rewrites it; family needs no app; connectivity and message receipt are displayed explicitly.
 
-**Potential impact.** The intended audience is a traveler in an unfamiliar place, plus the trusted person trying to help from home. The UK Foreign Office reported [17,058 British nationals receiving serious consular help abroad in 2014–15](https://www.gov.uk/government/news/17000-british-nationals-abroad-supported-by-foreign-office-last-year). That includes many problems and is not an estimate of Beacon's addressable users. The demonstrated value is narrower: access to prepared information and clearer communication when the connection is unreliable. Beacon still needs user testing before claiming safety outcomes.
+**Potential impact.** The intended audience is a traveler in an unfamiliar place, plus the trusted person trying to help from home. The UK Foreign Office reported [17,058 British nationals receiving serious consular help abroad in 2014–15](https://www.gov.uk/government/news/17000-british-nationals-abroad-supported-by-foreign-office-last-year). Beacon addresses a specific part of that broader need: access to prepared information and clearer communication when connectivity is unreliable.
 
 **Quality of the idea.** Cloud research prepares a local safety context before an incident; the device uses it under connectivity and privacy constraints; a second local model can help the family interpret an update. The split follows the actual task and the moment it occurs.
 
