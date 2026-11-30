@@ -16,6 +16,10 @@ import androidx.compose.ui.unit.dp
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.design.components.PrimaryButton
+import app.homeward.design.components.Chip
+import app.homeward.design.components.pictureBox
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import app.homeward.design.components.WhiteCard
 import app.homeward.features.safetypack.SafetyPack
 
@@ -39,11 +43,7 @@ fun ScanConfirmForm(read: ScanReading?, pack: SafetyPack, onCheck: (ScanReading)
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ScamKind.entries.forEach { k ->
-                val on = k == kind
-                Text(k.name, style = HomewardType.Small, color = if (on) HomewardColors.Surface else HomewardColors.Text,
-                    modifier = Modifier.background(if (on) HomewardColors.Primary else HomewardColors.Surface, RoundedCornerShape(50))
-                        .border(1.dp, if (on) HomewardColors.Primary else HomewardColors.Border, RoundedCornerShape(50))
-                        .clickable { kind = k }.padding(horizontal = 12.dp, vertical = 8.dp))
+                Chip(k.name, on = k == kind, role = Role.RadioButton) { kind = k }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -77,5 +77,6 @@ fun ScanConfirmForm(read: ScanReading?, pack: SafetyPack, onCheck: (ScanReading)
 @Composable
 private fun Field(value: String, width: Int, type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
     BasicTextField(value, onChange, singleLine = true, textStyle = HomewardType.Label, keyboardOptions = KeyboardOptions(keyboardType = type),
-        modifier = Modifier.width(width.dp).background(HomewardColors.SurfaceAlt, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 10.dp))
+        cursorBrush = SolidColor(HomewardColors.Primary),
+        modifier = Modifier.width(width.dp).pictureBox(RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 10.dp))
 }

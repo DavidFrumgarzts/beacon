@@ -10,6 +10,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
@@ -24,7 +25,7 @@ fun ContactMessageCard(names: String, message: String, ranOnDevice: Boolean?, wr
     var draft by remember { mutableStateOf(message) }
     LaunchedEffect(message) { if (message != draft) draft = message }
 
-    Column(Modifier.fillMaxWidth().border(BorderStroke(1.5.dp, HomewardColors.Primary), RoundedCornerShape(20.dp)).background(HomewardColors.Surface, RoundedCornerShape(20.dp)).padding(top = 14.dp, bottom = 4.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(HomewardColors.Surface).border(BorderStroke(2.dp, HomewardColors.Primary), RoundedCornerShape(20.dp)).padding(top = 14.dp, bottom = 4.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (names.isBlank()) "Your message" else "Message to $names", style = HomewardType.Label, modifier = Modifier.weight(1f))
             if (writing) Text("Writing…", style = HomewardType.Small, color = HomewardColors.Primary) else InferenceBadge(ranOnDevice)

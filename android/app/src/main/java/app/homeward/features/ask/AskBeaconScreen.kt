@@ -13,14 +13,29 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.homeward.design.components.Chip
+import app.homeward.design.components.pictureBox
+import app.homeward.features.home.BeaconMark
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -45,9 +60,10 @@ import kotlinx.coroutines.launch
 // That answer is a lookup, not AI writing, so it carries no badge.
 private data class ChatLine(val fromYou: Boolean, val text: String, val badge: Boolean? = null, val place: String? = null, val city: String? = null)
 
-// Chat with Beacon (Figma "08 Ask Beacon"): the cop at the top, your questions in blue on the right,
-// Beacon's answers in white on the left, and a box to type the next one. It keeps the last answers in mind
-// for follow-ups. Tap the cop to hear the last answer read out loud (the phone's own voice, works offline).
+// Chat with Beacon, as on the website: Beacon's lighthouse at the top (it fades gently while Beacon is thinking),
+// your questions in blue on the right, Beacon's answers in white on the left, all outlined, and a box to type the
+// next one. It keeps the last answers in mind for follow-ups. Tap the lighthouse to hear the last answer read out
+// loud (the phone's own voice, works offline).
 // `firstQuestion` is what was tapped on Home ("" opens an empty chat). `onShowPlace` opens Home with that place blinking yellow.
 // `onShowCity` opens Home with the map on another city and its areas to avoid.
 // A place or an address typed here works as in a maps app: Beacon finds it near her, works out the walk around the
@@ -117,7 +133,7 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
             // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
             if (!mightBePlace && Regex("don'?t have that saved", RegexOption.IGNORE_CASE).containsMatchIn(answer.text) && goTo(Destination.bare(text), quiet = true)) return@launch
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            val place = RecommendedPlace.pick(q.trim(), AppServices.packStore.load(), AppServices.location.lastKnown(), hour)?.name
+            val place = RecommendedPlace.pick(q.trim(), AppServices.packHere(), AppServices.location.lastKnown(), hour)?.name
             say(answer.text, answer.badge, place)
         }
     }
@@ -126,14 +142,19 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
 
     val lastAnswer = lines.lastOrNull { !it.fromYou }?.text
     val typing = lastAnswer != null && !lines.last().fromYou && shownChars < lastAnswer.length
-    val mood = when { thinking -> CopMood.Thinking; typing || speaking -> CopMood.Talking; else -> CopMood.Idle }
+    // While Beacon is thinking its lighthouse fades to 45% and back, once a second (still if animations are off).
+    val fade by rememberInfiniteTransition(label = "thinking").animateFloat(1f, 0.45f, infiniteRepeatable(tween(500, easing = EaseInOut), RepeatMode.Reverse), label = "fade")
 
     Column(Modifier.fillMaxSize().background(HomewardColors.Background).systemBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Box(Modifier.fillMaxWidth()) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = HomewardColors.Text, modifier = Modifier.align(Alignment.CenterStart).clickable(onClick = onBack).padding(vertical = 8.dp))
-            BeaconCop(mood, modifier = Modifier.align(Alignment.Center).clickable(enabled = lastAnswer != null) {
-                if (speaking) speaker.stop() else lastAnswer?.let { speaker.speak(it) { on -> speaking = on } }
-            })
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = HomewardColors.Text,
+                modifier = Modifier.align(Alignment.CenterStart).offset(x = (-10).dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onBack).padding(10.dp).size(24.dp))
+            BeaconMark(48, Modifier.align(Alignment.Center).graphicsLayer { alpha = if (thinking) fade else 1f }
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(enabled = lastAnswer != null, onClickLabel = if (speaking) "Stop reading" else "Read the last answer out loud") {
+                    if (speaking) speaker.stop() else lastAnswer?.let { speaker.speak(it) { on -> speaking = on } }
+                }
+                .semantics { contentDescription = "Beacon" })
         }
 
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
@@ -156,36 +177,36 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
             // Ready-made questions before the first one
             if (lines.isEmpty() && !thinking) item {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    listOf("Is this area OK now?", "Where can I get help?", "I think I'm being followed").forEach { q ->
-                        Text(q, style = HomewardType.Label, modifier = Modifier.border(1.dp, HomewardColors.Border, RoundedCornerShape(50)).clickable { ask(q) }.padding(horizontal = 16.dp, vertical = 10.dp))
-                    }
+                    listOf("Is this area OK now?", "Where can I get help?", "I think I'm being followed", "What's the emergency number?").forEach { q -> Chip(q) { ask(q) } }
                 }
             }
         }
 
-        Row(Modifier.fillMaxWidth().background(HomewardColors.Surface, RoundedCornerShape(22.dp)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp), step = true).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                if (typed.isEmpty()) Text("Ask Beacon anything", style = HomewardType.Body, color = HomewardColors.TextMuted)
+                if (typed.isEmpty()) Text("Ask Beacon anything", style = HomewardType.Body, color = HomewardColors.TextMuted, maxLines = 1)
                 BasicTextField(
-                    typed, { typed = it }, textStyle = HomewardType.Body, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    typed, { typed = it }, textStyle = HomewardType.Body, singleLine = true, cursorBrush = SolidColor(HomewardColors.Primary),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Your question" },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { ask(typed) }),
                 )
             }
-            Box(Modifier.size(48.dp).background(HomewardColors.Primary, RoundedCornerShape(16.dp)).clickable { ask(typed) }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Outlined.Send, "Send", tint = Color.White)
+            val square = RoundedCornerShape(15.dp)
+            Box(Modifier.size(44.dp).clip(square).background(HomewardColors.Primary).border(2.dp, HomewardColors.Text, square).clickable(role = Role.Button) { ask(typed) }, contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Send", tint = Color.White)
             }
         }
     }
 }
 
-// Your questions: blue, on the right. Beacon's answers: white, on the left.
+// Your questions: blue, on the right. Beacon's answers: white, on the left. Both with the dark outline.
 @Composable
 private fun Bubble(fromYou: Boolean, text: String) {
     Box(Modifier.fillMaxWidth(), contentAlignment = if (fromYou) Alignment.CenterEnd else Alignment.CenterStart) {
         Text(
             text, style = if (fromYou) HomewardType.Label else HomewardType.Body, color = if (fromYou) Color.White else HomewardColors.Text,
             modifier = Modifier.widthIn(max = 300.dp)
-                .background(if (fromYou) HomewardColors.Primary else HomewardColors.Surface, if (fromYou) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp))
+                .pictureBox(if (fromYou) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp), if (fromYou) HomewardColors.Primary else HomewardColors.Surface)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }

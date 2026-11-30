@@ -2,7 +2,7 @@ import SwiftUI
 
 // The first thing a new user sees (Figma "Beacon onboarding (new look)", section "Onboarding v2, tinted"):
 // four picture screens she swipes through. Each has a soft full-screen tint, flat shapes and a big picture,
-// a bold headline and one line under it, Skip or back at the bottom left and a square next button at the bottom right.
+// a bold headline that stands alone, Skip or back at the bottom left and a square next button at the bottom right.
 // A screen that needs something asks right there, in words on a wide button: the first asks iOS for her location
 // (and goes on whatever she answers), the last leads into adding her people.
 // While she swipes, the tint blends into the next one and each picture's layers slide at different speeds.
@@ -73,6 +73,7 @@ struct IntroScreen: View {
                 .frame(minWidth: BeaconSize.minTap, minHeight: BeaconSize.minTap, alignment: .leading)
                 .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(page > 0 ? "Back" : "Skip")
             Spacer()
             // The plain square arrow, or a wide button with the words when this screen asks for something.
@@ -83,14 +84,12 @@ struct IntroScreen: View {
                 }
                 .padding(.leading, pages[page].ask == nil ? 0 : 22).padding(.trailing, pages[page].ask == nil ? 0 : 16)
                 .frame(minWidth: BeaconSize.button, minHeight: BeaconSize.button)
-                .background(BeaconColors.primary)
-                .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.button, style: .continuous))
                 .opacity(asking ? 0.6 : 1)
             }
+            .buttonStyle(PictureButtonStyle(radius: BeaconRadius.button, fill: BeaconColors.primary))
             .disabled(asking)
             .accessibilityLabel(pages[page].ask ?? "Next")
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, IntroLayout.side).padding(.bottom, IntroLayout.footBottom)
     }
 
@@ -133,7 +132,7 @@ enum IntroLook {
     static let line = TextLook(face: .inter, size: 15, weight: 400, scale: .subheadline, color: BeaconColors.textMuted, lineSpacing: 4)
 }
 
-// One screen: the picture with its shapes, then the headline and the line under it.
+// One screen: the picture with its shapes, then the headline.
 private struct IntroPageView: View {
     var page: IntroPage
     var index: Int
@@ -152,12 +151,10 @@ private struct IntroPageView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(page.title).style(IntroLook.headline).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(page.text).style(IntroLook.line).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 320, minHeight: 66, alignment: .topLeading).padding(.top, 14)
-                Group {
-                    if !note.isEmpty { Text(note).style(IntroLook.note).fixedSize(horizontal: false, vertical: true) }
-                }
-                .frame(maxWidth: 320, alignment: .leading).padding(.top, 8)
+                // The headline stands alone (the website's "fewer words"); only a short note shows under it when there is one.
+                Text(note.isEmpty ? " " : note).style(IntroLook.note).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 320, minHeight: 36, alignment: .topLeading).padding(.top, 8)
+                    .accessibilityHidden(note.isEmpty)
             }
             .padding(.horizontal, IntroLayout.side)
         }

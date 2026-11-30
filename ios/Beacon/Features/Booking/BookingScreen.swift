@@ -51,8 +51,8 @@ struct BookingScreen: View {
         HStack(spacing: 12) {
             BackButton(action: onBack)
             if mode == .onboarding {
-                ProgressDots(current: OnboardingSteps.progressIndex(.trip), total: OnboardingSteps.setupSteps)
-                Button("Skip", action: onNext).style(.label, color: BeaconColors.textMuted).frame(minHeight: BeaconSize.minTap)
+                Spacer()
+                LinkButton(label: "Skip", action: onNext)
             } else {
                 Text("Check your hotel").style(.small)
                 Spacer()
@@ -63,10 +63,6 @@ struct BookingScreen: View {
     // Paste or sample (Booking 02 / 06).
     @ViewBuilder private var entry: some View {
         Text(mode == .onboarding ? "Traveling somewhere new?" : "Is there a hospital near your hotel?").style(.title).fixedSize(horizontal: false, vertical: true)
-        if mode == .onboarding {
-            Text("Beacon reads your hotel booking and saves the nearest hospital, the drive there and the local police and ambulance numbers.")
-                .style(.body).fixedSize(horizontal: false, vertical: true)
-        }
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .topLeading) {
                 if text.isEmpty {
@@ -78,9 +74,7 @@ struct BookingScreen: View {
                     .accessibilityLabel("Your booking confirmation")
             }
             .frame(height: 150)
-            .background(BeaconColors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.field, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: BeaconRadius.field, style: .continuous).stroke(BeaconColors.border, lineWidth: 1))
+            .pictureBox(BeaconRadius.card)
             Text("Read on this iPhone. Your booking is never sent to a cloud AI.").style(.small).fixedSize(horizontal: false, vertical: true)
             if let note { Text(note).style(.label, color: BeaconColors.text).fixedSize(horizontal: false, vertical: true) }
         }
@@ -116,10 +110,7 @@ struct BookingScreen: View {
                 EmptyView()
             } else if result != nil {
                 PrimaryButton(label: mode == .onboarding ? "Next" : "Done", action: mode == .onboarding ? onNext : onBack)
-                Button { result = nil; note = nil; text = "" } label: {
-                    Text("Check another booking").style(.label, color: BeaconColors.primary).frame(maxWidth: .infinity, minHeight: BeaconSize.minTap)
-                }
-                .buttonStyle(.plain)
+                SecondaryButton(label: "Check another booking") { result = nil; note = nil; text = "" }
             } else {
                 PrimaryButton(label: "Check this booking", enabled: !text.isBlank) { run(text) }
                 SecondaryButton(label: "Try a sample booking") { run(Booking.sample) }
@@ -143,22 +134,5 @@ struct BookingScreen: View {
             case .failure(let error): note = error.text
             }
         }
-    }
-}
-
-// The white button with blue words, for the second choice on a screen.
-struct SecondaryButton: View {
-    var label: String
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label).style(.label, color: BeaconColors.primary)
-                .frame(maxWidth: .infinity, minHeight: BeaconSize.button)
-                .background(BeaconColors.surface)
-                .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.button, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: BeaconRadius.button, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 }

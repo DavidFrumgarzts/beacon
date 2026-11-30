@@ -28,6 +28,8 @@ import app.homeward.R
 import app.homeward.app.AppServices
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
+import app.homeward.design.components.LinkButton
+import app.homeward.design.components.PictureField
 import app.homeward.design.components.PrimaryButton
 import app.homeward.features.stay.StayFinder
 import app.homeward.features.stay.StayPlaces
@@ -35,7 +37,7 @@ import app.homeward.features.stay.StayResult
 import kotlinx.coroutines.launch
 
 // "Where are you staying?" (Figma "05 Where are you staying"; the website's web/live/js/onboard.js, stay()).
-// One blue picture screen like the intro's first: the picture, the headline, one line, then her address and
+// One blue picture screen like the intro's first: the picture, the headline, then her address and
 // "Save this address", and "Skip" at the bottom left. Skip always goes on.
 // NO AI. The address is found on OpenStreetMap (needs a connection once) and saved on the phone (stay/).
 // The website can also find her hotel in her email; this app has no email reader, so that choice is not here.
@@ -70,21 +72,13 @@ fun StayStep(onNext: () -> Unit) {
             Image(painterResource(R.drawable.intro_5_stay), contentDescription = null, modifier = Modifier.fillMaxWidth().aspectRatio(INTRO_PICTURE_RATIO))
         }
         Column(Modifier.padding(horizontal = 28.dp)) {
-            IntroWords(OnboardingSteps.STAY_TITLE, OnboardingSteps.STAY_TEXT, minLines = 1)
+            IntroWords(OnboardingSteps.STAY_TITLE)
             Spacer(Modifier.height(20.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicTextField(
-                    address, { address = it.take(StayPlaces.MAX_LENGTH); result = null }, singleLine = true, enabled = !finding,
-                    textStyle = HomewardType.Body, cursorBrush = SolidColor(HomewardColors.Primary),
+                PictureField(
+                    address, { address = it.take(StayPlaces.MAX_LENGTH); result = null }, OnboardingSteps.STAY_PLACEHOLDER, says = "Your address", enabled = !finding,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Your address" },
-                    decorationBox = { field ->
-                        Box(Modifier.fillMaxWidth().height(56.dp).background(HomewardColors.Surface, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                            if (address.isEmpty()) Text(OnboardingSteps.STAY_PLACEHOLDER, style = HomewardType.Body, color = HomewardColors.TextMuted, maxLines = 1)
-                            field()
-                        }
-                    },
                 )
                 // What happened to the address, in one line; read out by TalkBack when it appears.
                 val line = if (finding) StayPlaces.FINDING else result?.message.orEmpty()
@@ -92,10 +86,7 @@ fun StayStep(onNext: () -> Unit) {
                     if (line.isNotEmpty()) Text(line, style = HomewardType.Small, color = HomewardColors.Text, modifier = Modifier.padding(horizontal = 2.dp))
                 }
                 PrimaryButton(button, enabled = !finding && address.isNotBlank(), onClick = submit)
-                Box(
-                    Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onNext),
-                    contentAlignment = Alignment.CenterStart,
-                ) { Text("Skip", style = HomewardType.Label) }
+                LinkButton("Skip", onClick = onNext)
             }
         }
     }

@@ -20,10 +20,10 @@ struct AreaSheet: View {
                 WhiteCard(padding: 16) {
                     VStack(alignment: .leading, spacing: 14) {
                         if !area.why.isEmpty { field("Why") { Text(area.why).style(.body).fixedSize(horizontal: false, vertical: true) } }
-                        if !area.why.isEmpty { Divider().overlay(BeaconColors.border) }
+                        if !area.why.isEmpty { Rectangle().fill(BeaconColors.border).frame(height: PictureLook.outline) }
                         field("When") { Text(area.hoursText).style(.body) }
                         if !area.sources.isEmpty {
-                            Divider().overlay(BeaconColors.border)
+                            Rectangle().fill(BeaconColors.border).frame(height: PictureLook.outline)
                             field(area.sources.count == 1 ? "Source" : "Sources") {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ForEach(Array(area.sources.enumerated()), id: \.offset) { _, s in source(s) }

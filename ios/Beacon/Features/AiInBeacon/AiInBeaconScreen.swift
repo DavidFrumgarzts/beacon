@@ -30,7 +30,7 @@ struct AiInBeaconScreen: View {
                 Text("No AI answers on this iPhone yet. Ask Beacon something first.").style(.small).padding(.vertical, 6)
             }
             ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                if index > 0 { Rectangle().fill(BeaconColors.border).frame(height: 1) }
+                if index > 0 { Rectangle().fill(BeaconColors.border).frame(height: PictureLook.outline) }
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AiFeatures.named(entry.feature)?.name ?? "AI answer").style(.label)

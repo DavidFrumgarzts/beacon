@@ -12,9 +12,13 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +32,10 @@ import androidx.compose.ui.unit.dp
 import app.homeward.R
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
+import app.homeward.app.AppServices
 import app.homeward.design.components.pictureBox
+import app.homeward.design.components.picturePress
+import app.homeward.features.nearhelp.NearHelp
 import app.homeward.features.safeplace.SafePlacePicker
 
 // The card that opens just above the bottom bar: "Help near you", "More", or (with no title) the card for what
@@ -51,14 +58,16 @@ fun HomeDrawerBox(title: String?, onClose: () -> Unit, modifier: Modifier = Modi
 }
 
 // Help near you: the nearest open place to get help (a tap shows it on the map), then "I'm OK" and the police call.
+// `place` is null when nothing is saved near where she is (far from the pack's city, nearhelp/): it says so plainly.
+// `police` is the button's words: "Police 911", or "Police 190 (Brazil)" when only another country's number is saved.
 @Composable
 fun ColumnScope.HelpDrawer(police: String, place: SafePlacePicker.Pick?, onPlace: () -> Unit, onImOk: () -> Unit, onPolice: () -> Unit) {
-    if (place != null) PlaceCard(place, Modifier.pictureBox(RoundedCornerShape(22.dp), step = true).clickable(role = Role.Button, onClickLabel = "Show on the map", onClick = onPlace))
-    else Text("No open place to get help is saved near you.", style = HomewardType.Small,
+    if (place != null) PlaceCard(place, Modifier.picturePress(RoundedCornerShape(22.dp), onClickLabel = "Show on the map", onClick = onPlace))
+    else Text(NearHelp.NONE, style = HomewardType.Small, color = HomewardColors.Text,
         modifier = Modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp)).padding(14.dp))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         QuickAction("I'm OK", Icons.Outlined.Check, HomewardColors.Green, Modifier.weight(1f).fillMaxHeight(), onImOk)
-        QuickAction("Police $police", Icons.Outlined.Phone, HomewardColors.Red, Modifier.weight(1f).fillMaxHeight(), onPolice)
+        QuickAction(police, Icons.Outlined.Phone, HomewardColors.Red, Modifier.weight(1f).fillMaxHeight(), onPolice)
     }
 }
 
@@ -81,25 +90,52 @@ fun PlaceCard(pick: SafePlacePicker.Pick, modifier: Modifier = Modifier, trailin
     }
 }
 
-// More: one-line rows for everything else Home offers.
+// More: what Home has that isn't on the bar. The ambulance call, the embassy call and the local phrases come from
+// the saved pack (the last two only when she is in its city); the switch is her choice about "I'm OK".
 @Composable
-fun ColumnScope.MoreDrawer(onContacts: () -> Unit) {
-    MoreRow("Who gets your SOS", onContacts)
+fun ColumnScope.MoreDrawer(ambulance: String, onAmbulance: () -> Unit, embassy: String?, onEmbassy: () -> Unit, phrases: Boolean, onPhrases: () -> Unit) {
+    MoreRow(ambulance, Icons.Outlined.Phone, HomewardColors.Red, onAmbulance)
+    if (embassy != null) MoreRow(embassy, Icons.Outlined.Phone, HomewardColors.Primary, onEmbassy)
+    if (phrases) MoreRow("Phrases to show someone", Icons.Outlined.Translate, HomewardColors.Primary, onPhrases)
+    ShareLocationSwitch()
 }
 
 @Composable
-private fun MoreRow(label: String, onClick: () -> Unit) {
-    Text(label, style = HomewardType.Label,
-        modifier = Modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp), step = true).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp))
+private fun MoreRow(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().picturePress(RoundedCornerShape(22.dp), onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Text(label, style = HomewardType.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// Her choice: may "I'm OK" include where she is? Off by default; an SOS always includes it.
+@Composable
+fun ShareLocationSwitch(modifier: Modifier = Modifier) {
+    var share by remember { mutableStateOf(AppServices.locationSharing.onCheckIn) }
+    Row(
+        modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp))
+            .toggleable(share, role = Role.Switch) { share = it; AppServices.locationSharing.onCheckIn = it }.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Add my location to \"I'm OK\"", style = HomewardType.Label)
+            Text("Only when you tap it. Otherwise Beacon shares where you are only in an SOS you start.", style = HomewardType.Small)
+        }
+        Switch(share, null, colors = SwitchDefaults.colors(checkedTrackColor = HomewardColors.Primary, checkedBorderColor = HomewardColors.Text,
+            uncheckedTrackColor = HomewardColors.Surface, uncheckedBorderColor = HomewardColors.Text, uncheckedThumbColor = HomewardColors.Text))
+    }
 }
 
 @Composable
 private fun QuickAction(label: String, icon: ImageVector, tint: Color, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.pictureBox(RoundedCornerShape(18.dp), step = true).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 14.dp),
+        modifier.picturePress(RoundedCornerShape(18.dp), onClick = onClick).padding(horizontal = 8.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(label, style = HomewardType.Label)
+        Text(label, style = HomewardType.Label, maxLines = 2)
     }
 }

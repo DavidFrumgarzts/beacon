@@ -1,6 +1,7 @@
 package app.homeward.features.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,7 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import app.homeward.design.components.picturePress
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.homeward.design.HomewardColors
@@ -25,11 +26,11 @@ import app.homeward.features.safetypack.SafetyZone
 fun RedZoneBanner(zone: SafetyZone, meters: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(22.dp)
     Row(
-        modifier.fillMaxWidth().shadow(8.dp, shape).background(HomewardColors.Surface, shape).clickable(onClick = onClick).padding(12.dp),
+        modifier.fillMaxWidth().picturePress(shape, onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).background(HomewardColors.Red, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).background(HomewardColors.Red, RoundedCornerShape(12.dp)).border(2.dp, HomewardColors.Text, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.WarningAmber, null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {

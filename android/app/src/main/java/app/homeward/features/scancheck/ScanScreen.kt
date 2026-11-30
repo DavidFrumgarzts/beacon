@@ -26,6 +26,8 @@ import app.homeward.app.AppServices
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.design.components.PrimaryButton
+import app.homeward.design.components.LinkButton
+import app.homeward.features.contacts.BackTitle
 import app.homeward.features.safetypack.DemoBucharestPack
 import java.io.File
 import kotlinx.coroutines.launch
@@ -73,25 +75,23 @@ fun ScanScreen(onBack: () -> Unit, onShowPlace: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().background(HomewardColors.Background).systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = HomewardColors.Text, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
-        Text("Is this legit?", style = HomewardType.Title)
+        BackTitle("Is this legit?", onBack)
         when (step) {
             Step.Start -> {
-                Text("Take a photo of the exchange board, taxi meter, ticket or price. Beacon checks it against what travelers report in ${pack.city}, with no signal.", style = HomewardType.Body)
+                Text("Take a photo of the exchange board, taxi meter, ticket or price.", style = HomewardType.Body)
                 PrimaryButton("Take a photo", Modifier.fillMaxWidth()) { camera.launch(uri) }
-                Text("Type it instead", style = HomewardType.Label, color = HomewardColors.Primary, modifier = Modifier.clickable { step = Step.Confirm }.padding(vertical = 8.dp))
+                LinkButton("Type it instead", color = HomewardColors.Primary) { step = Step.Confirm }
             }
             Step.AskCloud -> {
                 Text("No on-device AI on this phone. Read this photo in the cloud?", style = HomewardType.Body)
                 PrimaryButton("Read in the cloud", Modifier.fillMaxWidth()) { photo?.let { readPhoto(it) } }
-                Text("Type it instead", style = HomewardType.Label, color = HomewardColors.Primary, modifier = Modifier.clickable { step = Step.Confirm }.padding(vertical = 8.dp))
+                LinkButton("Type it instead", color = HomewardColors.Primary) { step = Step.Confirm }
             }
             Step.Reading -> Text("Reading…", style = HomewardType.Body)
             Step.Confirm -> ScanConfirmForm(read, pack) { confirmed -> verdict = ScanJudge.judge(confirmed, pack); step = Step.Verdict }
             Step.Verdict -> verdict?.let {
                 ScanVerdictCard(it, pack, photo, badge, onShowPlace)
-                Text("Scan something else", style = HomewardType.Label, color = HomewardColors.Primary,
-                    modifier = Modifier.clickable { step = Step.Start; photo = null; read = null; verdict = null }.padding(vertical = 8.dp))
+                LinkButton("Scan something else", color = HomewardColors.Primary) { step = Step.Start; photo = null; read = null; verdict = null }
             }
         }
         if (BuildConfig.DEBUG && step == Step.Start) {

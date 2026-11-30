@@ -16,8 +16,4 @@ enum OnboardingSteps {
 
     // Contacts needs at least one person: an SOS that goes to nobody is worse than no app.
     static func canContinue(_ step: OnboardingStep, contactCount: Int) -> Bool { step != .contacts || contactCount > 0 }
-
-    // The progress bars count only the setup steps (the intro has none).
-    static let setupSteps = 3
-    static func progressIndex(_ step: OnboardingStep) -> Int { step.rawValue - 1 }
 }

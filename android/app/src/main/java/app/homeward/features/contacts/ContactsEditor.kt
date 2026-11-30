@@ -4,15 +4,20 @@ import android.content.Intent
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.homeward.app.AppServices
@@ -20,19 +25,40 @@ import app.homeward.contacts.PhoneNumber
 import app.homeward.contacts.TrustedContact
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
-import app.homeward.design.components.WhiteCard
+import app.homeward.design.components.LinkButton
+import app.homeward.design.components.PictureField
+import app.homeward.design.components.QuietButton
+import app.homeward.design.components.pictureBox
 
-// The list + "add person" form, shared by the Contacts screen and onboarding.
-// Saves on every change. `onChange` reports the new count so onboarding can enable "Continue".
+// One person who gets the SOS, as on the website: a tinted tile with their initial, the name, the number, "Remove".
+// Shared by the People screen and onboarding. `index` picks the tile's tint (blue, amber, green in turn).
 @Composable
-fun ContactsEditor(onChange: (Int) -> Unit = {}) {
+fun PersonCard(contact: TrustedContact, index: Int, onRemove: () -> Unit) {
+    val (tile, ink) = listOf(HomewardColors.PrimaryTint to HomewardColors.Primary, HomewardColors.AmberTint to HomewardColors.Amber, HomewardColors.GreenTint to HomewardColors.Green)[index % 3]
+    Row(
+        Modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp)).padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(40.dp).background(tile, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Text(contact.initial, style = HomewardType.Label, fontWeight = FontWeight.SemiBold, color = ink)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(contact.name, style = HomewardType.Label, maxLines = 1)
+            Text(contact.phone, style = HomewardType.Small, maxLines = 1)
+        }
+        LinkButton("Remove", color = HomewardColors.Primary, onClick = onRemove)
+    }
+}
+
+// The list + "add person" form on the People screen. Saves on every change.
+@Composable
+fun ContactsEditor() {
     var contacts by remember { mutableStateOf(AppServices.contacts.all()) }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    val phoneOk = PhoneNumber.isValid(phone)
+    var error by remember { mutableStateOf("") }
 
-    fun save(list: List<TrustedContact>) { contacts = list; AppServices.contacts.save(list); onChange(list.size) }
-    LaunchedEffect(Unit) { onChange(contacts.size) }
+    fun save(list: List<TrustedContact>) { contacts = list; AppServices.contacts.save(list) }
 
     // "Choose from contacts": Android's own contact picker. No contacts permission needed,
     // we only get the one person picked. Numbers with a country code are added straight away;
@@ -45,39 +71,23 @@ fun ContactsEditor(onChange: (Int) -> Unit = {}) {
             val pickedName = c.getString(0).orEmpty()
             val pickedPhone = c.getString(1).orEmpty()
             if (PhoneNumber.isValid(pickedPhone)) save(contacts + TrustedContact(pickedName, PhoneNumber.clean(pickedPhone)))
-            else { name = pickedName; phone = pickedPhone }
+            else { name = pickedName; phone = pickedPhone; error = ADD_ERROR }
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (contacts.isNotEmpty()) WhiteCard(Modifier.fillMaxWidth(), padding = 0) {
-            contacts.forEachIndexed { i, c ->
-                if (i > 0) HorizontalDivider(color = HomewardColors.Border)
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                        Text(c.name, style = HomewardType.Label)
-                        Text(c.phone, style = HomewardType.Small)
-                    }
-                    IconButton({ save(contacts - c) }) { Icon(Icons.Outlined.Close, "Remove ${c.name}", tint = HomewardColors.TextMuted) }
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        contacts.forEachIndexed { i, c -> PersonCard(c, i, onRemove = { save(contacts - c) }) }
+        PictureField(name, { name = it.take(80); error = "" }, "Name (Mom, a friend…)", says = "Their name", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        PictureField(phone, { phone = it.take(24); error = "" }, "Phone with country code, +1 212 555 0100", says = "Their phone number", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            if (error.isNotEmpty()) Text(error, style = HomewardType.Small, color = HomewardColors.Red, modifier = Modifier.padding(horizontal = 2.dp))
+            LinkButton("+ Add person", color = HomewardColors.Primary) {
+                if (name.isBlank() || !PhoneNumber.isValid(phone)) error = ADD_ERROR
+                else { save(contacts + TrustedContact(name.trim(), PhoneNumber.clean(phone))); name = ""; phone = ""; error = "" }
             }
         }
-        Button(
-            onClick = { picker.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HomewardColors.PrimaryTint, contentColor = HomewardColors.Primary),
-        ) { Text("Choose from contacts") }
-        Text("or type one in", style = HomewardType.Small)
-        OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            phone, { phone = it }, label = { Text("Phone with country code, e.g. +972…") }, singleLine = true,
-            isError = phone.isNotBlank() && !phoneOk, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-        )
-        OutlinedButton(
-            onClick = { save(contacts + TrustedContact(name.trim(), PhoneNumber.clean(phone))); name = ""; phone = "" },
-            enabled = name.isNotBlank() && phoneOk,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("+ Add person", color = if (name.isNotBlank() && phoneOk) HomewardColors.Primary else HomewardColors.TextMuted) }
+        QuietButton("Choose from contacts") { picker.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) }
     }
 }
+
+private const val ADD_ERROR = "Add a name and a phone number that starts with + and the country code."

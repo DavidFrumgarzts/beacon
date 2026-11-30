@@ -18,8 +18,7 @@ data class IntroPage(
     val layers: List<IntroLayer>, // back to front
     val tint: Color,             // the full-screen background
     val shape: Color,            // the flat shapes behind the picture, one step deeper than the tint
-    val title: String,           // two lines
-    val text: String,
+    val title: String,           // two lines; it stands alone, with no paragraph under it (as on the website)
     val description: String,     // what the picture shows, read out by TalkBack
     val ask: String? = null,     // the button's words when this screen asks for something; null = the plain next arrow
     val needs: IntroNeed? = null, // what the button asks for
@@ -33,24 +32,20 @@ object IntroPages {
 
     val all = listOf(
         IntroPage("1_walk", threeLayers, HomewardColors.PrimaryTint, HomewardColors.PrimaryShape, "Walk back\nthe safe way",
-            "Beacon marks the areas to avoid at night and walks you around them, on busy, lit streets.",
             "A traveler walks along a lit street; a dotted route curves around a red area.",
             ask = "Allow location", needs = IntroNeed.Location),
         IntroPage("2_nosignal", threeLayers, HomewardColors.AmberTint, HomewardColors.AmberShape, "Help that works\nwith no signal",
-            "Police, hospitals and the way there are saved on your phone before you need them.",
             "She checks her phone at a bus stop with no signal; a big phone shows the saved way to a hospital."),
         // Red is only for SOS.
         IntroPage("4_sos", threeLayers, HomewardColors.RedTint, HomewardColors.RedShape, "One hold\nsends your SOS",
-            "Your location goes to the people you trust, and the police number is one tap away.",
             "She holds up her phone beside a big SOS button; her people and an officer hurry to her."),
         // The family at home: the traveler is not in this picture. Last, because its button opens the contacts step.
         IntroPage("3_people", listOf(IntroLayer.Objects, IntroLayer.People), HomewardColors.GreenTint, HomewardColors.GreenShape, "Your people can\ncheck on you",
-            "They ask how you are. Beacon answers for you with where you are, even when you can't.",
             "Her parents at home look at a phone together.",
             ask = "Add your people", needs = IntroNeed.People),
     )
 
-    // When she refuses the location: shown under the text for a moment, then the intro goes on.
+    // When she refuses the location: shown under the headline for a moment, then the intro goes on.
     const val LOCATION_OFF_NOTE = "Location is off. You can turn it on later in Settings."
     const val NOTE_MS = 1800L
 

@@ -21,19 +21,18 @@ struct HotelCard: View {
 
     var body: some View {
         Button(action: action) {
-            WhiteCard(padding: 14) {
-                HStack(spacing: 12) {
-                    IconCircle(systemName: "bed.double")
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(text.title).style(.label).lineLimit(2)
-                        Text(text.detail).style(.small).lineLimit(2)
-                    }
-                    Spacer(minLength: 8)
-                    Text(text.action).style(.label, color: BeaconColors.primary)
+            HStack(spacing: 12) {
+                IconCircle(systemName: "bed.double")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(text.title).style(.label).lineLimit(2)
+                    Text(text.detail).style(.small).lineLimit(2)
                 }
+                Spacer(minLength: 8)
+                Text(text.action).style(.label, color: BeaconColors.primary)
             }
+            .padding(14)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PictureButtonStyle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Check your hotel")
     }

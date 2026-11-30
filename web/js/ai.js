@@ -177,6 +177,7 @@ function remember({ feature, source, mode }) {
   try { localStorage.setItem(LOG, JSON.stringify([{ feature, source, mode, at: Date.now() }, ...aiLog()].slice(0, 20))); } catch { /* no storage: nothing to show */ }
 }
 
-// Web search with the AI isn't free (Google Search grounding needs a paid plan), so this answers null and the
+// Web search with the AI isn't free (checked Nov 30: the free project answers 429 "exceeded your quota" to any
+// request with the Google Search tool, while plain requests work), so this answers null and the
 // callers fall back: scams from what the model knows (marked "not checked"), areas from the researchAreas function.
 export async function askAiWithSearch() { return null; }

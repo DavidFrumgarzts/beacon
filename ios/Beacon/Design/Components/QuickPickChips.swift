@@ -7,16 +7,14 @@ struct QuickPickChips: View {
     var onPick: (String) -> Void
 
     var body: some View {
-        WrapLayout(spacing: 8) {
+        WrapLayout(spacing: 8) {   // outlined white pills on the step, as on the website
             ForEach(options, id: \.self) { option in
                 Button { onPick(option) } label: {
                     Text(option).style(.small, color: BeaconColors.text)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: BeaconSize.minTap)
-                        .overlay(Capsule().stroke(BeaconColors.border, lineWidth: 1))
-                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PictureButtonStyle(radius: BeaconSize.minTap / 2))
             }
         }
     }

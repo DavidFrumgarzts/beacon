@@ -145,7 +145,6 @@ struct RouteCard: View {
                 }
             }
         }
-        .pictureBox(BeaconRadius.card)
         .accessibilityElement(children: .contain)
     }
 

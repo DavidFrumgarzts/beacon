@@ -26,7 +26,8 @@ struct ForMeCard: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 16)
-                .overlay(RoundedRectangle(cornerRadius: BeaconRadius.holdButton, style: .continuous).stroke(BeaconColors.border, lineWidth: 1.5))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .pictureBox(BeaconRadius.card)
                 .accessibilityElement(children: .combine)
             }
             if !view.forMe.isEmpty {

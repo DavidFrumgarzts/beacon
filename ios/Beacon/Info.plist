@@ -16,6 +16,14 @@
 			</array>
 		</dict>
 	</array>
+	<!-- While the app loads: Beacon's paper color with the lighthouse in the middle, never a blank white screen. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>launch_mark</string>
+	</dict>
 	<key>UIAppFonts</key>
 	<array>
 		<string>inter.ttf</string>

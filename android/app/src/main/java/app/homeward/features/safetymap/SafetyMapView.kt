@@ -79,7 +79,7 @@ fun SafetyMapView(
         route?.let { map.overlays.add(line(it, AColor.rgb(47, 107, 255), dashed = false)) }   // HomewardColors.Primary
         destination?.let { map.overlays.add(pin(map, it, destinationLabel).apply { icon = DestinationPin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
         stay?.let { map.overlays.add(pin(map, it, stayLabel).apply { icon = HomePin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
-        you?.let { map.overlays.add(pin(map, it, "You")) }
+        you?.let { map.overlays.add(pin(map, it, "You").apply { icon = YouPin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
         highlight?.let {
             if (highlightRing) map.overlays.add(ring(it.lat, it.lng))
             map.overlays.add(pin(map, GeoPoint(it.lat, it.lng), it.name))
