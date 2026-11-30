@@ -249,7 +249,7 @@ function drawMap(shown, way = null, look = null) {
   if (!window.L) { $("#map").innerHTML = '<p class="small" style="padding:16px">The map needs a connection. Everything else works offline.</p>'; return; }
   map?.remove();
   const at = where();
-  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 2, maxZoom: 19, maxBounds: [[-85, -36000], [85, 36000]], maxBoundsViscosity: 1 }); // never past the poles: zooming in from there landed in the Arctic Ocean
+  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 3, maxZoom: 19, maxBounds: [[-85, -36000], [85, 36000]], maxBoundsViscosity: 1 }); // never past the poles: zooming in from there landed in the Arctic Ocean
   // Zoomed far out the street map becomes a globe (basemap.js). Beacon's own drawings are flat, so they hide there.
   map.on("zoomend", () => map.getContainer().classList.toggle("globe-view", map.getZoom() < GLOBE_BELOW));
   map.attributionControl.setPrefix(false); // no "Leaflet" and flag before the map credit; the data credit stays
@@ -287,7 +287,7 @@ function drawMap(shown, way = null, look = null) {
   });
   L.control.zoom({ position: "bottomright" }).addTo(map); // shown on desktop only (live.css)
   new ResizeObserver(() => map?.invalidateSize()).observe($("#map")); // the layout changes size at 900 px
-  if (!at) map.setView([25, 0], 2); // no position yet: the world, until the phone says where you are
+  if (!at) map.setView([25, 0], 3); // no position yet: the world, until the phone says where you are
   else map.setView(shown ? [(at.lat + shown.lat) / 2, (at.lng + shown.lng) / 2] : [at.lat, at.lng], 16);
   addBaseMap(map); // David's map colors from OpenFreeMap vector tiles; CARTO's pictures if that can't load (basemap.js)
   // Places as small round badges (police, hospital, 24-hour pharmacy) with the name to the right in the badge's
