@@ -75,3 +75,22 @@ describe("areaLines", () => {
   });
   it("is empty for a city with no areas", () => { expect(areaLines([], [1, 1])).toEqual([]); });
 });
+
+// A corner-sized shape is grown so it can be seen and walked around; a real area keeps its shape.
+import { seen } from "../js/areas.js";
+describe("seen", () => {
+  it("grows a shape a few metres wide to about 120 m around its middle", () => {
+    const tiny = [[41.3, -72.93], [41.30005, -72.93], [41.30005, -72.92995], [41.3, -72.92995]];
+    const ring = seen(tiny);
+    expect(ring).toHaveLength(8);
+    expect(Math.abs(ring[0][0] - 41.300025) * 110540).toBeGreaterThan(100);
+  });
+  it("keeps an area that is already big enough", () => {
+    const park = [[41.3, -72.93], [41.302, -72.93], [41.302, -72.927], [41.3, -72.927]];
+    expect(seen(park)).toBe(park);
+  });
+  it("areaLines leaves out a place in another town", () => {
+    const far = [{ name: "Wrong Town Corner", ring: [[41.55, -72.93], [41.551, -72.93], [41.551, -72.929]] }];
+    expect(areaLines(far, [41.3083, -72.9279])).toEqual([]);
+  });
+});
