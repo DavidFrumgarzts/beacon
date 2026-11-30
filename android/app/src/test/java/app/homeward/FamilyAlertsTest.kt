@@ -6,7 +6,10 @@ import app.homeward.features.sos.sending.AlertKind
 import app.homeward.features.sos.sending.AlertStatus
 import app.homeward.features.sos.sending.FamilyAlert
 import app.homeward.features.sos.sending.FamilyAlerts
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -80,6 +83,61 @@ class FamilyAlertsTest {
         val alerts = alerts()
         for (kind in AlertKind.entries) assertEquals(AlertStatus.TestMode, alerts.send(alert(kind)))
         assertTrue(calls.isEmpty()); assertTrue(alerts.waiting().isEmpty())
+    }
+
+    // Every alert the app sends by itself, when nothing else has been sent yet (no SOS, so no incident).
+    private fun auto(kind: AlertKind) = FamilyAlert(kind, "trip-1", null, "Noa", createdAtMillis = clock, place = "Rua A")
+
+    @Test fun anAutomaticAlertNeverChangesWhatTheSosScreensSay() = runTest {
+        val alerts = alerts()
+        for (kind in AlertKind.entries.filter { it.automatic }) assertEquals(AlertStatus.Sent(2), alerts.send(auto(kind)))
+        assertEquals(listOf(AlertKind.Danger, AlertKind.Still, AlertKind.Late), calls)
+        assertEquals(AlertStatus.NotSent, alerts.sos.value); assertEquals(AlertStatus.NotSent, alerts.ended.value)
+    }
+
+    @Test fun anAutomaticAlertThatCannotGoDoesNotHoldBackAnSos() = runTest {
+        val alerts = FamilyAlerts(file, { online }, { tripSaved }, { test }, { calls += it.kind; if (it.kind.automatic) AlertAnswer.TryLater else answer }, { clock })
+        assertEquals(AlertStatus.Waiting, alerts.send(auto(AlertKind.Danger)))
+        assertEquals(AlertStatus.Sent(2), alerts.send(alert(AlertKind.Sos)))
+        assertEquals(AlertStatus.Sent(2), alerts.send(alert(AlertKind.Ended)))
+        assertEquals(listOf(AlertKind.Danger, AlertKind.Sos, AlertKind.Ended), calls)
+        assertEquals(listOf(AlertKind.Danger), alerts.waiting().map { it.kind })
+    }
+
+    // The slow call is still running when she starts an SOS: the SOS doesn't wait for it.
+    @Test fun anAutomaticAlertBeingSentDoesNotMakeAnSosWait() = runTest {
+        val slow = CompletableDeferred<AlertAnswer>()
+        val alerts = FamilyAlerts(file, { online }, { tripSaved }, { test }, { calls += it.kind; if (it.kind.automatic) slow.await() else answer }, { clock })
+        val automatic = async(UnconfinedTestDispatcher(testScheduler)) { alerts.send(auto(AlertKind.Still)) }
+        assertEquals(listOf(AlertKind.Still), calls)
+        assertEquals(AlertStatus.Sent(2), alerts.send(alert(AlertKind.Sos)))
+        slow.complete(AlertAnswer.Sent(1))
+        assertEquals(AlertStatus.Sent(1), automatic.await())
+        assertEquals(AlertStatus.Sent(2), alerts.sos.value); assertTrue(alerts.waiting().isEmpty())
+    }
+
+    @Test fun anAlertSavedByAnOlderBeaconIsStillRead() = runTest {
+        file.writeText("""[{"kind":"Sos","tripId":"trip-1","incidentId":"i","name":"Noa","message":"Help","lat":1.0,"lng":2.0,"createdAtMillis":1000,"id":"a"}]""")
+        assertEquals(AlertKind.Sos, alerts().waitingFor.value)
+        alerts().flush()
+        assertEquals(listOf(AlertKind.Sos), calls)
+    }
+
+    @Test fun rememberWhatReallyHappenedToTheLastAlert() = runTest {
+        val lastFile = File.createTempFile("last_alert", ".json").apply { deleteOnExit() }
+        fun alerts() = FamilyAlerts(file, { online }, { tripSaved }, { test }, { answer }, { clock }, lastFile)
+        suspend fun last(kind: AlertKind, next: AlertAnswer): String { answer = next; alerts().send(alert(kind)); return alerts().last.value!!.let { "${it.what}. ${it.status}" } }
+        assertEquals("SOS. Sent to 2", last(AlertKind.Sos, AlertAnswer.Sent(2)))
+        assertEquals("I'm OK. Nobody has alerts on yet", last(AlertKind.Ok, AlertAnswer.Sent(0)))
+        assertEquals("SOS is over. Not sent: too many alerts today", last(AlertKind.Ended, AlertAnswer.TooMany))
+        assertEquals("Hasn't moved for 5 minutes. Not sent", last(AlertKind.Still, AlertAnswer.Refused))
+        online = false
+        alerts().send(alert(AlertKind.Ok)) // not sent and not kept: nothing to remember
+        alerts().send(alert(AlertKind.Sos))
+        assertEquals(AlertKind.Sos, alerts().waitingFor.value)
+        online = true; clock += 25 * 60 * 60_000L; alerts().flush()
+        assertEquals("Not sent: no connection for a day", alerts().last.value!!.status)
+        assertNull(alerts().waitingFor.value)
     }
 
     @Test fun onlyASentAlertGetsTheGreenTick() {

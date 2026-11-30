@@ -22,9 +22,10 @@ data class StayPlace(
     val at: GeoPoint get() = GeoPoint(lat, lng)
 }
 
-// What happened to the address she typed, and the one line shown under the field.
-enum class StayResult(val message: String) {
-    Saved("Saved. Beacon will use it as the place you are staying."),
+// What happened to the address she typed: the one line shown under the field, and its description (`about`),
+// which opens when she taps the line. An error is never a description.
+enum class StayResult(val message: String, val about: String? = null) {
+    Saved("Saved.", about = "Beacon will use it as the place you are staying."),
     NotFound("Beacon couldn't find that address on the map. Try adding the city and country."),
     NoConnection("Beacon needs a connection once to find the address."),
     NotSaved("Beacon found the address but couldn't save it on this phone. Try again."),

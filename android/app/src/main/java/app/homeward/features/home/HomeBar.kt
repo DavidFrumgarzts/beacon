@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.Support
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -41,16 +42,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardFonts
+import app.homeward.design.HomewardType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // The one bar at the bottom of Home, like a maps app: Help, People, SOS (the round red button in the middle),
-// Scan, More. Help and More open a drawer above the bar (HomeDrawers.kt); the open one's label is underlined.
+// Home, More. Home (a house) shows the walk to where she is staying. Help and More open a drawer above the bar (HomeDrawers.kt); the open one's label is underlined.
+// In the walking view (`guide`) the same bar says how far is left and has End; SOS is the same button in the same
+// place, so a hold isn't lost when the bar changes.
 // Very large text settings are held to 1.3x inside the bar so the five labels always fit.
 @Composable
 fun HomeBar(
@@ -59,8 +64,11 @@ fun HomeBar(
     onHelp: () -> Unit,
     onPeople: () -> Unit,
     onSos: () -> Unit,
-    onScan: () -> Unit,
+    goingHome: Boolean,          // a route is being worked out or followed: the house waits, or it would replace it
+    onHome: () -> Unit,
     onMore: () -> Unit,
+    guide: Guide? = null,
+    onEnd: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -73,18 +81,20 @@ fun HomeBar(
             if (tip) Text("Keep holding to send", maxLines = 1, softWrap = false,
                 style = TextStyle(fontFamily = HomewardFonts.Body, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = Color.White),
                 modifier = Modifier.background(HomewardColors.Text, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
-            // 26 dp taller than the bar: the SOS button stands that much above it.
-            Box(Modifier.fillMaxWidth().height(92.dp)) {
+            // 20 dp taller than the bar: the SOS button stands that much above it.
+            Box(Modifier.fillMaxWidth().height(86.dp)) {
                 val shape = RoundedCornerShape(24.dp)
                 Row(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp).shadow(10.dp, shape).background(HomewardColors.Text, shape).padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BarTab("Help", "Help near you", Icons.Outlined.HealthAndSafety, open == HomeDrawer.Help, Modifier.weight(1f), onHelp)
-                    BarTab("People", "People who get your SOS", Icons.Outlined.Group, false, Modifier.weight(1f), onPeople)
-                    Spacer(Modifier.weight(1f)) // SOS stands here
-                    BarTab("Scan", "Scan a price, a meter or an exchange board", Icons.Outlined.CameraAlt, false, Modifier.weight(1f), onScan)
-                    BarTab("More", "More", Icons.Outlined.MoreHoriz, open == HomeDrawer.More, Modifier.weight(1f), onMore)
+                    if (guide != null) Walking(guide, onEnd) else {
+                        BarTab("Help", "Help near you", Icons.Outlined.Support, open == HomeDrawer.Help, Modifier.weight(1f), onHelp)
+                        BarTab("People", "People who get your SOS", Icons.Outlined.Group, false, Modifier.weight(1f), onPeople)
+                        Spacer(Modifier.weight(1f)) // SOS stands here
+                        BarTab("Home", "Shows the way back to where you're staying", Icons.Outlined.Home, false, Modifier.weight(1f), onHome, enabled = !goingHome)
+                        BarTab("More", "More", Icons.Outlined.MoreHoriz, open == HomeDrawer.More, Modifier.weight(1f), onMore)
+                    }
                 }
                 SosButton(sosActive, onSos, onTip = { tip = it }, Modifier.align(Alignment.TopCenter))
             }
@@ -92,15 +102,37 @@ fun HomeBar(
     }
 }
 
+// What the bar says in the walking view: "650 m" and "8 min", or where she is going when that isn't known.
+data class Guide(val place: String, val distance: String?, val minutes: String?, val arrived: Boolean)
+
+// What is left on one side of SOS, End on the other, with room between so neither is hit by mistake.
 @Composable
-private fun BarTab(label: String, says: String, icon: ImageVector, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun RowScope.Walking(guide: Guide, onEnd: () -> Unit) {
+    val says = if (guide.distance != null) "${guide.distance}, ${guide.minutes} left to ${guide.place}" else guide.place
+    Column(Modifier.weight(1f).padding(start = 12.dp).clearAndSetSemantics { contentDescription = says }) {
+        Text(guide.distance ?: guide.place, style = if (guide.distance != null) HomewardType.Heading else HomewardType.Label,
+            color = Color.White, maxLines = if (guide.distance != null) 1 else 2, overflow = TextOverflow.Ellipsis)
+        if (guide.minutes != null) Text(guide.minutes, style = HomewardType.Label, color = Color.White.copy(alpha = 0.82f), maxLines = 1)
+    }
+    Spacer(Modifier.width(96.dp)) // SOS stands here
+    Box(Modifier.weight(1f).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(
+            Modifier.clip(CircleShape).background(Color.White).clickable(role = Role.Button, onClickLabel = "End the walk, and its alert if you're late", onClick = onEnd)
+                .heightIn(min = 48.dp).padding(horizontal = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(if (guide.arrived) "Done" else "End", style = HomewardType.Label, maxLines = 1) }
+    }
+}
+
+@Composable
+private fun BarTab(label: String, says: String, icon: ImageVector, on: Boolean, modifier: Modifier, onClick: () -> Unit, enabled: Boolean = true) {
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).clickable(role = Role.Tab, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = says; role = Role.Tab; selected = on; onClick { onClick(); true } }
-            .alpha(if (on) 1f else 0.82f),
+        modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).clickable(enabled = enabled, role = Role.Tab, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = says; role = Role.Tab; selected = on; if (enabled) onClick { onClick(); true } else disabled() }
+            .alpha(if (!enabled) 0.4f else if (on) 1f else 0.82f),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(23.dp))
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
         Text(label, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = HomewardFonts.Body, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, color = Color.White,
             textDecoration = if (on) TextDecoration.Underline else null))
     }

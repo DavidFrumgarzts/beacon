@@ -5,6 +5,7 @@
 import { judge, parseNumber, LABEL } from "../../js/scams.js";
 import { matchPrompt, readMatch, verdictFor, origin } from "../../js/cityscams.js";
 import { aiReady, askAiAboutImage } from "../../js/ai.js";
+import { withDetails } from "../../js/details.js";
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const DOT = { fair: "var(--green)", careful: "var(--yellow)", walk: "var(--amber)", unknown: "var(--muted)" };
@@ -18,7 +19,8 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
   const body = () => {
     const v = s.verdict, w = v?.warning;
     return {
-      start: () => `<p>${!city ? "Turn on location first, so Beacon knows which city you're in." : "Take a photo of a taxi offer, a ticket seller, a money changer or a sign."}</p>
+      start: () => `${!city ? "<p>Turn on location first, so Beacon knows which city you're in.</p>"
+        : withDetails({ id: "d-photo", about: "the photo", tapRow: true, row: '<span class="label">Take a photo of what\'s in front of you</span>', details: '<p class="small">A taxi offer, a ticket seller, a money changer or a sign.</p>' })}
         <p class="small">${esc(status)}</p>
         <label class="btn file">Take a photo<input id="photo" type="file" accept="image/*" capture="environment" hidden></label>
         <button class="link left" id="type">Describe it instead</button>`,
@@ -37,8 +39,8 @@ export function scanScreen(app, { back, backIcon, city, scams, status }) {
         ${w?.fairPrices?.length ? (s.showPrice
           ? `<div class="row"><span>They asked</span><input class="mini" id="num" style="width:90px" inputmode="decimal" aria-label="price"><span>USD</span><button class="chip" id="cmp">Compare</button></div>`
           : '<button class="link left" id="addprice">They told me a price</button>') : ""}
-        ${w ? `<p class="small">${esc(origin(w, city))}</p>
-          <div class="small">${w.sources.map((u) => `<a href="${/^https:\/\//.test(u) ? esc(u) : "#"}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join("<br>")}</div>` : ""}
+        ${w ? `${/* where it comes from always shows (it says when nothing was checked); the links open under it */ withDetails({ id: "d-sources", about: "the sources", tapRow: w.sources.length > 0, row: `<span class="small">${esc(origin(w, city))}</span>`,
+          details: w.sources.length && `<div class="small">${w.sources.map((u) => `<a href="${/^https:\/\//.test(u) ? esc(u) : "#"}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join("<br>")}</div>` })}` : ""}
         </div><button class="link left" id="again">Scan something else</button>`,
     }[s.step]();
   };

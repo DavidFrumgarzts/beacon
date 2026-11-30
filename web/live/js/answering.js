@@ -142,10 +142,23 @@ export function startSaving(getCtx) {
 }
 
 // "Turn off their link": the old link stops working for everyone (the rules refuse it), and the next
-// "Text them their check-in link" makes a new trip and link.
+// "Share your link" makes a new trip and link. Resolves to false, and keeps the link, when the server didn't
+// confirm it: then the old link still works, and she must be told so.
 export async function turnOffLink() {
-  const trip = store.trip, [fs, uid] = await Promise.all([firestore(), signedIn()]);
-  if (trip?.created && fs && uid) await fs.f.updateDoc(fs.f.doc(fs.db, "shares", trip.shareId), { revoked: true }).catch(() => {});
-  stop?.(); stop = null; store.trip = null;
-  clearInterval(saveTimer); saveTimer = null;
+  const trip = store.trip;
+  if (!trip) return true;
+  const forget = () => {
+    if (store.trip?.shareId !== trip.shareId) return;
+    stop?.(); stop = null; store.trip = null;
+    clearInterval(saveTimer); saveTimer = null;
+  };
+  try {
+    const [fs, uid] = await Promise.all([firestore(), signedIn()]);
+    if (!fs || !uid || !navigator.onLine) return false;
+    // A transaction, not a plain write: with no connection it fails instead of waiting on this phone. A write that
+    // landed days later would turn the link off while Beacon still sends her alerts to it.
+    const off = fs.f.runTransaction(fs.db, async (tx) => { tx.update(fs.f.doc(fs.db, "shares", trip.shareId), { revoked: true }); }).then(forget);
+    await Promise.race([off, new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000))]);
+    return true;
+  } catch { return false; }
 }

@@ -32,7 +32,7 @@ button.card { width: 100%; text-align: left; }
 .hotel-pin span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: #2F6BFF; border: 2px solid #fff; font-size: 13px; }
 .map-tools { position: absolute; right: 12px; top: 12px; z-index: 600; }
 .map-tools button { background: #fff; border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 500; box-shadow: 0 1px 3px rgba(16,26,51,.15); }
-.route-card { display: flex; flex-direction: column; gap: 4px; }
+.route-card { flex-direction: column; }
 
 /* Onboarding (Figma "Onboarding v3"): Figtree, pictures full width, text in a padded column. */
 .onb { flex: 1; display: flex; flex-direction: column; font-family: "Figtree", var(--body); padding-bottom: 24px; }
@@ -179,7 +179,6 @@ button.card { width: 100%; text-align: left; }
   .sheet .chips::-webkit-scrollbar { display: none; }
   .sheet .chip { flex: none; }
   .sheet .card.slim { padding: 10px 14px; }
-  .sheet .card.slim p { display: none; }
 }
 /* The remaining screens, laid out like the iPhone app. */
 /* Fields: white with no outline, as on the iPhone (on the warm background they need none). */
@@ -313,26 +312,28 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 #app:has(> .sheet.dock) { position: relative; height: 100dvh; }
 .home-top { position: absolute; z-index: 2; left: 16px; right: 16px; top: calc(12px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
 .home-top > * { pointer-events: auto; }
-.home-top .askbar { margin: 0; color: var(--muted); }
-.home-top .askbar .logo { width: 26px; height: 26px; flex: none; margin-left: -4px; }
+.home-top .askbar { margin: 0; padding: 6px 6px 6px 14px; min-height: 60px; gap: 12px; color: var(--muted); }
+.home-top .askbar input { height: 44px; font-size: 16px; } /* 16 px: an iPhone zooms the page on smaller text */
+.home-top .askbar .logo { width: 26px; height: 26px; flex: none; margin: 0; border-radius: 6px; }
 .home-top .askbar .sq { width: 44px; height: 44px; border-radius: 15px; }
-.home-top .hint { position: static; transform: none; box-shadow: 0 1px 3px rgba(16,26,51,.15); }
+.home-top .hint { position: static; transform: none; padding: 8px 12px; border: var(--ol); border-radius: 14px; }
 .home-top .map-tools { position: static; display: flex; gap: 8px; }
-#app > .sheet.dock { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; top: auto; margin: 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); background: none; border: 0; border-radius: 0; gap: 12px; overflow: visible; pointer-events: none; }
+#app > .sheet.dock { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; top: auto; margin: 0; padding: 0 16px max(16px, calc(6px + env(safe-area-inset-bottom))); background: none; border: 0; border-radius: 0; gap: 28px; /* the card clears the SOS button, which stands above the bar */ overflow: visible; pointer-events: none; }
 .dock > * { pointer-events: auto; }
 #drawer:empty { display: none; }
 .drawer { background: var(--bg); border: var(--ol); border-radius: 26px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; max-height: 58dvh; overflow-y: auto; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; }
 .drawer-head h2 { margin: 0; }
-.drawer-x { width: 36px; height: 36px; margin-right: -6px; display: grid; place-items: center; color: var(--muted); }
+.drawer-x { flex: none; width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; color: var(--muted); }
 .drawer-x svg { width: 20px; height: 20px; }
 .drawer .card.slim { padding: 12px 14px; }
 .dockbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; height: 66px; padding: 0 6px; border-radius: 24px; background: var(--ink); box-shadow: 0 6px 18px rgba(16,26,51,.22); }
 .dockbar > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 100%; color: #fff; font: 500 11px/14px var(--body); opacity: .82; }
 .dockbar > button.on { opacity: 1; }
+.dockbar > button:disabled { opacity: .5; }
 .dockbar > button.on span { text-decoration: underline; text-underline-offset: 3px; }
 .dockbar > button svg { width: 23px; height: 23px; stroke: currentColor; }
-.dockbar .sosfab { position: relative; justify-self: center; width: 72px; height: 72px; margin-top: -26px; border-radius: 50%; background: var(--red); border: 4px solid #fff; box-sizing: border-box; opacity: 1; gap: 0; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 3px 0 var(--ink); }
+.dockbar .sosfab { position: relative; justify-self: center; width: 72px; height: 72px; margin-top: -34px; border-radius: 50%; background: var(--red); border: 4px solid #fff; box-sizing: border-box; opacity: 1; gap: 0; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 3px 0 var(--ink); }
 .sosfab b { position: relative; font: 700 17px/20px var(--display); letter-spacing: .3px; }
 .sosfab small { position: relative; font: 500 10px/12px var(--body); opacity: .9; }
 .sosfab::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,.28); transform: scale(0); }
@@ -369,18 +370,54 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 /* A picture screen fills the phone from edge to edge, under the notch and the home bar too. */
 .intro { min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
 
-/* ---------- Home, turned over: SOS and the buttons on top, Beacon's search bar at the bottom ----------
-   The bar is a maps search and Ask Beacon in one; suggestions, answers and route cards open just above it. */
-.home-top { align-items: stretch; }
-.home-top > :not(.dockbar) { align-self: flex-start; }
-.home-top .dockbar { height: 62px; margin-bottom: 14px; }
-.home-top .dockbar .sosfab { margin-top: 0; transform: translateY(14px); }
-.home-top .sostip { bottom: auto; top: calc(100% + 10px); }
-#app > .sheet.dock { bottom: var(--kb, 0px); }
-.dock .askbar { margin: 0; padding: 6px 6px 6px 14px; }
-.dock .askbar .logo { width: 26px; height: 26px; flex: none; }
-.dock .askbar input { height: 44px; font-size: 16px; } /* 16 px: an iPhone zooms the page on smaller text */
-.dock .askbar .sq { width: 44px; height: 44px; border-radius: 15px; }
+/* ---------- Home's cards: what she asked (under the Ask bar) and what the map shows (over the bottom bar) ---------- */
+#app:has(> .sheet.dock) { padding-bottom: 0; } /* the keyboard slides over the map and the bar; nothing is pushed up */
+.home-top > #askform, #asked, #areanote:has(.card) { width: 100%; }
+#asked:empty, #areanote:empty { display: none; }
+#asked .drawer { max-height: min(45dvh, calc(100dvh - var(--kb, 0px) - 104px - env(safe-area-inset-top))); }
+.over { display: flex; flex-direction: column; gap: 8px; max-height: 58dvh; overflow-y: auto; border-radius: 22px; }
+.drawer.say { flex-direction: row; align-items: flex-start; justify-content: space-between; white-space: pre-line; padding: 8px 12px 12px 16px; }
+.drawer.say p { margin-top: 10px; font-size: 15px; line-height: 20px; }
+/* The short route card: the place, one line, warnings if there are any, Navigate. */
+.route-card { align-items: stretch; gap: 10px; padding: 12px 16px 13px; }
+.route-head { display: flex; align-items: flex-start; gap: 8px; }
+.route-head h2 { margin-top: 6px; overflow-wrap: anywhere; }
+.route-line { font-size: 15px; line-height: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+#warnings { display: flex; flex-direction: column; gap: 8px; }
+#warnings:empty { display: none; }
+.warn { display: flex; gap: 8px; font-weight: 500; font-size: 15px; line-height: 20px; color: var(--ink); }
+.warn svg { flex: none; width: 18px; height: 18px; }
+/* Under the Ask bar: the red zone near her, or what the map's red areas are. */
+#areanote .card { padding: 12px; }
+#areanote .card .grow { display: flex; flex-direction: column; min-width: 0; }
+#areanote .bang { flex: none; width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
+.legend { display: flex; gap: 12px; padding: 8px 12px; border: var(--ol); border-radius: 14px; background: var(--surface); font-size: 13px; line-height: 18px; pointer-events: none; }
+.legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; background: #F4C3BC; border: 1px solid #E39C92; box-sizing: border-box; } /* both kinds are drawn the same */
+
+/* ---------- Navigate: the walking view (app.js startNav, navview.js) ---------- */
+#navmap { position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; }
+#navmap.on { opacity: 1; pointer-events: auto; }
+#navmap .maplibregl-ctrl-top-left { top: env(safe-area-inset-top); }
+.navme { width: 34px; height: 34px; }
+.navleft, .navright { display: none; }
+#navstrip { flex-direction: column; align-items: stretch; gap: 8px; width: 100%; padding: 12px 14px; max-height: 42dvh; overflow-y: auto; }
+#navstrip[hidden], #navwarn:empty, #navmsg:empty { display: none; }
+#navwarn { display: flex; flex-direction: column; gap: 8px; }
+.recenter { position: absolute; right: 16px; bottom: calc(100% + 64px); /* above SOS's "Keep holding" tip */ min-height: 48px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border: var(--ol); border-radius: 18px; background: var(--surface); font-weight: 500; font-size: 15px; box-shadow: var(--step); }
+.recenter[hidden] { display: none; }
+.recenter svg { width: 18px; height: 18px; }
+.navigating #askform, .navigating #asked, .navigating .hint, .navigating .map-tools, .navigating #drawer, .navigating .leaflet-control-zoom { display: none !important; }
+/* What is left on one side of SOS, End on the other, with room between so neither is hit by mistake. */
+.navigating .dockbar { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
+.navigating .dockbar > button:not(.sosfab) { display: none; }
+.navigating .navleft { display: flex; flex-direction: column; padding-left: 12px; min-width: 0; color: #fff; font-variant-numeric: tabular-nums; }
+.navleft b { font: 600 18px/24px var(--display); white-space: nowrap; }
+.navleft b.name { font: 500 15px/20px var(--body); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.navleft span { font: 500 15px/20px var(--body); opacity: .82; }
+.navigating .navright { display: block; text-align: right; padding-right: 6px; }
+.navright button { min-height: 44px; padding: 0 18px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 500; font-size: 15px; }
+#areanote .why { color: var(--ink); margin-top: 4px; }
 .drawer .chips { flex-wrap: wrap; }
 .drawer.answer .drawer-head { align-items: flex-start; gap: 10px; }
 .drawer.answer .asked { margin: 6px 0 0; font-weight: 600; }
@@ -391,10 +428,62 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .sugg .grow { display: flex; flex-direction: column; min-width: 0; }
 .sugg .label, .sugg .grow .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sugg .pin { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--blue); border: 2px solid var(--ink); box-sizing: border-box; }
-@media (max-width: 899px) { .homemap .leaflet-bottom { bottom: 92px; } }
-@media (min-width: 900px) { .home-top { width: 420px; } }
 /* Where a searched answer came from: one very small word, bottom left; tap to see the pages. */
 .drawer.answer .srcs { margin: -4px 0 0; font-size: 11px; line-height: 16px; color: var(--muted); align-self: flex-start; }
 .drawer.answer .srcs summary { cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 2px; }
 .drawer.answer .srcs summary::-webkit-details-marker { display: none; }
 .drawer.answer .srcs a { display: block; color: var(--muted); padding-top: 3px; }
+
+/* ---------- People: her name, the link and her people, one column like the iPhone app ---------- */
+.people .title-row { gap: 6px; }
+.people .drawer-x { color: var(--ink); }
+.people .error { min-height: 0; margin: 0; overflow-wrap: anywhere; }
+.people .error:empty { display: none; }
+.people .danger { color: var(--red); }
+.people .btn.quiet { background: var(--surface); }
+.person { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 16px; }
+.person > button { display: flex; align-items: center; gap: 8px; min-height: 44px; text-align: left; }
+.person .label { overflow-wrap: anywhere; }
+.person svg { width: 18px; height: 18px; color: var(--muted); }
+.person > button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.person .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.person .link { min-height: 44px; }
+.menu { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 16px; }
+.menu > * { min-height: 44px; text-align: left; font-weight: 500; font-size: 15px; }
+.menu .two { display: flex; gap: 10px; margin-top: 10px; }
+.menu .two > * { flex: 1; min-height: 44px; border: var(--ol); border-radius: 14px; background: var(--surface); font-weight: 500; font-size: 14px; }
+@media (min-width: 900px) {
+  .screen.settings.people { display: flex; max-width: 548px; margin: 0 auto; padding: 110px 24px 40px; gap: 12px; }
+  .screen.settings.people > * { margin-bottom: 0; }
+  .screen.settings.people > .menu { order: 0; }
+}
+@media (max-width: 899px) { .screen.settings.people { gap: 12px; padding: max(12px, env(safe-area-inset-top)) 20px 24px; } }
+
+/* ---------- Tap for a description (js/details.js, like the iPhone app's WithDetails) ----------
+   The row, an info icon (filled in when open), and the description in place under it. */
+.details { min-width: 0; width: 100%; }
+.details-head, .details-row { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 44px; text-align: left; }
+.details-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.details-main > .card { flex: 1; min-width: 0; }
+.details-icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+.details-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+[aria-expanded="true"].details-icon circle, [aria-expanded="true"] > .details-icon circle { fill: currentColor; }
+[aria-expanded="true"].details-icon path, [aria-expanded="true"] > .details-icon path { stroke: #fff; }
+.details-text { padding-top: 8px; animation: details-in .15s ease-out; }
+.details-text[hidden] { display: none; }
+.details-text p { margin: 0; }
+@keyframes details-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .details-text { animation: none; } }
+.card:not(.person) span.label, .card span.small, .ready-row span.label, .ready-row span.small { display: block; }
+.card:has(> .details > .details-row), .card.col:has(> .details > .details-row) { padding-right: 6px; }
+#areanote .card:has(.details) { box-shadow: var(--step); margin-bottom: 3px; }
+.card .link.drive { align-self: flex-start; min-height: 44px; display: flex; align-items: center; }
+#mailbox .details-main > .btn { flex: 1; min-width: 0; }
+.stay-choices .details-text .small { margin: 0 2px; }
+/* Ticks line up with the one in a row that has an info icon. */
+.ready-row .details-row { width: calc(100% + 12px); }
+.ready-rows:has(.details) .ready-row:not(:has(.details)) { padding-right: 36px; }
+.ready-row .details-text { padding: 2px 0 4px 48px; }
+.zone-pop .details-row { font-size: 12px; }
+.zone-pop .details-text { padding-top: 0; max-height: 96px; overflow-y: auto; }
+.zone-pop .zone-links a { display: block; padding: 6px 0; }

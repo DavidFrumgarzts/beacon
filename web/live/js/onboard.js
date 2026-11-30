@@ -11,6 +11,8 @@ import { checkinLink } from "./answering.js";
 import { bookingScreen } from "./bookingscreen.js";
 import { intro } from "./intro.js";
 import { gmailAvailable } from "./gmail.js";
+import { suggestUnder } from "./suggest.js";
+import { withDetails, redrawBox } from "../../js/details.js";
 
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const TINTS = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(--amber)"], ["var(--green-tint)", "var(--green)"]];
@@ -20,7 +22,7 @@ const page = (cls, tint, shape, art, alt, body) => `<div class="intro stay ${cls
   <div class="intro-art" role="img" aria-label="${alt}">${SHAPES}<img class="intro-layer" id="art" src="img/intro/${art}.webp" alt="" draggable="false"></div>${body}</section></div>`;
 
 // ctx: { city: () => ({name, country}), numbers: () => ({police, ambulance}), counts: () => ({hospitals, police, pharmacies, scams, researching}),
-//        onPosition(pos), done() }
+//        near: () => {lat, lng} | null, onPosition(pos), done() }
 export function onboarding(app, ctx) {
   const $ = (s) => app.querySelector(s);
   let step = "intro", readyTimer = null;
@@ -61,8 +63,9 @@ export function onboarding(app, ctx) {
          <div class="stay-choices">
            ${store.contacts.map((c, i) => { const [t, col] = TINTS[i % 3]; return `<div class="card"><div class="tile" style="background:${t};color:${col};font-weight:600">${esc(c.name[0]?.toUpperCase())}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(shortPhone(c.phone))}</p></div><button class="link small" data-del="${i}">Remove</button></div>`; }).join("")}
            <div class="card col" id="family"><div class="label">Send ${esc(joinNames(store.contacts.map((c) => c.name)))} the Beacon Family app</div>
-             <p class="small" id="famlink" style="word-break:break-all;color:var(--muted)">${familyLink ? "" : navigator.onLine ? "Making their link…" : "Beacon needs a connection once to make the link."}</p>
-             <button class="btn quiet" id="copy">Copy the link</button></div>
+             <p class="small">Anyone with your link can see your last saved place. It updates while Beacon is open.</p>
+             <button class="btn quiet" id="copy">Copy the link</button>
+             <p class="small" id="famlink" role="status" style="word-break:break-all;color:var(--muted)">${familyLink || navigator.onLine ? "" : "Beacon needs a connection once to make the link."}</p></div>
            <button class="btn" id="go">Continue</button><button class="btn quiet" id="more">Add another person</button></div>`;
     app.innerHTML = page(`people${cheer ? " cheer" : ""}`, "#E4F4EC", "#BFE6D2", "6-family", "The traveler in a hug with her mother and father, a dog beside them.", body);
     cheer = false; note = "";
@@ -93,7 +96,7 @@ export function onboarding(app, ctx) {
       if (!link) return;
       try { await navigator.clipboard.writeText(familyText(link)); $("#copy").textContent = "Copied. Paste it in a message to them."; } catch { $("#famlink").textContent = link; }
     };
-    makeFamilyLink(); // shows the link under the card as soon as it exists
+    makeFamilyLink(); // made now, so Copy works at once; says so under the button when it can't be
   }
 
   // ---------- "Where are you staying?": her home or her hotel, typed in, or found in her booking emails ----------
@@ -103,31 +106,41 @@ export function onboarding(app, ctx) {
     app.innerHTML = page("", "#E7EEFF", "#C9D8FF", "5-stay", "The traveler arrives with a suitcase at a small hotel next to a house, under a map pin with a home on it.",
       `<div class="intro-text"><h1>Where are<br>you staying?</h1></div>
       <div class="stay-choices">${typing
-        ? `<form id="addr"><input class="field" id="address" placeholder="Street and number, city, country" autocomplete="street-address" aria-label="Your address"><button class="btn">Save this address</button></form><button class="link" id="other">Use my email instead</button>`
-        : `<button class="btn" id="mail">Find my hotel in my email</button><p class="small" id="mailnote">Beacon looks only for hotel bookings, and reads them on this device.</p><button class="btn quiet" id="type">Type my address</button>`}
+        ? `<form id="addr"><input class="field" id="address" placeholder="Street and number, city, country" autocomplete="street-address" aria-label="Your address"><div id="found"></div><button class="btn">Save this address</button></form><button class="link" id="other">Use my email instead</button>`
+        : `<div id="mailbox"><button class="btn" id="mail">Find my hotel in my email</button></div><p class="small" id="mailnote">Beacon looks only for hotel bookings, and reads them on this device.</p><button class="btn quiet" id="type">Type my address</button>`}
         <button class="link" id="skipstay">Skip</button></div>`);
     $("#skipstay").onclick = next;
     const open = (start) => bookingScreen(app, { skip: next, back: next, start });
     $("#type")?.addEventListener("click", () => { typing = true; stay(); $("#address").focus(); });
     $("#other")?.addEventListener("click", () => { typing = false; stay(); });
     $("#addr")?.addEventListener("submit", (e) => { e.preventDefault(); const a = $("#address").value.trim(); if (a) open({ address: a }); });
-    $("#mail")?.addEventListener("click", async () => open((await gmailAvailable()) ? { gmail: true } : null));
-    // Without Gmail set up on this site she can still paste a booking: say so on the button.
-    gmailAvailable().then((ok) => { if (!ok && $("#mail")) { $("#mail").textContent = "Add my hotel booking"; $("#mailnote").textContent = "Paste the confirmation email. Beacon reads it on this device."; } });
+    if ($("#address")) suggestUnder($("#address"), $("#found"), () => ctx.near?.() ?? null, (x) => open({ address: [x.name, x.where].filter(Boolean).join(", "), picked: x }));
+    const useMail = () => $("#mail")?.addEventListener("click", async () => open((await gmailAvailable()) ? { gmail: true } : null));
+    useMail();
+    // Without Gmail set up on this site she can still paste a booking: say so on the button, and how beside it.
+    // What happens to her email always shows.
+    gmailAvailable().then((ok) => {
+      if (ok || !$("#mailbox")) return;
+      $("#mailbox").innerHTML = withDetails({ id: "d-booking", about: "adding a booking", row: '<button class="btn" id="mail">Add my hotel booking</button>', details: '<p class="small">Paste the confirmation email.</p>' });
+      $("#mailnote").textContent = "Beacon reads it on this device.";
+      useMail();
+    });
   }
 
   // ---------- "Getting <city> ready": what Beacon has saved for where she is, filling in as it arrives ----------
   function ready() {
     const c = ctx.city(), n = ctx.counts(), name = c.name || "your city";
-    const row = (title, detail, done, [tint, color, glyph]) => `<div class="ready-row"><div class="tile" style="background:${tint};color:${color}">${glyph}</div><div class="grow"><div class="label">${title}</div>${detail ? `<p class="small">${detail}</p>` : ""}</div><span class="ready-mark ${done ? "done" : ""}" aria-label="${done ? "Done" : "Working on it"}"></span></div>`;
+    // about: a description that opens when she taps the row. What was found, or not found, always shows (detail).
+    const row = (title, detail, done, [tint, color, glyph], about = "") => `<div class="ready-row">${withDetails({ id: "d-areas", about: "the areas to avoid", tapRow: true, details: about && `<p class="small">${about}</p>`,
+      row: `<span class="tile" style="background:${tint};color:${color}">${glyph}</span><span class="grow"><span class="label">${title}</span>${detail ? `<span class="small">${detail}</span>` : ""}</span><span class="ready-mark ${done ? "done" : ""}" role="img" aria-label="${done ? "Done" : "Working on it"}"></span>` })}</div>`;
     // "0 hospitals" reads like a bug: say plainly that none was found.
     const count = (k, one, many, none) => (k ? `${k} ${k === 1 ? one : many}` : n.placesDone ? none : many[0].toUpperCase() + many.slice(1));
     const rows = `${row(count(n.hospitals, "hospital", "hospitals", "No hospital found nearby"), n.nearestHospital ? `Nearest: ${esc(n.nearestHospital)}` : "", n.placesDone, ["var(--red-tint)", "var(--red)", "+"])}
       ${row(count(n.police, "police station", "police stations", "No police station found nearby"), "", n.placesDone, ["var(--blue-tint)", "var(--blue)", "◆"])}
       ${row(count(n.pharmacies, "24-hour pharmacy", "24-hour pharmacies", "No 24-hour pharmacy nearby"), n.placesDone && !n.pharmacies ? "Hospitals are saved instead" : "", n.placesDone, ["var(--green-tint)", "var(--green)", "✚"])}
-      ${row(n.areasResearching ? "Areas to avoid at night" : `${n.areas} ${n.areas === 1 ? "area" : "areas"} to avoid at night`, n.areasResearching ? "Reading travel advice and reports…" : n.areas ? "Your routes go around them." : "None found in travel advice yet", !n.areasResearching, ["var(--red-tint)", "var(--red)", "◐"])}`;
+      ${row(n.areasResearching ? "Areas to avoid at night" : `${n.areas} ${n.areas === 1 ? "area" : "areas"} to avoid at night`, n.areasResearching ? "Reading travel advice and reports…" : n.areas ? "" : "None found in travel advice yet", !n.areasResearching, ["var(--red-tint)", "var(--red)", "◐"], !n.areasResearching && n.areas ? "Your routes go around them." : "")}`;
     // Redrawn every 2 seconds while things arrive: only the parts that change, so the picture stays still.
-    if ($(".intro.ready")) { $("#rows").innerHTML = rows; $("#readyh").innerHTML = `Getting<br>${esc(name)} ready`; $("#go").textContent = `Start exploring${c.name ? ` ${c.name}` : ""}`; return; }
+    if ($(".intro.ready")) { redrawBox($("#rows"), rows); $("#readyh").innerHTML = `Getting<br>${esc(name)} ready`; $("#go").textContent = `Start exploring${c.name ? ` ${c.name}` : ""}`; return; }
     app.innerHTML = page("ready", "#FFEBDA", "#FFD5AE", "7-city", "The traveler walks down a street with a hospital, a police station and a home, and a signpost pointing to each.",
       `<div class="intro-text"><h1 id="readyh">Getting<br>${esc(name)} ready</h1>
         ${c.name ? "" : "<p>Turn on location so Beacon knows which city you're in.</p>"}</div>

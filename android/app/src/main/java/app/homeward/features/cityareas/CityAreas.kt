@@ -113,9 +113,11 @@ object CityAreas {
     fun cardNote(look: CityLook) =
         if (look.areas.isEmpty()) "None named in travel advice or reports. That doesn't mean everywhere is safe." else "Tap a red area to see why and where it comes from."
 
-    // What a tap on a red area shows: its name, why, and the sites it comes from.
+    const val REPORTED = "Reported online"
+
+    // What a tap on a red area shows, as one text: its name, why, and the sites it comes from (CityAreaDetails).
     fun about(area: CityArea): String =
-        listOfNotNull(area.name, area.why.takeIf { it.isNotBlank() }, "Reported online" + area.sources.joinToString("") { " · $it" }).joinToString("\n\n")
+        listOfNotNull(area.name, area.why.takeIf { it.isNotBlank() }, REPORTED + area.sources.joinToString("") { " · $it" }).joinToString("\n\n")
 
     // The areas as red zones, so the map draws them the same way as the saved pack's.
     fun zones(look: CityLook): List<SafetyZone> =

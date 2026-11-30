@@ -12,7 +12,7 @@ import { shareText } from "../../js/share.js";
 import { OFF_TOPIC, SCOPE, isOffTopic, isUrgent } from "../../js/scope.js";
 import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
-import { savedTrip, planTrip, routeTo, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
+import { savedTrip, planTrip, routeTo, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip, saveStreets } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
 import { researchedAreas, researchAreas, findCity, areaState, askOnline } from "./areasearch.js";
 import { cityAsked } from "../../js/arearesearch.js";
@@ -20,15 +20,21 @@ import { areaLines } from "../../js/areas.js";
 import { phoneFit } from "../../js/phonefit.js";
 import { holdButton } from "./holdbutton.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
-import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
+import { zonesToShow } from "../../js/unsafe.js";
 import { addBaseMap, loadVectorMap, GLOBE_BELOW, placeAt } from "./basemap.js";
-import { recordTrail, startAnswering, startSaving, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
-import { sendAlert, alertsSent } from "./notify.js";
+import { recordTrail, startAnswering, startSaving, checkinLink, paused, setPaused, turnOffLink, trail } from "./answering.js";
+import { sendAlert, alertsSent, alertWaiting } from "./notify.js";
 import { dangerAlerts, stoppedMinutes, shouldAlertStill, watchRoute, routeIsLate } from "../../js/alerts.js";
 import { onboarding } from "./onboard.js";
 import { bookingScreen } from "./bookingscreen.js";
 import { aiScreen } from "./aiscreen.js";
+import { withDetails, redrawBox } from "../../js/details.js";
 import { savedBooking } from "./bookingflow.js";
+import { suggest, PAUSE_MS } from "./suggest.js";
+import { exactStay, quietStay, houseTap, tooFar, MAX_WALK_M, THERE_M } from "../../js/stay.js";
+import { DANGER_ADVICE, endOf, routeSummary, routeWarnings } from "../../js/routecard.js";
+import { hasArrived, metresToEdge, navStatus, navShot, screenOnFor } from "../../js/navigate.js";
+import { openNavView } from "./navview.js";
 import { hospitalsAround, saveHospitalDrive, savedHospitalDrive } from "./drive.js";
 import { driveText, googleMapsLink } from "../../js/trip.js";
 import { placeFromPlan, isPlanning, destinationFrom } from "../../js/trip.js";
@@ -57,37 +63,38 @@ const BADGE = {
 };
 const icon = {
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
-  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.8-7 10-4-2.200-7-5.500-7-10V6z"/><path d="M12 8.500v6M9 11.500h6"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.8"/><path d="M5.6 5.6l3.700 3.700M14.700 14.700l3.700 3.700M18.400 5.600l-3.700 3.700M9.300 14.700l-3.700 3.700"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   chip: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>',
-  people: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.8 5 4.5"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500c0-3.400 2.700-5.500 6.200-5.500s6.200 2.100 6.200 5.500z"/><path d="M15.200 4.900a3.400 3.400 0 010 6.200M17.200 14.600c2.400.6 4 2.400 4 4.900h-3"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="#22A06B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" aria-label="Warning" role="img"><path d="M12 3.500l9.500 17h-19z" fill="#E07A2B" stroke="#E07A2B" stroke-width="1.500" stroke-linejoin="round"/><path d="M12 10v4.500M12 17.500v.1" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+  locate: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 3.500L3 10.700l7.200 3.100 3.100 7.200z" fill="#2F6BFF"/></svg>',
   house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z"/></svg>',
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg>',
 };
-const savedHotel = () => {
-  let b = null; try { b = JSON.parse(localStorage.getItem("beacon.booking")); } catch { /* none */ }
-  if (!b?.at || b.sample || !where()) return null;
-  return meters(where(), { lat: b.at[0], lng: b.at[1] }) < 30000 ? b.at : null; // only a hotel in the city she's in
-};
+const inThisCity = (at) => (at && where() && meters(where(), { lat: at[0], lng: at[1] }) < 30000 ? at : null); // only a hotel in the city she's in
+const savedHotel = () => inThisCity(exactStay(savedBooking())?.at);
 // The saved hospital drive, only when it was worked out near where she is now (never another city's).
 const driveHere = () => { const d = savedHospitalDrive(); return d && where() && meters(where(), { lat: d.from[0], lng: d.from[1] }) < 5000 ? d : null; };
 const homeName = () => (savedTrip()?.homeIsHotel ? "home" : "where you started");
 const compassWord = { N: "north", NE: "north-east", E: "east", SE: "south-east", S: "south", SW: "south-west", W: "west", NW: "north-west" };
-// The way back as words: "2.9 km · 36 min on busy, lit streets" or, off the saved streets, direction and distance.
+// A route in one line for the answers: "2.9 km · 36 min." and its warnings. Off the saved streets: direction and distance.
 function wayText(w) {
   if (!w) return "";
   if (w.arrived) return `You're at ${homeName()}.`;
   if (w.partial) return `You're outside the streets Beacon saved. ${homeName()[0].toUpperCase() + homeName().slice(1)} is ${dist(w.direction.metres)} to the ${compassWord[w.direction.compass]}. This is a direction, not a full route.`;
-  if (w.route.quick) return `${dist(w.route.metres)} · ${w.route.minutes} min. No areas to avoid on the way.`;
-  const r = w.route, f = w.fastest, extra = f && r.minutes > f.minutes ? ` ${r.minutes - f.minutes} min longer than the fastest way, and it stays on busier streets.` : "";
-  if (r.dangerMetres) return `${dist(r.metres)} · ${r.minutes} min. There's no way around it: this route goes through an area to avoid for ${dist(r.dangerMetres)}. Stay on the main road and keep your phone ready.`;
-  return `${dist(r.metres)} · ${r.minutes} min on busy, lit streets.${extra}${f?.dangerMetres ? " It goes around the areas to avoid." : ""}`;
+  return [`${routeSummary(w.route)}.`, ...warningsFor(w)].join(" ");
 }
+// What is on a route, from every area known now. Worked out each time it shows, so a new area counts at once.
+const warningsFor = (w) => (w?.route && !w.drive ? routeWarnings(w, areasAllNight(city.name), policeZones(w), backName()) : []);
+const backName = () => (homeName() === "home" ? "Home" : "Where you started"); // the end of a saved way back
+const warningLines = (w) => warningsFor(w).map((x) => `<p class="warn">${icon.warn}<span>${esc(x)}</span></p>`).join("");
 let lastGo = null; // the last route to a typed address ({route, fastest, to}), for "Show the route on the map"
 let avoiding = null; // corners tapped while marking an area to avoid
 const helpPlace = () => (where() ? nearest(here.places, where(), ["police", "hospital"]) || nearest(here.places, where()) : null);
@@ -100,57 +107,93 @@ function panel() {
   side.className = "side"; // no longer Home's sheet, so GPS updates don't redraw Home over the chat
   return side;
 }
-wide.addEventListener("change", () => { if (app.querySelector(":scope > .side")) home(); });
+wide.addEventListener("change", () => { if (app.querySelector(":scope > .side")) backHome(); });
 
-// ---------- Setup: your name and who gets your SOS ----------
-function setup() {
-  // Laid out like the iPhone app's people and Family screens: who gets the SOS, the family link, pause, and what was sent.
-  const time = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const tints = [["var(--blue-tint)", "var(--blue)"], ["var(--amber-tint)", "var(--amber)"], ["var(--green-tint)", "var(--green)"]];
-  const answers = answersSent().slice(0, 5), alerts = alertsSent().slice(0, 5);
-  app.innerHTML = `<div class="screen settings">
-    <div class="title-row"><button class="back-inline" id="backtop" aria-label="Back">${icon.back}</button><h1>Your people</h1></div>
+// ---------- People: her name, the link, and the people who get her SOS ----------
+// The same as the iPhone app's People screen: a person's number shows when she taps them, the form when she taps
+// "Add person", and the menu pauses her location or turns the link off.
+// What the link really gives on the website: it can only share while it's open, and the last place stays.
+const LINK_LINE = "Anyone with your link can see your last saved place. It updates while Beacon is open.";
+const PAUSED_LINE = "Location sharing is paused. Your last saved place may still show.";
+const personForm = { open: null, adding: false, menu: false, off: false, name: "", phone: "" };
+function setup(note = "") {
+  const p = personForm;
+  const picker = "contacts" in navigator && "select" in navigator.contacts;
+  const waiting = alertWaiting(), last = alertsSent()[0];
+  const time = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const status = last && last.status[0].toUpperCase() + last.status.slice(1);
+  const alertLine = waiting ? `Waiting for internet: ${waiting}` : last ? `Last alert, ${time(last.at)}: ${last.what}. ${status}.` : "";
+  app.innerHTML = `<div class="screen settings people">
+    <div class="title-row"><button class="back-inline" id="backtop" aria-label="Back">${icon.back}</button><h1 class="grow">People</h1>
+      <button class="drawer-x" id="menu" aria-label="Location sharing and link" aria-expanded="${p.menu}">${icon.more}</button></div>
+    ${p.menu ? `<div class="card rows menu"><button id="pause">${paused() ? "Resume location sharing" : "Pause location sharing"}</button>${store.trip ? (p.off
+      ? `<div><p class="small">It stops working for everyone, and they stop getting your location and alerts. You can share a new one.</p><div class="two"><button id="linkoff" class="danger">Turn off your link</button><button id="keeplink">Cancel</button></div></div>`
+      : `<button id="askoff" class="danger">Turn off your link</button>`) : ""}</div>` : ""}
     <input class="field" id="name" placeholder="Your first name" value="${esc(store.name)}" autocomplete="given-name" aria-label="Your first name">
-    <h2>Who gets your SOS</h2>
-    ${store.contacts.map((c, i) => `<div class="card"><div class="tile" style="background:${tints[i % 3][0]};color:${tints[i % 3][1]};font-weight:600">${esc(c.name[0]?.toUpperCase() || "")}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(c.phone)}</p></div><button class="link small" data-del="${i}">Remove</button></div>`).join("")}
-    <input class="field" id="cname" placeholder="Name (Mom, a friend…)">
-    <input class="field" id="cphone" placeholder="Phone with country code, +1 212 555 0100" inputmode="tel">
-    <p class="error" id="error"></p>
-    <button class="link left" id="add">+ Add person</button>
-    ${store.contacts.length ? `<div class="card col"><div class="row-head"><div class="tile" style="background:var(--blue-tint)">${icon.people}</div><h2>They can ask how you are</h2></div>
-      <a class="btn" id="sendlink" href="#">Send them the link</a>
-      ${store.trip ? '<button class="link left small" id="linkoff">Turn off their link (they\'ll need a new one)</button>' : ""}</div>
-    <label class="card"><div class="tile" style="background:var(--amber-tint);color:var(--amber)">${icon.pause}</div><span class="label grow">Pause answers</span><input type="checkbox" class="switch" id="pause" ${paused() ? "checked" : ""}></label>
-    ${answers.length ? "<h2>Answers sent</h2>" + answers.map((a) => `<p class="small">${esc(a.who)} asked at ${time(a.askedAt)} · Beacon answered: “${esc(a.text)}”</p>`).join("") : ""}
-    ${alerts.length ? "<h2>Alerts sent</h2>" + alerts.map((t) => `<p class="small">${time(t.sentAt)}: ${esc(t.what)} (${esc(t.status)})</p>`).join("") : ""}` : ""}
-    <div class="grow"></div>
-    <button class="btn" id="done">Done</button>
+    <button class="btn" id="sendlink">Share your link</button>
+    <p class="small" id="linkline">${paused() ? PAUSED_LINE : LINK_LINE}</p>
+    <p class="error" id="error" role="status">${esc(note)}</p>
+    ${store.contacts.map((c, i) => `<div class="card person"><button data-open="${i}" aria-expanded="${p.open === i}"><span class="label grow">${esc(c.name)}</span>${icon.down}</button>${p.open === i
+      ? `<div class="row-between"><span class="small">${esc(c.phone)}</span><button class="link danger" data-del="${i}" aria-label="Remove ${esc(c.name)}">Remove</button></div>` : ""}</div>`).join("")}
+    ${picker ? '<button class="btn quiet" id="pick">Choose from contacts</button>' : ""}
+    ${p.adding ? `<form class="stack" id="addform"><input class="field" id="cname" placeholder="Their name, e.g. Mom" value="${esc(p.name)}" autocomplete="off" aria-label="Their name">
+      <input class="field" id="cphone" placeholder="Phone with country code, e.g. +972…" value="${esc(p.phone)}" inputmode="tel" autocomplete="off" aria-label="Their phone number">
+      <button class="btn quiet">Add</button><button class="link center-self" type="button" id="canceladd">Cancel</button></form>` : '<button class="btn quiet" id="addperson">Add person</button>'}
+    ${alertLine ? `<p class="small">${esc(alertLine)}</p>` : ""}
   </div>`;
-  const add = () => {
-    const name = $("#cname").value.trim(), phone = cleanPhone($("#cphone").value);
-    if (!name && !$("#cphone").value.trim()) return true;
-    if (!name || !phone) { $("#error").textContent = "Add a name and a phone number that starts with + and the country code."; return false; }
-    store.name = $("#name").value; store.addContact(name, phone); return true;
-  };
-  $("#add").onclick = () => add() && setup();
-  $("#pause")?.addEventListener("change", (e) => setPaused(e.target.checked));
-  $("#linkoff")?.addEventListener("click", async () => { await turnOffLink(); setup(); });
-  $("#sendlink")?.addEventListener("click", async (e) => {
-    e.preventDefault(); store.name = $("#name").value;
-    const link = await checkinLink({ city: city.name, country: city.country });
-    if (!link) return ($("#error").textContent = "Beacon needs a connection once to make the link.");
+  const name = $("#name"), keep = () => { store.name = name.value; };
+  const again = (changes = {}, text = "") => { keep(); Object.assign(p, changes); setup(text); };
+  name.onchange = keep;
+  $("#menu").onclick = () => again({ menu: !p.menu, off: false });
+  $("#pause")?.addEventListener("click", () => { setPaused(!paused()); again({ menu: false }); });
+  $("#askoff")?.addEventListener("click", () => again({ off: true }));
+  $("#keeplink")?.addEventListener("click", () => again({ off: false }));
+  $("#linkoff")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true; e.currentTarget.textContent = "Turning it off…";
+    const off = await turnOffLink();
+    Object.assign(p, { menu: false, off: false });
+    if ($("#linkline")) again({}, off ? "Your link is off." : "Your link is still on. Beacon needs a connection to turn it off.");
+  });
+  $("#sendlink").onclick = async (e) => {
+    keep();
+    if (!store.contacts.length) return ($("#error").textContent = "Add someone first.");
+    const b = e.currentTarget; b.disabled = true;
+    const link = await checkinLink({ city: city.name, country: city.country }).catch(() => null);
+    b.disabled = false;
+    if (!link) { if ($("#error")) $("#error").textContent = "Beacon needs a connection once to make the link."; return; }
     const text = `${store.name || "I"} added you to Beacon. Open this to see how ${store.name || "I"} ${store.name ? "is" : "am"} any time, and tap "Get alerts on this phone": ${link}`;
     const how = await shareText(text);
     if ($("#error")) $("#error").textContent = how === "copied" ? "Copied. Paste it in a message to them." : how === "failed" ? text : "";
     answer();
-  });
-  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { store.removeContact(+b.dataset.del); setup(); }));
-  $("#done").onclick = () => {
-    if (!add()) return;
-    if (!store.contacts.length) return ($("#error").textContent = "Add at least one person to get your SOS.");
-    store.name = $("#name").value; store.setupDone = true; home();
   };
-  $("#backtop").onclick = () => $("#done").click();
+  app.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => again({ open: p.open === +b.dataset.open ? null : +b.dataset.open })));
+  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { store.removeContact(+b.dataset.del); again({ open: null }); }));
+  $("#addperson")?.addEventListener("click", () => { again({ adding: true }); $("#cname").focus(); });
+  $("#canceladd")?.addEventListener("click", () => again({ adding: false, name: "", phone: "" }));
+  $("#addform")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const who = $("#cname").value.trim(), number = $("#cphone").value.trim(), phone = cleanPhone(number);
+    if (!who || !phone) return again({ name: who, phone: number }, who ? "Use the full number with country code, like +12025550101." : "Type their name, like Mom.");
+    store.addContact(who, phone);
+    again({ adding: false, name: "", phone: "" });
+  });
+  // A number with a country code is added at once; another opens the form so she can add the code.
+  $("#pick")?.addEventListener("click", async () => {
+    let picked = [];
+    try { picked = await navigator.contacts.select(["name", "tel"], { multiple: true }); } catch { return; /* closed */ }
+    let form = null;
+    for (const c of picked) {
+      const numbers = c.tel || [], phone = numbers.map(cleanPhone).find(Boolean), who = (c.name || [])[0] || "";
+      if (phone) store.addContact(who || phone, phone); else if (numbers[0]) form ??= { adding: true, name: who, phone: numbers[0] };
+    }
+    if ($("#linkline")) again(form || {}, form ? "Use the full number with country code, like +12025550101." : "");
+  });
+  $("#backtop").onclick = () => {
+    keep();
+    if (!store.contacts.length) return ($("#error").textContent = "Add at least one person to get your SOS.");
+    Object.assign(p, { open: null, adding: false, menu: false, off: false, name: "", phone: "" });
+    store.setupDone = true; backHome();
+  };
 }
 
 // ---------- Home: the map, Ask Beacon, the nearest place to get help, Scan, SOS ----------
@@ -158,52 +201,82 @@ let map = null;
 // look: another city she asked Ask Beacon to show ({ name, country, at }): the map opens there with its areas
 // to avoid, for checking a place before she books a hotel in it.
 let homeArgs = []; // what Home is showing now, so a redraw (new position, places arriving) keeps the route on the map
+const backHome = () => home(...homeArgs); // from People, Scan, SOS...: the route (and its late check) is still there
+// New position, places or location turned off. While she navigates Home is never rebuilt: only the warnings change.
+function redraw() {
+  if (nav) return navWarnings();
+  if ($(".sheet")) backHome();
+}
+let openCard = () => {}; // opens a card over the bar on the Home that is showing now
 function home(highlight = null, way = null, look = null) {
   homeArgs = [highlight, way, look];
+  stopNav();
   followRoute(way);
   const shown = here.places.find((p) => p.name === highlight) || null;
   const card = shown && where() ? { ...shown, meters: meters(where(), shown) } : helpPlace();
   const areas = look ? lookAreas(look).length : 0;
+  const x = (id, label) => `<button class="drawer-x" id="${id}" aria-label="${label}">${icon.close}</button>`;
+  const routeHead = (name, line) => `<div class="route-head"><div class="grow"><h2>${esc(name)}</h2>${line ? `<p class="route-line">${esc(line)}</p>` : ""}</div>${x("endroute", "Close the route")}</div>`;
   // What she just asked to see (a city, a route, a place) sits in a card over the bar; otherwise the map is clear.
   const ctx = [
     look ? `<div class="card"><div class="grow"><div class="label">${esc(look.name)}: ${areas || "no"} ${areas === 1 ? "area" : "areas"} to avoid at night</div><p class="small">${areas ? "Tap a red area to see why." : "None named in travel advice or reports. That doesn't mean everywhere is safe."}</p></div><button class="link small" id="unlook">Back to you</button></div>` : "",
-    way?.drive ? `<div class="card route-card"><div class="label">Drive to ${esc(way.drive.name)}</div><p class="small">${esc(driveText(way.drive))}</p></div>` : "",
-    way && !way.drive ? `<div class="card route-card"><div class="label">${way.to ? `Walk to ${esc(way.to.name)}` : `Back to ${homeName()}`}</div><p class="small">${esc(wayText(way))}</p>${routeNotes(way)}${way.route ? `${way.to ? "" : `<p class="small">${esc(way.route.steps.slice(0, 4).map((x) => `${x.name} ${dist(x.m)}`).join(" → "))}</p>`}${way.to && way.fastest && way.route.metres > way.fastest.metres ? '<p class="small">Blue: around the red areas. Grey dashes: the shortest way.</p>' : ""}` : ""}</div>` : "",
-    shown && card ? `<div class="card"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></div>` : "",
+    way?.drive ? `<div class="card route-card">${routeHead(`Drive to ${way.drive.name}`, "")}<p class="small">${esc(driveText(way.drive))}</p></div>` : "",
+    way && !way.drive && !way.route ? `<div class="card route-card">${routeHead(backName(), "")}<p class="small">${esc(wayText(way))}</p></div>` : "",
+    way?.route && !way.drive ? `<div class="card route-card">${routeHead(way.to?.name || backName(), routeSummary(way.route))}<div id="warnings">${warningLines(way)}</div>${way.route.dangerMetres ? `<p class="small">${DANGER_ADVICE}</p>` : ""}<button class="btn" id="navigate">Navigate</button></div>` : "",
+    shown && card ? `<div class="card"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div class="grow"><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div>${x("unshow", "Close")}</div>` : "",
   ].join("");
   const placeCard = card ? `<button class="card" id="place"><i class="dot big" style="background:${KIND_COLOR[card.kind]}"></i><div><div class="label">${esc(card.name)} · ${dist(card.meters)}</div><p class="small">${KIND_LABEL[card.kind]} · open 24 hours</p></div></button>`
     : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`;
-  const head = (title) => `<div class="drawer-head"><h2>${title}</h2><button class="drawer-x" id="closedrawer" aria-label="Close">${icon.close}</button></div>`;
+  const head = (title) => `<div class="drawer-head"><h2>${title}</h2>${x("closedrawer", "Close")}</div>`;
+  const row = (id, label, note = "") => `<button class="card slim" id="${id}"><div class="grow"><div class="label">${esc(label)}</div>${note ? `<p class="small">${esc(note)}</p>` : ""}</div></button>`;
+  const stay = savedBooking(), about = (id, name, text, button) => withDetails({ id, about: name, row: button, details: `<p class="small">${text}</p>` });
+  // The saved stay's line can be a warning (no hospital near), so it is always in view and that row has no info button.
+  const hotelRow = () => (stay ? row("hotel", stay.booking?.hotel || "Add where you're staying", stay.warning?.text) : about("d-stay", "where you're staying", "The nearest hospital and the drive there", row("hotel", "Add where you're staying")));
+  // A function per card, so an opened one always shows what is true now.
   const drawers = {
-    "": ctx ? `<div class="drawer">${ctx}</div>` : "",
-    help: `<div class="drawer">${head("Help near you")}${placeCard}<div class="two"><button id="ok">${icon.check}I'm OK</button><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div></div>`,
-    more: `<div class="drawer">${head("More")}${hotelCard()}<button class="card slim" id="avoidstart"><div class="grow"><div class="label">Avoid an area</div></div></button>${showAi ? `<button class="card slim" id="aihome"><div class="grow"><div class="label">AI in Beacon</div></div></button>` : ""}</div>`,
+    "": () => (ctx ? `<div class="over">${ctx}</div>` : ""),
+    help: () => `<div class="drawer">${head("Help near you")}${placeCard}<div class="two"><button id="ok">${icon.check}I'm OK</button><a href="tel:${police()}">${icon.phone}Police ${police()}</a></div></div>`,
+    more: () => `<div class="drawer">${head("More")}${about("d-scan", "Scan", "Check a photo for a scam", row("scan", "Scan"))}${hotelRow()}${row("avoidstart", "Avoid an area")}${showAi ? row("aihome", "AI in Beacon") : ""}</div>`,
+    say: (text) => `<div class="drawer say"><p>${esc(text)}</p>${x("closedrawer", "Close")}</div>`,
   };
   app.innerHTML = `
-    <div class="mapwrap homemap"><div id="map"></div>
+    <div class="mapwrap homemap"><div id="map"></div><div id="navmap"></div>
       <div class="home-top">
-        <nav class="dockbar" aria-label="Beacon">
-          <button data-drawer="help">${icon.help}<span>Help</span></button>
-          <button id="family">${icon.people}<span>People</span></button>
-          <button class="sosfab hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. With no internet, it waits until you're back online."><span class="sostip"></span><b>SOS</b><small>hold</small></button>
-          <button id="gohome">${icon.house}<span>Home</span></button>
-          <button data-drawer="more">${icon.more}<span>More</span></button>
-        </nav>
+        <form class="askbar" id="askform"><img class="logo" src="/icons/mark.svg" alt=""><input id="box" placeholder="Ask Beacon anything" autocomplete="off" enterkeyhint="search" aria-label="A place, an address or a question"><button class="sq" aria-label="Go">${icon.arrow}</button></form>
+        <div id="asked"></div>
         ${avoiding ? `<div class="map-tools"><button id="avoid">Tap corner ${avoiding.length + 1} of 4</button><button id="avoidstop">Cancel</button></div>` : ""}
         ${here.at ? "" : `<div class="hint small">${here.denied ? "Turn on location so Beacon knows which city you're in." : "Finding where you are…"}</div>`}
+        <div id="areanote"></div>
+        <div id="navstrip" class="card" hidden><div id="navwarn"></div><p id="navmsg" class="label" role="status"></p></div>
       </div></div>
-    <div class="sheet dock"><div id="drawer"></div>
-      <form class="askbar" id="askform"><img class="logo" src="/icons/mark.svg" alt=""><input id="box" placeholder="Where to? Or ask Beacon" autocomplete="off" enterkeyhint="search" aria-label="A place, an address or a question"><button class="sq" aria-label="Go">${icon.arrow}</button></form>
+    <div class="sheet dock"><div id="drawer"></div><button class="recenter" id="recenter" hidden>${icon.locate}Recenter</button>
+      <nav class="dockbar" aria-label="Beacon">
+        <div class="navleft"><b id="navbig"></b><span id="navsmall"></span></div>
+        <button data-drawer="help">${icon.help}<span>Help</span></button>
+        <button id="family">${icon.people}<span>People</span></button>
+        <button class="sosfab hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. With no internet, it waits until you're back online."><span class="sostip"></span><b>SOS</b><small>hold</small></button>
+        <button id="gohome">${icon.house}<span>Home</span></button>
+        <button data-drawer="more">${icon.more}<span>More</span></button>
+        <div class="navright"><button id="navend">End</button></div>
+      </nav>
     </div>`;
+  holdButton($("#sos"), sosNow); // first: nothing below can stop SOS from working
   drawMap(shown, way, look);
-  // One drawer at a time over the bar: Help, More, or the card for what the map is showing. Tapping the same tab closes it.
-  const open = (kind) => {
+  // One card at a time over the bar: Help, More, a short message, or the card for what the map is showing.
+  // Tapping the same tab closes it. Opening Help or More closes the answer under the Ask bar, and the reverse.
+  const open = openCard = (kind, text = "") => {
     const el = $("#drawer");
-    el.dataset.kind = kind; el.innerHTML = drawers[kind];
+    if (!el || nav) return;
+    if (kind) closeAsked();
+    el.dataset.kind = kind; el.innerHTML = drawers[kind](text);
     app.querySelectorAll("[data-drawer]").forEach((b) => b.classList.toggle("on", b.dataset.drawer === kind));
+    syncPlanning();
     $("#closedrawer")?.addEventListener("click", () => open(""));
     $("#unlook")?.addEventListener("click", () => home());
-    $("#place")?.addEventListener("click", () => home(card.name));
+    $("#unshow")?.addEventListener("click", () => home(null, way));
+    $("#endroute")?.addEventListener("click", () => home(shown ? highlight : null));
+    $("#navigate")?.addEventListener("click", () => startNav(way));
+    $("#place")?.addEventListener("click", () => home(card.name, way));
     $("#ok")?.addEventListener("click", async (e) => {
       const b = e.currentTarget;
       b.disabled = true; b.textContent = "Sending…";
@@ -211,34 +284,73 @@ function home(highlight = null, way = null, look = null) {
       b.textContent = r.status === "offline" ? "Not sent: no connection" : r.count ? `Sent to ${r.count}` : "Not sent: no one has alerts on";
       b.disabled = false;
     });
-    $("#aihome")?.addEventListener("click", () => aiScreen(app, { back: () => home(), backIcon: icon.back }));
-    $("#hotel")?.addEventListener("click", () => bookingScreen(app, { back: () => home(), backIcon: icon.back }));
-    $("#avoidstart")?.addEventListener("click", () => { avoiding = []; home(highlight, way, look); });
+    $("#scan")?.addEventListener("click", openScan);
+    $("#aihome")?.addEventListener("click", () => aiScreen(app, { back: backHome, backIcon: icon.back }));
+    $("#hotel")?.addEventListener("click", () => openStay());
+    $("#avoidstart")?.addEventListener("click", () => { avoiding = []; backHome(); });
   };
-  // What she last asked stays over the bar until she closes it, unless the map is showing something she picked.
-  if (answerOpen && !drawers[""]) showAnswer(); else open("");
+  open("");
+  // What she last asked stays under the Ask bar until she closes it, unless the map is showing something she picked.
+  if (thinking || (answerOpen && !ctx)) showAnswer();
   app.querySelectorAll("[data-drawer]").forEach((b) => (b.onclick = () => open($("#drawer").dataset.kind === b.dataset.drawer ? "" : b.dataset.drawer)));
-  $("#avoidstop")?.addEventListener("click", () => { avoiding = null; home(highlight, way, look); });
-  // The bar at the bottom is a maps search and Ask Beacon in one: places show up as she types; Enter routes there
-  // or answers the question in a card over the bar (never a separate chat screen).
+  $("#avoidstop")?.addEventListener("click", () => { avoiding = null; backHome(); });
+  // The bar on top is a maps search and Ask Beacon in one: places show up under it as she types; Enter routes there
+  // or answers the question in a card under the bar (never a separate chat screen).
   const box = $("#box");
   let typed = 0;
-  $("#askform").onsubmit = (e) => { e.preventDefault(); const text = box.value; box.value = ""; box.blur(); send(text); };
+  $("#askform").onsubmit = (e) => { e.preventDefault(); typed++; const text = box.value; box.value = ""; box.blur(); send(text); };
   box.addEventListener("focus", () => { if (!box.value && !thinking) startCard(); });
   box.addEventListener("input", () => {
     const mine = ++typed, text = box.value.trim();
     if (text.length < 3) return startCard();
-    setTimeout(async () => { if (mine !== typed || !$("#drawer")) return; const found = await suggest(text, where()); if (mine === typed && $("#box")?.value.trim() === text) suggestCard(found); }, 280);
+    setTimeout(async () => { if (mine !== typed || !box.isConnected) return; const found = await suggest(text, where(), { within: 30000 }); if (mine === typed && $("#box")?.value.trim() === text) suggestCard(found); }, PAUSE_MS);
   });
-  $("#gohome").onclick = () => send("Home");
-  holdButton($("#sos"), sosNow);
-  $("#family").onclick = setup; // her people, the family link, answers and alerts are one screen
+  $("#gohome").onclick = goHome;
+  $("#family").onclick = () => setup();
+  if (going) open("say", going);
+  areaNote();
 }
-// "Check your hotel": travelers open the booking check from here (it isn't part of first launch).
-function hotelCard() {
-  const b = savedBooking();
-  return b ? `<button class="card" id="hotel"><div class="grow"><div class="label">${esc(b.booking.hotel)}</div><p class="small">${esc(b.warning.text)}</p></div><span class="link small">See</span></button>`
-    : '<button class="card slim" id="hotel"><div class="grow"><div class="label">Set your home</div></div><span class="link small">Add</span></button>';
+let going = ""; // what the house is doing now ("Working out the way to…"), so a second tap waits and a redraw keeps it
+let finding = false; // a place she asked for is being looked up
+// While another route is being worked out it would take this one's place: the house and Navigate wait for it.
+function syncPlanning() {
+  const busy = !!going || finding, house = $("#gohome"), start = $("#navigate");
+  if (house) house.disabled = busy;
+  if (start) { start.disabled = busy; start.textContent = busy ? "Finding the new way…" : "Navigate"; }
+}
+// Where she's staying: the saved place (with "Change address"), or the form when there is none or ask is true.
+function openStay(ask = false) { bookingScreen(app, { back: backHome, backIcon: icon.back, ask, near: where }); }
+// One tap on the house: the walk to where she's staying, around the areas to avoid. No exact address yet: ask for it.
+async function goHome() {
+  if (going || finding || nav) return;
+  const at = here.at, tap = houseTap(savedBooking(), at && [at.lat, at.lng]);
+  if (tap.ask) return openStay(true);
+  if (tap.say) return openCard("say", tap.say);
+  going = `Working out the way to ${tap.go.name}, around the areas to avoid…`;
+  openCard("say", going);
+  syncPlanning();
+  let go = null;
+  try { go = await routeTo({ from: [at.lat, at.lng], place: tap.go, city: city.name, countryCode: city.countryCode }); } catch { go = { error: "streets" }; }
+  going = "";
+  syncPlanning();
+  // Nothing found or saved: the way back saved with a trip, only when that trip's home is this same address.
+  const trip = go.error ? savedTrip() : null;
+  if (trip?.homeIsHotel && meters({ lat: trip.home[0], lng: trip.home[1] }, { lat: tap.go.at[0], lng: tap.go.at[1] }) < THERE_M) {
+    const back = wayBack([at.lat, at.lng]);
+    if (back?.route) go = { ...back, to: tap.go };
+  }
+  if (go.error) return openCard("say", noWay(go.error, tap.go.name));
+  lastGo = go;
+  showRoute(go);
+}
+const noWay = (error, name) => (error === "streets" ? "The map servers are busy. Try again in a minute."
+  : error === "unsaved" ? "The streets for this walk aren't saved yet. With internet, Beacon saves the streets around you and where you're staying while it's open."
+  : `I couldn't find a walking route to ${name}.`);
+// A new route goes straight on the map. Never over another screen she has opened meanwhile (an SOS!): then it shows
+// when she comes back. And never over the route she is walking: that one only ends when she ends it.
+function showRoute(go) {
+  if (nav) return;
+  if ($("#drawer")) home(null, go); else homeArgs = [null, go, null];
 }
 
 // The scan check, with the scams saved for the city you're in (and whether they're being updated).
@@ -250,7 +362,7 @@ function scanStatus() {
   return fromMemory() ? `Some added ${day} from what AI knows, not checked. Works with no signal.` : `Updated from the web ${day}. Works with no signal.`;
 }
 function openScan() {
-  scanScreen(panel(), { back: () => home(), backIcon: icon.back, city: city.name, scams: scamsHere(), status: scanStatus() });
+  scanScreen(panel(), { back: backHome, backIcon: icon.back, city: city.name, scams: scamsHere(), status: scanStatus() });
 }
 
 // The street map (OpenStreetMap through Leaflet): you as a green dot, places to get help, and a yellow ring
@@ -286,8 +398,9 @@ function drawMap(shown, way = null, look = null) {
   let tapTimer = null;
   map.on("click", (e) => {
     clearTimeout(tapTimer);
-    if (avoiding || look) return;
-    tapTimer = setTimeout(() => { const place = placeAt(map, e.containerPoint); if (place && !thinking && $("#map")) send(place.name, place); }, 280);
+    closeSuggestions();
+    if (avoiding || look || nav) return;
+    tapTimer = setTimeout(() => { const place = placeAt(map, e.containerPoint); if (place && !thinking && !nav && $("#map")) send(place.name, place); }, 280);
   });
   map.doubleClickZoom.disable();
   // Double tap. A phone doesn't reliably send the browser's own "double click" for two taps, so Beacon also counts
@@ -327,18 +440,18 @@ function drawMap(shown, way = null, look = null) {
     if (!p.open24h) continue;
     const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: `place-badge ${p.kind}`, html: `<i>${BADGE[p.kind] || ""}</i><b>${esc(p.name)}</b>`, iconSize: [24, 24] }), keyboard: false })
       .bindTooltip(esc(p.name)).addTo(map) // OSM names are outside data: escaped
-      .on("click", () => { if (!avoiding && !thinking) send(p.name, { name: p.name, at: [p.lat, p.lng] }); }); // tap a badge: the way there
+      .on("click", () => { if (!avoiding && !thinking && !nav) send(p.name, { name: p.name, at: [p.lat, p.lng] }); }); // tap a badge: the way there
     badges.push({ p, m });
   }
   if (shown) {
     L.circleMarker([shown.lat, shown.lng], { radius: 20, className: "go-here" }).addTo(map);
-    if (!avoiding) map.once("click", () => home());
+    if (!avoiding) map.once("click", () => { if (!nav) home(null, way); });
   }
   const trip = savedTrip(), hotel = savedHotel() || (trip?.homeIsHotel ? trip.home : null);
   drawExtras(map, { way, home: hotel, places: here.places, at: here.at });
   if (way?.to) L.marker(way.to.at, { icon: L.divIcon({ className: "dest-pin", html: "<i></i>", iconSize: [22, 22] }), keyboard: false }).bindTooltip(esc(way.to.name)).addTo(map);
   zoneWay = way; redrawZones();
-  if (way?.route) map.fitBounds(L.latLngBounds(way.route.path), wide.matches ? { padding: [60, 60] } : { paddingTopLeft: [28, 100], paddingBottomRight: [28, 290] }); // clear of the Ask bar and the card
+  if (way?.route) map.fitBounds(L.latLngBounds(way.route.path), wide.matches ? { padding: [60, 60] } : { paddingTopLeft: [28, 110], paddingBottomRight: [28, 300] }); // clear of the Ask bar and the card
   if (look) {
     const areas = lookAreas(look), box = L.latLngBounds(areas.flatMap((a) => a.ring));
     drawAreas(map, areas);
@@ -347,7 +460,7 @@ function drawMap(shown, way = null, look = null) {
   if (avoiding) map.on("click", (e) => {
     avoiding.push([e.latlng.lat, e.latlng.lng]);
     if (avoiding.length < 4) { $("#avoid").textContent = `Tap corner ${avoiding.length + 1} of 4`; L.circleMarker(e.latlng, { radius: 4, color: "#E5484D" }).addTo(map); return; }
-    addMyArea(avoiding); avoiding = null; home(null, savedTrip() && where() ? wayBack([where().lat, where().lng]) : null);
+    addMyArea(avoiding); avoiding = null; home(null, way || (savedTrip() && here.at ? wayBack(herAt()) : null));
   });
   me = here.at ? L.marker([here.at.lat, here.at.lng], { icon: meIcon(), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(map) : null;
   nameBadges(map, badges);
@@ -403,7 +516,7 @@ function startCompass() {
   const on = (e) => {
     const h = facingFrom(e, facingState); // flat: the compass; held upright: where the back of the phone points
     if (h == null || (here.compass != null && Math.abs(h - here.compass) < 1)) return;
-    here.compass = h; turnMe();
+    here.compass = h; turnMe(); if (nav?.view) followMe();
   };
   const listen = () => { addEventListener("deviceorientationabsolute", on); addEventListener("deviceorientation", on); };
   if (typeof D.requestPermission === "function") D.requestPermission().then((r) => { if (r === "granted") listen(); }).catch(() => {});
@@ -438,20 +551,21 @@ function watchGps() {
   watching = true;
   navigator.geolocation.watchPosition(async (pos) => {
     const first = !here.at, before = here.at;
-    here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    here.heading = headingFrom(pos, before); moveMe();
+    here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude }; here.accuracy = pos.coords.accuracy ?? null; here.denied = false;
+    here.fixAt = Date.now(); here.heading = headingFrom(pos, before); moveMe(); updateNav();
     recordTrail(here.at); watchAlerts();
     if (first || meters(before, here.at) > 20000) arriveAt(here.at, refreshScan).then(keepZones); // landed somewhere new: work out the city, research its scams
     else keepZones();
-    if ($(".sheet") && first) home(...homeArgs); // the map jumps to you at once, without waiting for places (Overpass can be slow)
+    if (first) redraw(); // the map jumps to you at once, without waiting for places (Overpass can be slow)
     if (first || !saved() || meters(saved().center, here.at) > 1500) { here.places = await placesAround(here.at); keepHospitalDrive(); }
-    if ($(".sheet") && first) home(...homeArgs); // redraw Home once more with the places; later moves only move your dot (moveMe)
-  }, (err) => { if (err.code === 1) { here.denied = true; if ($(".sheet")) home(...homeArgs); } }, { enableHighAccuracy: true, maximumAge: 15000 });
+    if (first) redraw(); // redraw Home once more with the places; later moves only move your dot (moveMe)
+  }, (err) => { if (err.code === 1) { here.denied = true; redraw(); } }, { enableHighAccuracy: true, maximumAge: 15000 });
   // While she stands still watchPosition goes silent, so "hasn't moved" needs a look of its own; so does being late.
   setInterval(() => {
     checkLate();
     navigator.geolocation.getCurrentPosition((pos) => {
-      here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude }; here.accuracy = pos.coords.accuracy ?? null; here.denied = false; // she may have turned location back on
+      here.fixAt = Date.now(); moveMe(); updateNav();
       recordTrail(here.at); watchAlerts();
     }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
   }, 30000);
@@ -460,9 +574,10 @@ function watchGps() {
 // Red zones from police data (unsafezones.js), drawn only within a 30-minute walk of her or on her saved routes.
 // Fetched once per ~2 km while online; redrawn when she has moved 200 m. Walking into one alerts her people.
 let zoneLayer = null, zonesAt = null, zoneWay = null;
-function policeZones() {
+// way: the walk whose end counts too. It can be further away than the zones around her reach.
+function policeZones(way = homeArgs[1]) {
   const at = where(), trip = savedTrip(), seen = new Set();
-  const pts = [at && [at.lat, at.lng], trip?.home, trip?.place?.at].filter(Boolean);
+  const pts = [at && [at.lat, at.lng], trip?.home, trip?.place?.at, endOf(way)].filter(Boolean);
   return pts.flatMap((p) => zonesAround(p)).filter((z) => !seen.has(z.id) && seen.add(z.id));
 }
 function shownAreas() {
@@ -473,19 +588,22 @@ function shownAreas() {
   return [...areasAllNight(city.name), ...zonesToShow(policeZones(), at && [at.lat, at.lng], { graph: tripGraph(), lines })];
 }
 addEventListener("beacon-areas", () => redrawZones()); // new areas researched for this city
-function redrawZones() { if (!map || !window.L || !$("#map")) return; zoneLayer?.remove(); zoneLayer = drawAreas(map, shownAreas()); zonesAt = where(); }
+let drawn = []; // the areas on the map now (working them out takes a moment, so not for every position)
+function redrawZones() {
+  drawn = shownAreas();
+  if (map && window.L && $("#map")) { zoneLayer?.remove(); zoneLayer = drawAreas(map, drawn); zonesAt = where(); }
+  showWarnings(); areaNote();
+}
 function keepZones() {
   const at = where();
   if (!at) return;
   if (!zonesAt || meters(zonesAt, at) > 200) redrawZones();
-  loadZones([at.lat, at.lng], city.countryCode).then((fresh) => { if (fresh) { rerouteTrip(); redrawZones(); } });
+  // Only around where she really is, never the last visit's spot.
+  if (here.at) saveStreets([[at.lat, at.lng], exactStay(savedBooking())?.at].filter(Boolean));
+  for (const p of [[at.lat, at.lng], endOf(homeArgs[1])].filter(Boolean)) loadZones(p, city.countryCode).then((fresh) => { if (fresh) { rerouteTrip(); redrawZones(); } });
 }
-// Under the way back: red zones from police data it passes or goes around, and quiet stretches (amber).
-function routeNotes(w) {
-  if (!w?.route) return "";
-  const zones = zoneLine(w.route, w.fastest, policeZones()), quiet = quietNote(w.route);
-  return `${zones ? `<p class="small">${esc(zones)}</p>` : ""}${quiet ? `<p class="small note-amber">${esc(quiet)}</p>` : ""}`;
-}
+// The route card's warnings (or the ones shown while she navigates), with the areas known now.
+function showWarnings() { if (nav) navWarnings(); else if ($("#warnings")) $("#warnings").innerHTML = warningLines(homeArgs[1]); }
 
 // Alerts her people by itself (js/alerts.js): walked into a red area, stopped for 5+ minutes, or late on a walk.
 let insideAreas = new Set(), alertedStop = null, route = null;
@@ -498,7 +616,7 @@ function watchAlerts() {
   for (const place of d.alert) sendAlert("danger", { place, lat: here.at.lat, lng: here.at.lng, police: police() });
   if (alertedStop && meters(alertedStop, here.at) > 60) alertedStop = null; // she moved on: a new stop counts
   const minutes = stoppedMinutes(trail(), now);
-  if (shouldAlertStill({ at, home: savedHotel(), minutes, alertedThisStop: !!alertedStop })) {
+  if (shouldAlertStill({ at, home: inThisCity(quietStay(savedBooking())), minutes, alertedThisStop: !!alertedStop })) {
     alertedStop = { ...here.at };
     sendAlert("still", { minutes, lat: here.at.lat, lng: here.at.lng, police: police() });
   }
@@ -508,12 +626,126 @@ function watchAlerts() {
 function followRoute(way) {
   const path = way && !way.drive ? way.route?.path : null, to = path?.[path.length - 1];
   if (!to) { route = null; return; }
-  if (route && !route.done && Math.abs(route.to[0] - to[0]) < 0.0005 && Math.abs(route.to[1] - to[1]) < 0.0005) return;
+  if (route?.way === way) return; // the same walk drawn again: its time never restarts, also once it's over
+  if (route && !route.done && Math.abs(route.to[0] - to[0]) < 0.0005 && Math.abs(route.to[1] - to[1]) < 0.0005) { route.way = way; return; }
   route = watchRoute({ name: way.to?.name || "where she's staying", to, minutes: way.route.minutes || 0, from: here.at && [here.at.lat, here.at.lng], now: Date.now() });
+  route.way = way;
 }
 function checkLate() {
-  if (!store.contacts.length || !routeIsLate(route, here.at && [here.at.lat, here.at.lng], Date.now())) return;
+  if (!store.contacts.length || !routeIsLate(route, here.at && [here.at.lat, here.at.lng], Date.now(), here.accuracy)) return;
   sendAlert("late", { place: route.name, lat: here.at?.lat, lng: here.at?.lng, police: police() });
+}
+
+// Under the Ask bar: the red zone she is in or near now (as on the iPhone), or what the map's red areas are. Only its
+// own box changes, so it can follow every new position.
+const NEAR_ZONE_M = 300;
+let zoneOpen = false;
+function areaNote() {
+  const el = $("#areanote"), at = here.at && [here.at.lat, here.at.lng], look = homeArgs[2];
+  if (!el) return;
+  const near = at && !look ? areasNow(city.name).map((a) => ({ a, m: Math.round(metresToEdge(at, a)) })).filter((x) => x.m <= NEAR_ZONE_M).sort((x, y) => x.m - y.m)[0] : null;
+  const why = (a) => { const help = helpPlace(); return [a.why, help ? `Go to: ${help.name}, ${dist(help.meters)} away, open 24 hours.` : ""].filter(Boolean).join(" "); };
+  const hour = (h) => `${h % 12 || 12} ${h % 24 < 12 ? "AM" : "PM"}`;
+  let html = "";
+  if (near) {
+    const { a, m } = near, hours = a.fromHour != null && a.toHour != null && a.fromHour !== a.toHour && !(a.fromHour === 0 && a.toHour === 24) ? ` · risky from ${hour(a.fromHour)} to ${hour(a.toHour)}` : "";
+    html = `<div class="card">${withDetails({ id: "zonewhy", about: "this red zone", tapRow: true, open: zoneOpen, details: why(a) && `<p class="small why">${esc(why(a))}</p>`,
+      row: `<span class="bang">!</span><span class="grow"><span class="label">${m === 0 ? "You're in a red zone" : `Red zone in ${m} m`}</span><span class="small">${esc(a.name + hours)}</span></span>` })}</div>`;
+  } else if (!look && !homeArgs[1] && !nav && window.L) {
+    const kinds = [drawn.some((a) => a.origin !== "Police data") && "Avoid at night", drawn.some((a) => a.origin === "Police data") && "Police data"].filter(Boolean);
+    if (kinds.length) html = `<div class="legend">${kinds.map((k) => `<span><i></i>${k}</span>`).join("")}</div>`;
+  }
+  // A tap shows why, and where to go instead. In the same box, so it also works while she navigates. Kept open when
+  // Home is drawn again.
+  if (redrawBox(el, html)) el.querySelector(".details-row")?.addEventListener("click", (e) => { zoneOpen = e.currentTarget.getAttribute("aria-expanded") === "true"; });
+}
+
+// ---------- Navigate: the walking map (the same as the iPhone app's) ----------
+// The map close in and following her, the route and the red areas still drawn. Home's bar says how far is left and
+// has End instead of its tabs, with SOS in its usual place; the warnings stay on top. No turns and no street names.
+// It never changes the route, so the late check's time never restarts; End closes the route, as the card's X does.
+// Home itself is not rebuilt: a class hides the rest, so an SOS hold isn't lost when the bar changes.
+// The Leaflet map follows her, north up. Where it can, a tilted map that turns the way she faces lies over it
+// (navview.js); if that can't load or fails, the Leaflet map is simply what she sees.
+let nav = null;
+const NAV_ZOOM = 18, lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const herAt = () => here.at && [here.at.lat, here.at.lng];
+function startNav(way) {
+  const box = $("#navstrip");
+  if (nav || going || finding || !box || !way?.route || way.drive) return; // a route being worked out would take this one's place
+  openCard(""); closeAsked();
+  const to = way.to?.at || way.route.path[way.route.path.length - 1];
+  const n = nav = { way, to, name: way.to?.name || backName(), minutes: way.route.minutes || 0, startedAt: Date.now(), arrived: false, follow: true, box, view: null, locks: [], timer: 0 };
+  $(".homemap").classList.add("navigating"); $(".dock").classList.add("navigating");
+  $("#navend").onclick = () => home();
+  $("#recenter").onclick = () => { n.follow = true; $("#recenter").hidden = true; followMe(true); };
+  // Only her own move stops the map from following her (never Beacon's).
+  const free = () => { if (nav === n && n.follow) { n.follow = false; $("#recenter").hidden = false; } };
+  if (map) {
+    map.on("dragstart", free);
+    const el = map.getContainer();
+    el.addEventListener("wheel", free, { passive: true }); el.addEventListener("dblclick", free);
+    el.addEventListener("touchstart", (e) => { if (e.touches.length > 1) free(); }, { passive: true });
+  }
+  n.timer = setInterval(updateNav, 10000); // notices when the GPS goes quiet, and when the screen may turn off
+  keepAwake(n);
+  navWarnings(); updateNav(); followMe(true);
+  openNavView($("#navmap"), { at: herAt(), facing: facing(), line: way.route.path, to, areas: drawn, northUp: lessMotion.matches, onFree: free,
+    onGone: () => { n.view = null; if (nav === n) followMe(true); } })
+    .then((view) => { if (nav !== n) return view?.remove(); n.view = view; followMe(true); })
+    .catch(() => {});
+}
+// Every way out of the walking map ends here, at once: End, SOS, or any other screen.
+function stopNav() {
+  const n = nav;
+  if (!n) return;
+  nav = null;
+  clearInterval(n.timer);
+  screenOff(n);
+  try { n.view?.remove(); } catch { /* already gone */ }
+}
+new MutationObserver(() => { if (nav && !nav.box.isConnected) stopNav(); }).observe(app, { childList: true });
+// Keeps the screen on while she walks, with an end time (screenOnFor). The browser lets go of it whenever the page is
+// hidden, so it asks again when she comes back.
+const mayStayOn = (n) => nav === n && screenOnFor(n, Date.now()) > 0;
+async function keepAwake(n) {
+  if (!mayStayOn(n)) return;
+  try {
+    const lock = await navigator.wakeLock?.request("screen");
+    if (!lock) return;
+    n.locks.push(lock);
+    if (!mayStayOn(n)) screenOff(n); // she tapped End meanwhile
+  } catch { /* not allowed (low battery, an older phone): the screen dims as usual */ }
+}
+function screenOff(n) { for (const lock of n.locks.splice(0)) lock.release().catch(() => {}); }
+document.addEventListener("visibilitychange", () => { if (nav && document.visibilityState === "visible") keepAwake(nav); });
+// The camera on her: the tilted map when it is up, else Home's own. close: also back to the walking zoom.
+function followMe(close = false) {
+  const at = herAt();
+  if (!nav || !at) return;
+  if (nav.view) return nav.view.follow(at, navShot(nav.way.route.path, at, facing(), lessMotion.matches), facing(), nav.follow, close);
+  if (!map || !nav.follow) return;
+  const zoom = NAV_ZOOM - Math.ceil(navShot(nav.way.route.path, at, null).out); // off the line: further out, so it stays in view
+  if (close || zoom !== nav.zoom) { nav.zoom = zoom; map.setView(at, zoom, { animate: false }); } else map.panTo(at, { animate: !lessMotion.matches });
+}
+function navWarnings() {
+  if (!nav || !$("#navwarn")) return;
+  $("#navwarn").innerHTML = warningLines(nav.way);
+  $("#navstrip").hidden = !$("#navwarn").innerHTML && !$("#navmsg").textContent;
+  nav.view?.setAreas(drawn);
+}
+function updateNav() {
+  areaNote();
+  if (!nav || !$("#navbig")) return;
+  const at = herAt(), fix = at && { at, accuracy: here.accuracy ?? null, time: here.fixAt ?? 0 };
+  if (hasArrived(fix, nav.to, nav.startedAt)) nav.arrived = true; // stays true: only a tap closes the walk
+  if (!mayStayOn(nav)) screenOff(nav);
+  const s = navStatus({ fix, path: nav.way.route.path, now: Date.now(), denied: here.denied, arrived: nav.arrived });
+  const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+  put("#navbig", s.left || nav.name); put("#navsmall", s.minutes || ""); put("#navmsg", s.message || ""); put("#navend", nav.arrived ? "Done" : "End");
+  $("#navbig").classList.toggle("name", !s.left);
+  $("#navstrip").hidden = !$("#navwarn").innerHTML && !s.message;
+  followMe();
 }
 
 // ---------- Ask Beacon: answers from what's saved (numbers, nearby places, reported scams) ----------
@@ -549,64 +781,61 @@ function plainAnswer(question) {
 
 const chat = []; // [{you, text, place}]
 let thinking = false, answerOpen = false;
-// Places near her that match what she is typing, like a maps search (Photon: OpenStreetMap data, free, made for
-// search-as-you-type). [{name, where, at, meters}] nearest first; [] offline or when nothing is near.
-async function suggest(text, near) {
-  if (!navigator.onLine || !near) return [];
-  try {
-    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${near.lat}&lon=${near.lng}&limit=8&lang=en`;
-    const found = (await (await fetch(url, { signal: AbortSignal.timeout(6000) })).json()).features || [];
-    return found.map((f) => { const q = f.properties, [lng, lat] = f.geometry.coordinates;
-      const name = q.name || [q.housenumber, q.street].filter(Boolean).join(" ");
-      return { name, where: [q.name ? [q.housenumber, q.street].filter(Boolean).join(" ") : "", q.city || q.county].filter(Boolean).join(", "), at: [lat, lng], meters: Math.round(meters(near, { lat, lng })) }; })
-      .filter((x) => x.name && x.meters < 30000).sort((x, y) => x.meters - y.meters).slice(0, 5);
-  } catch { return []; }
+// The card under the Ask bar: what she can ask, places that match, or the answer. Opening it closes Help and More.
+function askedCard(kind) {
+  const el = $("#asked");
+  if (!el || nav) return null;
+  if (kind !== "answer" && $("#drawer")?.dataset.kind) openCard(""); // an answer that arrives late never takes Help away
+  el.dataset.kind = kind;
+  return el;
 }
+function closeAsked() { const el = $("#asked"); if (el) { el.dataset.kind = ""; el.innerHTML = ""; } if (!thinking) answerOpen = false; }
+// A tap on the map puts the suggestions away; an answer stays until she closes it.
+function closeSuggestions() { if (["start", "suggest"].includes($("#asked")?.dataset.kind)) closeAsked(); }
 function suggestCard(found) {
-  const el = $("#drawer"); if (!el) return;
   if (!found.length) return startCard();
-  el.dataset.kind = "suggest";
+  const el = askedCard("suggest"); if (!el) return;
   el.innerHTML = `<div class="drawer">${found.map((x, i) => `<button class="sugg" data-s="${i}"><i class="pin"></i><span class="grow"><span class="label">${esc(x.name)}</span>${x.where ? `<span class="small">${esc(x.where)}</span>` : ""}</span><span class="small">${dist(x.meters)}</span></button>`).join("")}</div>`;
   el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { const x = found[+b.dataset.s]; $("#box").value = ""; $("#box").blur(); send(x.name, { name: x.name, at: x.at }); }));
 }
 // Before she types: the things people ask most, one tap each.
 function startCard() {
-  const el = $("#drawer"); if (!el || thinking) return;
-  el.dataset.kind = "start";
+  const el = thinking ? null : askedCard("start"); if (!el) return;
   el.innerHTML = `<div class="drawer"><div class="chips">${["Home", "Where can I get help?", "I think I'm being followed", "Which areas should I avoid?"].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join("")}</div></div>`;
   el.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { $("#box").blur(); send(b.dataset.q); }));
 }
-// Her last question and Beacon's answer, in a card over the bar on Home. Routes open the map by themselves.
+// Her last question and Beacon's answer, in a card under the Ask bar on Home. Routes open the map by themselves.
 function showAnswer() {
-  const el = $("#drawer"), from = chat.map((l) => !!l.you).lastIndexOf(true);
-  if (!el || from < 0) return;
+  const from = chat.map((l) => !!l.you).lastIndexOf(true), el = from < 0 ? null : askedCard("answer");
+  if (!el) return;
   const lines = chat.slice(from + 1);
-  answerOpen = true; el.dataset.kind = "answer";
-  app.querySelectorAll("[data-drawer]").forEach((b) => b.classList.remove("on"));
+  answerOpen = true;
   el.innerHTML = `<div class="drawer answer"><div class="drawer-head"><p class="asked">${esc(chat[from].text)}</p><button class="drawer-x" id="closeanswer" aria-label="Close">${icon.close}</button></div>
     ${lines.map((l) => `<p class="said">${esc(l.text)}</p>${(l.sources || []).length ? `<details class="srcs"><summary>Sources</summary>${l.sources.map((x) => `<a target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.title)}</a>`).join("")}</details>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
     ${thinking && !lines.length ? '<p class="said" aria-live="polite"><span class="fam-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>' : ""}</div>`;
-  $("#closeanswer").onclick = () => { answerOpen = false; el.dataset.kind = ""; el.innerHTML = ""; };
+  $("#closeanswer").onclick = closeAsked;
   el.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => home(b.dataset.place)));
   el.querySelectorAll("[data-drive]").forEach((b) => (b.onclick = () => { const d = driveHere(); if (!d) return; home(null, { route: { path: d.line, steps: [], metres: Math.round(d.km * 1000), minutes: d.minutes }, drive: d }); }));
   el.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => home(null, null, chat[+b.dataset.look].look)));
   el.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => home(null, lastGo)));
-  el.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => home(null, where() ? wayBack([where().lat, where().lng]) : null)));
+  el.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => home(null, here.at ? wayBack(herAt()) : null)));
 }
 const draw = () => showAnswer();
 // known: a place she picked from the suggestions ({name, at}), so nothing has to be looked up again.
 async function send(text, known = null) {
     text = text.trim();
-    if (!text || thinking) return;
-    if (!$("#drawer")) home(); // asked from another screen: the answer shows on Home
+    if (!text || thinking || nav) return;
+    if (!$("#drawer")) backHome(); // asked from another screen: the answer shows on Home
     const pick = recommends(text) ? helpPlace() : null;
     chat.push({ you: true, text }); thinking = true; draw();
     const said = (reply, extra = {}) => { chat.push({ you: false, text: reply, ...extra }); thinking = false; draw(); };
     // "Home" / "way back": from the saved trip, with no network.
     const wantsHome = /^(go |take me |walk |walk me |way |way back )?home$/i.test(text.replace(/[?.!]+$/, ""));
+    // "Home" with an exact address saved is the house on the bar; without one, the saved trip's way back.
+    if (!known && wantsHome && exactStay(savedBooking())) { chat.pop(); thinking = false; answerOpen = false; closeAsked(); return goHome(); }
     if (!known && (wantsHome || /way back|back to (my |the )?(hotel|home|start)|get back/i.test(text)) && savedTrip()) {
-      if (!where()) return said("Turn on location so Beacon knows where you are.");
-      const w = wayBack([where().lat, where().lng]);
+      if (!here.at) return said("Turn on location so Beacon knows where you are.");
+      const w = wayBack(herAt());
       if (w?.route) { chat.push({ you: false, text: wayText(w), way: true }); thinking = false; answerOpen = false; return home(null, w); }
       return said(wayText(w), { way: !!w?.partial });
     }
@@ -615,42 +844,49 @@ async function send(text, known = null) {
     // Help comes first: only clear plans ("tonight I'm going to X, then back") become a saved trip.
     const goingTo = !known && isPlanning(text) ? placeFromPlan(text) : null;
     if (goingTo) {
-      if (!where()) return said("Turn on location first, so Beacon can save the streets around you.");
+      if (!here.at) return said("Turn on location first, so Beacon can save the streets around you.");
       if (!navigator.onLine) return said("Beacon needs a connection once to save the way there and back. Ask again when you're online.");
       chat.push({ you: false, text: `Finding ${goingTo}…` }); draw();
       const step = (t) => { chat[chat.length - 1].text = t; draw(); };
-      const place = await findPlace(goingTo, [where().lat, where().lng], city.name);
+      const place = await findPlace(goingTo, herAt(), city.name);
       if (!place) { chat.pop(); return said(`I couldn't find ${goingTo} on the map. Try its full name.`); }
-      const trip = await planTrip({ from: [where().lat, where().lng], hotel: savedHotel(), place, city: city.name, countryCode: city.countryCode }, step);
+      const trip = await planTrip({ from: herAt(), hotel: savedHotel(), place, city: city.name, countryCode: city.countryCode }, step);
       chat.pop();
       if (trip.error) return said(trip.error === "streets" ? "The map servers are busy. Try again in a minute; nothing was saved yet." : "I couldn't save a walking route for that trip. Try a place nearer by.");
-      return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
+      return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min.${trip.back.dangerMetres ? ` It goes through an area to avoid for ${dist(trip.back.dangerMetres)}.` : ""}`, { way: true });
     }
     // An address or "directions to X", as in a maps app: the walking route from here, around the areas to avoid, on the map.
     // quiet: the text only might be a place (a bare name like "Navy Pier"); if it isn't one nearby, say nothing and go on.
-    const goTo = async (dest, quiet, known = null) => {
+    const goTo = async (...args) => {
+      if (nav) return false; // never while she navigates: a new route would be a new late check
+      finding = true; syncPlanning();
+      try { return await findWay(...args); } finally { finding = false; syncPlanning(); }
+    };
+    const findWay = async (dest, quiet, known = null) => {
       const sayNo = (reply) => { if (!quiet) said(reply); return !quiet; };
-      if (!where()) return sayNo("Turn on location first, so Beacon knows where the route starts.");
-      if (!navigator.onLine) return sayNo("Beacon needs a connection to find a new route. The way back you saved still works with no signal.");
+      // Never from the last visit's spot: the route would start where she isn't.
+      if (!here.at) return sayNo("Turn on location first, so Beacon knows where the route starts.");
+      // A place whose spot is known needs no lookup, so the saved streets can lead there with no connection.
+      if (!navigator.onLine && !known) return sayNo("Beacon can't look up new places without internet. Tap a place on the map, or Home.");
       if (!quiet) { chat.push({ you: false, text: `Finding ${dest}…` }); draw(); }
-      const from = [where().lat, where().lng];
+      const from = herAt();
       const place = known || (await findPlace(dest, from, city.name, true)) || (quiet ? null : await findPlace(dest, from, city.name));
       if (!quiet) chat.pop();
       if (!place) return sayNo(`I couldn't find "${dest}" on the map. Try the full address with the city.`);
-      const far = meters(where(), { lat: place.at[0], lng: place.at[1] });
-      if (far > 8000) return sayNo(`${place.name} is ${dist(Math.round(far))} away, too far for a walking route. Beacon's routes are for walking.`);
+      const far = meters({ lat: from[0], lng: from[1] }, { lat: place.at[0], lng: place.at[1] });
+      if (far > MAX_WALK_M) return sayNo(tooFar(place.name, far));
       chat.push({ you: false, text: `Working out the way to ${place.name}, around the areas to avoid…` }); draw();
-      const go = await routeTo({ from, place, city: city.name, countryCode: city.countryCode });
+      const go = await routeTo({ from, place, city: city.name, countryCode: city.countryCode }).catch(() => ({ error: "streets" })); // never stuck on "thinking"
       chat.pop();
-      if (go.error) { said(go.error === "streets" ? "The map servers are busy. Try again in a minute." : `I couldn't find a walking route to ${place.name}.`); return true; }
+      if (go.error) { said(noWay(go.error, place.name)); return true; }
       lastGo = go;
       chat.push({ you: false, text: `To ${place.name}: ${wayText(go)}`, go: true }); thinking = false; answerOpen = false;
-      home(null, go); // straight to the map, as a maps app does
+      showRoute(go); // straight to the map, as a maps app does
       return true;
     };
     if (known) return goTo(known.name, false, known);
     // "Home" with no saved trip: the address she gave Beacon, if she is near it.
-    if (wantsHome) return savedHotel() ? goTo("home", false, { name: "Home", at: savedHotel() }) : said("Beacon doesn't know where home is yet. Add your address under More, then Home gives you the way.");
+    if (wantsHome) return said("Beacon doesn't know where home is yet. Add your address under More, then Home gives you the way.");
     const dest = destinationFrom(text);
     if (dest) return goTo(dest, false);
     // A few words that aren't a question about safety ("Navy Pier", "Art Institute"): try them as a place first.
@@ -707,7 +943,7 @@ function sos(note = "", draft = "") {
     <a class="link center-self" href="tel:${police()}">Call ${police()} instead</a>
   </div>`;
   const noteBox = $("#note");
-  $("#back").onclick = () => home();
+  $("#back").onclick = backHome;
   app.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { noteBox.value = noteBox.value.trim() ? `${noteBox.value.trim()}, ${b.dataset.pick.toLowerCase()}` : b.dataset.pick; }));
   if (!draft) {
     $("#write").onclick = async () => {
@@ -752,9 +988,9 @@ function sent({ status, count } = {}, addWords = false) {
     ${addWords ? '<button class="btn quiet" id="words">Add what\'s happening</button>' : ""}
     ${place ? `<button class="outline" id="go" style="width:100%;text-align:left"><i class="dot big" style="background:${KIND_COLOR[place.kind]}"></i><div><div class="label">Walk to ${esc(place.name)}</div><p class="small">${dist(place.meters)}, open 24 hours</p></div></button>` : ""}
     <div class="grow"></div><button class="link" id="back">Back to the map</button></div>`;
-  $("#go")?.addEventListener("click", () => home(place.name));
+  $("#go")?.addEventListener("click", () => home(place.name, homeArgs[1]));
   $("#words")?.addEventListener("click", () => sos());
-  $("#back").onclick = () => home();
+  $("#back").onclick = backHome;
 }
 
 // Redraws the scan screen when the city or its saved scams change while it's open.
@@ -767,7 +1003,7 @@ if ("serviceWorker" in navigator) {
   // A new version of Beacon takes over as soon as it has downloaded; reload once so she sees it on this open,
   // not the next one (a Home Screen app is rarely closed all the way).
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded && !nav) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
 }
 // Chrome downloads its built-in model once, after the first tap on the page (Firebase AI Logic's
@@ -780,11 +1016,11 @@ function showAiProgress(loaded) {
 }
 document.addEventListener("click", () => warmUp(showAiProgress), { once: true });
 const devAt = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).get("at");
-if (devAt) { const [lat, lng] = devAt.split(",").map(Number); here.at = { lat, lng }; recordTrail(here.at); arriveAt(here.at, refreshScan).then(keepZones); placesAround(here.at).then((p) => { here.places = p; if ($(".sheet")) home(...homeArgs); }); }
+if (devAt) { const [lat, lng] = devAt.split(",").map(Number); here.at = { lat, lng }; here.accuracy = 10; here.fixAt = Infinity; recordTrail(here.at); arriveAt(here.at, refreshScan).then(keepZones); placesAround(here.at).then((p) => { here.places = p; redraw(); }); }
 else if (store.setupDone) watchGps(); // new users are asked on the onboarding's location screen
 research(refreshScan); // the city from your last visit, if there was one; a new position starts it again
 // Until the phone says where you are, show places around the last saved spot (if any). Never a made-up city.
-if (!here.places.length && saved()?.center) placesAround(saved().center).then((p) => { if (here.places.length) return; here.places = p; if ($(".sheet")) home(...homeArgs); });
+if (!here.places.length && saved()?.center) placesAround(saved().center).then((p) => { if (here.places.length) return; here.places = p; redraw(); });
 // Answers "how is she?" while Beacon is open, once her people have their link.
 const herCtx = () => ({ city: city.name, areas: areasNow(city.name), wayBack: (at) => wayBack(at) });
 function answer() { if (store.trip) { startAnswering(herCtx); startSaving(herCtx); } }
@@ -798,8 +1034,8 @@ const counts = () => {
     nearestHospital: h ? `${h.name}, ${dist(h.meters)}` : "", placesDone: !!near.length || (!!where() && !city.researching) };
 };
 const onPosition = async (pos) => {
-  here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude }; recordTrail(here.at);
+  here.at = { lat: pos.coords.latitude, lng: pos.coords.longitude }; here.accuracy = pos.coords.accuracy ?? null; recordTrail(here.at);
   arriveAt(here.at, refreshScan); here.places = await placesAround(here.at); keepHospitalDrive();
 };
 if (store.setupDone && store.contacts.length) home();
-else onboarding(app, { city: () => ({ name: city.name, country: city.country }), numbers, counts, onPosition, done: () => { store.setupDone = true; watchGps(); answer(); home(); } });
+else onboarding(app, { city: () => ({ name: city.name, country: city.country }), numbers, counts, near: where, onPosition, done: () => { store.setupDone = true; watchGps(); answer(); home(); } });
