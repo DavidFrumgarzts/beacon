@@ -42,8 +42,17 @@ export function areasFor(city, hour, mine = [], list = TEAM_AREAS, researched = 
   const team = list.filter((a) => a.reviewed && a.city.toLowerCase() === c && (hour == null || activeAt(a, hour)))
     .map((a) => ({ name: a.name, ring: a.ring, why: a.why, source: a.source, origin: "Beacon's list" }));
   const web = researched.filter((a) => hour == null || activeAt(a, hour))
-    .map((a) => ({ name: a.name, ring: a.ring, why: a.why, sources: a.sources, official: !!a.official, origin: "Reported online" }));
+    .map((a) => ({ name: a.name, ring: seen(a.ring), why: a.why, sources: a.sources, official: !!a.official, origin: "Reported online" }));
   return [...team, ...web, ...mine.map((m) => ({ name: m.name || "Marked by you", ring: m.ring, origin: "Marked by you" }))];
+}
+
+// A street corner or one address comes back from the map search as a shape a few metres wide: too small to see
+// on the map or to walk around. Anything under 100 m across becomes an eight-sided area 120 m around its middle.
+export function seen(ring) {
+  const lat = ring.reduce((t, p) => t + p[0], 0) / ring.length, lng = ring.reduce((t, p) => t + p[1], 0) / ring.length;
+  if (Math.max(...ring.map((p) => meters([lat, lng], p))) >= 50) return ring;
+  const dLat = 120 / 110540, dLng = 120 / (111320 * Math.cos((lat * Math.PI) / 180));
+  return Array.from({ length: 8 }, (_, i) => { const t = (i * Math.PI) / 4; return [+(lat + dLat * Math.cos(t)).toFixed(6), +(lng + dLng * Math.sin(t)).toFixed(6)]; });
 }
 
 // The areas as plain lines for Ask Beacon, nearest first: "Name: you are inside it now" or how far it is.
@@ -52,6 +61,7 @@ export function areaLines(areas, at, max = 6) {
   const far = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
   return areas
     .map((a) => ({ name: a.name, in: !!at && inside(at, a.ring), m: at ? Math.min(...a.ring.map((p) => meters(at, p))) : 0 }))
+    .filter((a) => a.m < 20000) // a place the map search put in another town isn't "here"
     .sort((a, b) => b.in - a.in || a.m - b.m)
     .slice(0, max)
     .map((a) => (a.in ? `${a.name}: you are inside it now` : at ? `${a.name}: ${far(a.m)} away` : a.name));

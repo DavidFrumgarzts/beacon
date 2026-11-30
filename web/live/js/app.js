@@ -314,7 +314,9 @@ function policeZones() {
 function shownAreas() {
   const at = where(), trip = savedTrip();
   const lines = [trip?.there?.path, trip?.back?.path, zoneWay?.route?.path].filter(Boolean);
-  return [...areasNow(city.name), ...zonesToShow(policeZones(), at && [at.lat, at.lng], { graph: tripGraph(), lines })];
+  // Every area of the night, at any hour: she plans her evening by day, so the map shows them all day.
+  // (Her people are only texted while an area applies: watchAlerts uses areasNow.)
+  return [...areasAllNight(city.name), ...zonesToShow(policeZones(), at && [at.lat, at.lng], { graph: tripGraph(), lines })];
 }
 addEventListener("beacon-areas", () => redrawZones()); // new areas researched for this city
 function redrawZones() { if (!map || !window.L || !$("#map")) return; zoneLayer?.remove(); zoneLayer = drawAreas(map, shownAreas()); zonesAt = where(); }
