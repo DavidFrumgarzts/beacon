@@ -12,15 +12,15 @@ Hybrid inference, through the Firebase Apple SDK (Swift Package Manager only):
 | Write the SOS sentence from her words | On the iPhone (Apple's Foundation Models, with Apple Intelligence), Gemini in the cloud as fallback | `Beacon/Features/Sos/SosMessageWriter.swift` |
 | Ask Beacon: answer from the saved pack | On the iPhone, cloud as fallback; plain rules when no AI can answer | `Beacon/Features/Ask/AskBeacon.swift` |
 | Scams travelers report in this city | Cloud only (`AiFeatures.cityScams`), once a day while online, saved for offline; marked "not checked" | `Beacon/Services/CityScamStore.swift` |
-| Scam check from a photo | The hybrid model, but the Firebase SDK doesn't send photos to Apple's model yet, so photos go to Gemini in the cloud. With no answer, she says what she sees and saved rules check it on the phone | `Beacon/Features/Scan/ScanPhoto.swift` |
+| Scam check from a photo | Cloud only (`AiFeatures.scan`): the Firebase SDK can't give photos to Apple's model, so they go to Gemini. With no answer, she says what she sees and saved rules check it on the phone | `Beacon/Features/Scan/ScanPhoto.swift` |
 | Research a city for a pack | Cloud only, with Google Search (wired, not used on a screen yet) | `Beacon/AI/AiModels.swift` |
-| The note on a safe walk ("Take Rua do Lavradio, then…") | Only on the iPhone (her route never goes to a cloud model); the plain street list when no model answers | `Beacon/Features/City/WalkNote.swift` |
+| The note on a Safe Walk ("Take Rua do Lavradio, then…"), when **More > Safe walk** uses Beacon's own router | Only on the iPhone (her route never goes to a cloud model); the plain street list when no model answers | `Beacon/Features/City/WalkNote.swift` |
 | Areas to avoid in any city | The `researchAreas` Cloud Function (server AI, quoted sources), saved per city for 14 days; police-data red zones are plain arithmetic, no AI | `Beacon/Services/City/` |
 | Zones, place picker, messages, state machine | No AI: plain logic, offline | `Beacon/Logic/` |
 
-Each feature has a fixed mode (`Beacon/AI/AiFeatures.swift`, the same map as the web app): on the iPhone first, on the iPhone only, or cloud only. The "AI in Beacon" screen (Home > AI in Beacon) lists them with the reason, says whether Apple Intelligence can run on this iPhone, and shows the last 20 answers and where each ran (no question or answer text is kept).
+Each feature has a fixed mode (`Beacon/AI/AiFeatures.swift`, the same map as the web app): on the iPhone first, on the iPhone only, or cloud only. The "AI in Beacon" screen (More > AI in Beacon) lists them with the reason, says whether Apple Intelligence can run on this iPhone, and shows the last 20 answers and where each ran (no question or answer text is kept).
 
-Every AI answer shows where it was written: "On device", "Cloud", or "No AI: saved answer". All models are created in `Beacon/AI/AiModels.swift`.
+Ask Beacon's AI and saved-rule answers show where they came from: "On device", "Cloud" or "No AI: saved answer". The SOS message, photo checks and Safe Walk note have similar badges. All models are created in `Beacon/AI/AiModels.swift`.
 
 ## Build, test, run (Xcode 27.2, an iPhone 17 simulator)
 
@@ -71,7 +71,7 @@ xcrun simctl spawn booted log stream --info --predicate 'subsystem == "app.homew
 ## Before AI works: Firebase config and App Check
 
 1. `Beacon/GoogleService-Info.plist` must be on disk (Firebase console > Project settings > the iOS app, bundle id `app.homeward`). It is git-ignored.
-   For cloud AI answers, `Beacon/BeaconAI-Info.plist` must be on disk too: the same kind of file from the AI project (the Firebase project with no billing that Beacon uses only for AI), with the keys `API_KEY`, `GOOGLE_APP_ID`, `GCM_SENDER_ID`, `PROJECT_ID` and `BUNDLE_ID`. It is git-ignored. Without it, answers come from the iPhone's own model or the saved rules.
+   For cloud AI answers, `Beacon/BeaconAI-Info.plist` must be on disk too: the same kind of file from the AI project (the separate Firebase project Beacon uses for hybrid AI), with the keys `API_KEY`, `GOOGLE_APP_ID`, `GCM_SENDER_ID`, `PROJECT_ID` and `BUNDLE_ID`. It is git-ignored. Without it, answers come from the iPhone's own model or the saved rules.
 2. App Check is enforced for AI Logic in the project, so every cloud AI call is refused until this app's debug token is registered. Run the app once and look in the Xcode console (or `xcrun simctl spawn booted log stream --predicate 'process == "Beacon"' | grep "debug token"`) for:
    `Firebase App Check debug token: XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`
    Paste that value into Firebase console > App Check > Apps > the iOS app's menu > Manage debug tokens. The token is a secret: don't commit or share it.
@@ -94,6 +94,8 @@ xcrun simctl spawn booted log stream --info --predicate 'subsystem == "app.homew
 
 ## What is built
 
+This section describes the first version. The app now also has family check-ins, areas to avoid in any city, Safe Walk, the hotel check, scam checks, AI in Beacon and Live Activities. See the [main README](../README.md) for the current list.
+
 - Setup: the two-part story on the drawn Lapa map, welcome, contacts (her name, how to refer to her, the iOS contact picker, typed numbers), location permission, "get ready" with the bundled Rio pack and an honest line about Apple Intelligence on this device.
 - Home: Apple Maps with the pack's zones and places drawn on it, the red-zone alert and buzz, the nearest open place to get help, I'm OK, Police, Hold for SOS (1.5 second hold with a visible fill; VoiceOver double tap).
 - Ask Beacon: chat answered from the pack, with the inference badge.
@@ -104,15 +106,15 @@ xcrun simctl spawn booted log stream --info --predicate 'subsystem == "app.homew
 
 - **An iPhone app cannot send a text by itself.** She presses send in Messages. iOS never tells an app that a text was delivered, so the screen says "Sent to …" at most, never "… knows".
 - **The simulator cannot open Messages.** Debug builds show "Test mode: Messages is not available in the simulator" with the text instead (on a phone, "Test mode: no real texts."; see Safe demo above).
-- **The simulator cannot run Apple's on-device model.** It reports the model as available but refuses every request ("Simulator is not supported"), so on the simulator the pass is the "Cloud" badge (after the debug token is registered). "On device" needs a real iPhone with Apple Intelligence (iPhone 15 Pro or later).
+- **The simulator isn't proof for a real iPhone.** On Nov 29, on an Apple silicon Mac, the hybrid model answered two Ask Beacon questions with the Mac's Apple model, and the SDK reported them as on-device. An earlier check saw the simulator refuse Apple's model, so results can vary. iPhone-only jobs use plain fallbacks on the simulator when they check whether the model is ready. Testing on-device AI properly needs a real iPhone with Apple Intelligence.
 - **Location is "While Using the App" only.** Updates go out while Beacon is on screen during an SOS; background updates are a later phase. Live Activities show the last state Beacon set; only their timers keep moving while iOS has Beacon suspended.
 - Built, but not yet checked on a real iPhone: Live Activities and the Dynamic Island, widgets, the Control Center control and app shortcuts. Opening `beacon://sos` never starts an SOS; she still holds the button.
 - Not built yet: listening and safety checks, home base, safe phrase, pack download by pairing code, building a pack on the phone (the cloud research model is wired but no screen calls it).
 - The pack is the one bundled from `shared/fixtures/rio-lapa-pack.json`.
 - Minimum iOS 18.1. Swift 6 language mode. Firebase Apple SDK 12.19.3 (12.13.0 or later is required for hybrid inference).
 
-## Checked on the simulator (Nov 24), and what still needs a real iPhone
+## First simulator check (Nov 24; some details have since changed), and what still needs a real iPhone
 
 Checked on an iPhone 17 simulator: the whole setup, Home with the Lapa zones and places, Ask Beacon (answered by the saved rules, because the cloud call is refused until the App Check debug token is registered), Hold for SOS, the compose screen, Send in test mode, the active screen, a location update two minutes later on the recorded walk, and ending the SOS. The real Firestore project accepted the trip, the share, the incident and the updates, in that order, and a read-back from the server showed `updates [alert, update, ended]` and `phase Resolved`.
 
-Not provable on a simulator: Apple's on-device model and the "On device" badge, the Messages sheet and pressing send, the phone dialer, the hold gesture's haptic, VoiceOver, App Attest, and what the map shows with no connection at all.
+Still needs a real iPhone (simulator results for Apple's model vary; see above): on-device AI and the "On device" badge, the Messages sheet and pressing send, the phone dialer, the hold gesture's haptic, VoiceOver, App Attest, and what the map shows with no connection at all.

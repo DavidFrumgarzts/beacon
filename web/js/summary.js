@@ -1,6 +1,6 @@
 // The family view's "What's happening and what should I do?" panel.
-// HYBRID AI (PREFER_ON_DEVICE): Chrome's built-in model writes it on the contact's own computer when it
-// can, so her location trail is summarised without leaving that machine; the cloud is the fallback.
+// ONLY_ON_DEVICE: Chrome's built-in model writes it on the contact's own computer when it's ready, so
+// no cloud model ever sees her location trail.
 // The model is given ONLY the facts below (from the incident and its updates) and its answer is
 // checked before it is shown. If there is no AI, or the answer fails the check, a fixed template is
 // used. Neither ever says a crime is happening: Beacon only knows what the phone reported.
