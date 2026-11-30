@@ -22,7 +22,8 @@ object PackUpdater {
         runCatching { ScamResearcher.researchIfNeeded(context) } // reported scams for the scan check, if the pack has none
         val here = AppServices.location.lastKnown() ?: return@withContext
         @Suppress("DEPRECATION") // simple blocking call is fine on the IO thread
-        val place = Geocoder(context, Locale.ENGLISH).getFromLocation(here.lat, here.lng, 1)?.firstOrNull() ?: return@withContext
+        // The lookup throws when the phone's geocoder is unavailable (no signal, some devices): then there is no new pack, not a crash.
+        val place = runCatching { Geocoder(context, Locale.ENGLISH).getFromLocation(here.lat, here.lng, 1)?.firstOrNull() }.getOrNull() ?: return@withContext
         val city = place.locality ?: place.subAdminArea ?: return@withContext
         val country = place.countryName ?: return@withContext
         val current = AppServices.packStore.load()
