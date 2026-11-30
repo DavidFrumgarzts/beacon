@@ -25,6 +25,9 @@ struct CityMapLayer: MapContent {
             }
         }
         if let walk {
+            if walk.shortest.count > 1 {   // the shortest way, under the blue line (a place typed in Ask Beacon)
+                MapPolyline(coordinates: walk.shortest.map(\.coordinate)).stroke(BeaconColors.textMuted, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [2, 9]))
+            }
             MapPolyline(coordinates: walk.path.map(\.coordinate)).stroke(BeaconColors.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             Annotation(walk.to.name, coordinate: walk.to.point.coordinate) { WalkEndPin().accessibilityLabel("Walk ends at \(walk.to.name)") }
         }

@@ -40,9 +40,9 @@ struct HomeMap: View {
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .safeAreaPadding(.top, topCovered + (city.walk == nil ? 0 : city.routeCardHeight))   // the route card covers the top while walking
         .safeAreaPadding(.bottom, bottomCovered)
-        .onAppear { recenter() }
+        .onAppear { if let walk = city.walk { show(walk.path + walk.shortest) } else { recenter() } }
         .onChange(of: you) { if !followed { recenter() } }
-        .onChange(of: city.walk) { if let walk = city.walk { show(walk.path) } }
+        .onChange(of: city.walk) { if let walk = city.walk { show(walk.path + walk.shortest) } }
     }
 
     // The pack's places, and the closest few of each kind from OpenStreetMap.

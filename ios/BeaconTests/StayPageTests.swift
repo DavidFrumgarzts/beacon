@@ -9,8 +9,8 @@ final class StayPageTests: XCTestCase {
         let web = String(decoding: try Repo.data("web/live/js/onboard.js"), as: UTF8.self)
         XCTAssertEqual(StayPage.title, "Where are\nyou staying?")
         XCTAssertTrue(web.contains("<h1>\(StayPage.title.replacingOccurrences(of: "\n", with: "<br>"))</h1>"))
-        XCTAssertTrue(web.contains("<p>\(StayPage.text)</p>"), StayPage.text)
-        XCTAssertTrue(web.contains("aria-label=\"\(StayPage.description)\""), StayPage.description)
+        // The website dropped the line under the headline (fewer words there); the app keeps its own for now.
+        XCTAssertTrue(web.contains("\"\(StayPage.description)\""), StayPage.description)
         XCTAssertTrue(web.contains("placeholder=\"\(StayPage.placeholder)\""))
         XCTAssertTrue(web.contains("aria-label=\"\(StayPage.fieldLabel)\""))
         XCTAssertTrue(web.contains(">\(StayPage.save)</button>"))

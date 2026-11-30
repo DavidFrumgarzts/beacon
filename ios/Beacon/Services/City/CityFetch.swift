@@ -24,6 +24,15 @@ struct CityFetch: Sendable {
         return address.compactMapValues { $0 as? String }
     }
 
+    // A named place or an address near her, from Nominatim (web/live/js/trips.js findPlace). nil when nothing is found.
+    func findPlace(_ name: String, near: GeoPoint, city: String, nearOnly: Bool) async -> CityService.Place? {
+        guard let url = Destination.searchURL(name, near: near, city: city, nearOnly: nearOnly),
+              let hit = (await json(url, timeout: 10) as? [[String: Any]])?.first,
+              let lat = (hit["lat"] as? String).flatMap(Double.init), let lng = (hit["lon"] as? String).flatMap(Double.init) else { return nil }
+        let found = hit["name"] as? String ?? ""
+        return CityService.Place(name: found.isEmpty ? name : found, lat: lat, lng: lng)
+    }
+
     // The same answer from Apple's free geocoder, for when Nominatim is busy.
     func reverseApple(_ at: GeoPoint) async -> [String: String]? {
         guard let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: at.lat, longitude: at.lng), preferredLocale: Locale(identifier: "en_US")).first,

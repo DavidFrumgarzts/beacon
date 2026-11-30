@@ -34,7 +34,7 @@ final class AskBeaconTests: XCTestCase {
         XCTAssertTrue(AskBeaconRules.answer(question: "Is this area OK now?", pack: pack, here: bar, hour: 14).contains("fine at this hour"))
         XCTAssertTrue(AskBeaconRules.answer(question: "Where can I get help?", pack: pack, here: bar, hour: 1).contains("5º DP police station") ||
                       AskBeaconRules.answer(question: "Where can I get help?", pack: pack, here: bar, hour: 1).contains("Hospital Cruz Vermelha"))
-        XCTAssertEqual(AskBeaconRules.answer(question: "Tell me a joke", pack: pack, here: bar, hour: 1), "I don't have that saved. Police: 190.")
+        XCTAssertEqual(AskBeaconRules.answer(question: "Tell me a joke", pack: pack, here: bar, hour: 1), "I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call 190.")
         XCTAssertTrue(AskBeaconRules.answer(question: "Where can I get help?", pack: pack, here: nil, hour: 1).contains("I don't know where you are yet"))
     }
 }

@@ -1,0 +1,84 @@
+import Foundation
+
+// PURE LOGIC: a place or an address typed into Ask Beacon, as in a maps app ("233 S Wacker Dr", "directions to
+// Millennium Park", "Navy Pier"), and the sentences Beacon says about the way there. The iOS twin of
+// destinationFrom in web/js/trip.js and of goTo / wayText in web/live/js/app.js. Tested in DestinationTests.
+enum Destination {
+    private static let asked = regex(#"^(?:(?:show|give) me )?(?:the )?(?:directions?|route|way|walk|take me|navigate|walk me|get me|bring me|go|how (?:(?:do|can|would|should) (?:i|we) |to )(?:get|walk|go)|(?:i|we) (?:want|need|have|would like|'d like) to (?:get|walk|go)|(?:i'm|i am|we're|we are) (?:going|walking|heading))\s+to\s+(?:the\s+)?(.{2,80})$"#)
+    private static let home = regex(#"^(my |the )?(hotel|start|home)$|^where i started$"#)
+    private static let whereIs = regex(#"^(?:where is|where's|find|search for|show me|show)\s+(?:the\s+)?(.{2,80})$"#)
+    private static let notAPlace = regex(#"\b(help|police|hospital|pharmacy|embassy|consulate|areas?|i|my|me|safe)\b"#)
+    private static let street = regex(#"\b(street|st|avenue|ave|road|rd|drive|dr|boulevard|blvd|lane|ln|way|place|pl|court|ct|square|sq|parkway|pkwy|highway|hwy|rua|rue|calle|via|strasse|straße|avenida|av)\b"#)
+    private static let numberFirst = regex(#"^\d+[a-z]?\s+\S+"#), numberLast = regex(#"\s\d+[a-z]?$"#)
+    private static let question = regex(#"\b(is|are|what|why|who|when|safe|legit)\b"#)
+    // Words that make a short text a question for Beacon, not a place. Unlike the website, a word may carry an
+    // ending ("followed", "dangerous"), so "I think I'm being followed" is answered at once, with no map search first.
+    private static let safetyWords = regex(#"\b(help|police|follow\w*|scared|danger\w*|unsafe|safe|hurt|hospital|doctor|sick|bleed\w*|pharmac\w*|medicine|emergency|number|call|scams?|legit|areas?|avoid|hotel|back|hi|hello|hey|thanks?|ok|yes|no)\b"#)
+
+    // The place she wants to walk to, or nil when the text is a question for Beacon (help, safety, her hotel).
+    static func from(_ text: String) -> String? {
+        let t = bare(text)
+        if let place = group(asked, t) { return has(home, place) ? nil : place.trimmingCharacters(in: .whitespaces) }
+        if let place = group(whereIs, t), !has(notAPlace, place) { return place.trimmingCharacters(in: .whitespaces) }
+        let words = t.split(whereSeparator: \.isWhitespace).count
+        if words <= 10, has(numberFirst, t) || has(numberLast, t), has(street, t), !has(question, t) { return t }
+        return nil
+    }
+
+    // The text without the "?" at its end. The iPhone keyboard types a curly apostrophe: read it as a plain one.
+    static func bare(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: #"[?.!]+$"#, with: "", options: .regularExpression)
+    }
+
+    // A few words that aren't a question about safety ("Navy Pier", "Art Institute"): worth trying as a place nearby.
+    static func mightBePlace(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return bare(t).split(whereSeparator: \.isWhitespace).count <= 6 && !t.hasSuffix("?") && !has(safetyWords, t)
+    }
+
+    // Beacon had nothing to say: before giving up, the text is tried as a place.
+    static func gaveUp(_ answer: String) -> Bool { answer.range(of: #"don['\u{2019}]?t have that saved"#, options: [.regularExpression, .caseInsensitive]) != nil }
+
+    static let maxWalkMetres = 8000
+
+    // What Beacon says in the chat (the same sentences as the website).
+    static let noLocation = "Turn on location first, so Beacon knows where the route starts."
+    static let offline = "Beacon needs a connection to find a new route."
+    static let busy = "The map servers are busy. Try again in a minute."
+    static func finding(_ dest: String) -> String { "Finding \(dest)…" }
+    static func notFound(_ dest: String) -> String { "I couldn't find \"\(dest)\" on the map. Try the full address with the city." }
+    static func tooFar(_ name: String, metres: Int) -> String { "\(name) is \(NearbyFeed.distance(metres)) away, too far for a walking route. Beacon's routes are for walking." }
+    static func working(_ name: String) -> String { "Working out the way to \(name), around the areas to avoid…" }
+    static func noRoute(_ name: String) -> String { "I couldn't find a walking route to \(name)." }
+    static func nothingSaved(police: String) -> String { "I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call \(police)." }
+
+    // The route as words: "2.9 km · 36 min on busy, lit streets." It says so when the route has to cross an area to avoid.
+    static func wayText(_ r: WalkRouter.Route, fastest f: WalkRouter.Route?) -> String {
+        if r.dangerMetres > 0 {
+            return "\(NearbyFeed.distance(r.metres)) · \(r.minutes) min. There's no way around it: this route goes through an area to avoid for \(NearbyFeed.distance(r.dangerMetres)). Stay on the main road and keep your phone ready."
+        }
+        let extra = f.map { $0.minutes < r.minutes ? " \(r.minutes - $0.minutes) min longer than the fastest way, and it stays on busier streets." : "" } ?? ""
+        return "\(NearbyFeed.distance(r.metres)) · \(r.minutes) min on busy, lit streets.\(extra)\((f?.dangerMetres ?? 0) > 0 ? " It goes around the areas to avoid." : "")"
+    }
+
+    static let linesKey = "Blue: around the red areas. Grey dashes: the shortest way."
+
+    // Nominatim search for a place near her. nearOnly: only places inside the box around her (±0.25°).
+    static func searchURL(_ name: String, near: GeoPoint, city: String, nearOnly: Bool) -> URL? {
+        let d = 0.25
+        var parts = URLComponents(string: "https://nominatim.openstreetmap.org/search")
+        parts?.queryItems = [URLQueryItem(name: "format", value: "jsonv2"), URLQueryItem(name: "limit", value: "1"), URLQueryItem(name: "accept-language", value: "en"),
+                             URLQueryItem(name: "viewbox", value: Fixed.format("%.5f,%.5f,%.5f,%.5f", near.lng - d, near.lat + d, near.lng + d, near.lat - d))]
+            + (nearOnly ? [URLQueryItem(name: "bounded", value: "1")] : [])
+            + [URLQueryItem(name: "q", value: nearOnly || city.isEmpty ? name : "\(name), \(city)")]
+        return parts?.url
+    }
+
+    private static func regex(_ pattern: String) -> NSRegularExpression { try! NSRegularExpression(pattern: pattern, options: .caseInsensitive) }
+    private static func has(_ re: NSRegularExpression, _ s: String) -> Bool { re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil }
+    private static func group(_ re: NSRegularExpression, _ s: String) -> String? {
+        guard let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), let r = Range(m.range(at: 1), in: s) else { return nil }
+        return String(s[r])
+    }
+}

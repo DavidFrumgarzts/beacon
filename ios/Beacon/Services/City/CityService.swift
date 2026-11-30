@@ -37,6 +37,8 @@ final class CityService: ObservableObject {
         var avoidedAreas: Int      // areas to avoid (not police data) that the plain shortest way would cross
         var note: String           // the line to read: on-device AI, or the plain steps
         var ranOnDevice: Bool?     // nil = no AI wrote the note
+        var way = ""               // a place she typed in Ask Beacon: "2.9 km · 36 min on busy, lit streets." ("" for other walks)
+        var shortest: [[Double]] = []   // the shortest way, drawn as grey dashes; only when the walk above is longer than it
     }
 
     @Published private(set) var city: City
@@ -211,19 +213,12 @@ final class CityService: ObservableObject {
         guard online else { walkProblem = "No signal: the streets for this walk aren't saved yet."; return }
         planning = "Finding the streets…"
         defer { planning = nil }
-        await loadZones(around: from)
-        await loadZones(around: place.point)
-        let police = Self.zonesAround([from, place.point])
-        let areas = packZones.filter { $0.level == .avoid }.map(AvoidArea.init(zone:)) + researched
-        let rings = (areas + police).flatMap(\.rings)
-        let a = [from.lat, from.lng], b = [place.lat, place.lng]
-        guard let ways = await fetch.overpass(WalkRouter.streetsQuery(box: WalkRouter.boxFor(a, b)), timeout: 30) else {
+        guard let found = await routes(from: from, to: place, packZones: packZones, onStreets: { self.planning = "Walking around the areas to avoid…" }) else {
             walkProblem = "The map servers are busy. Try again in a minute."; return
         }
-        planning = "Walking around the areas to avoid…"
-        let g = await Task.detached { WalkRouter.buildGraph(ways, avoid: rings) }.value
-        let (safe, fastest) = await Task.detached { (WalkRouter.route(g, from: a, to: b, mode: .safe), WalkRouter.route(g, from: a, to: b, mode: .fastest)) }.value
-        guard let safe, safe.path.count > 1 else {
+        let (g, fastest, areas, police) = (found.graph, found.fastest, found.areas, found.police)
+        let a = [from.lat, from.lng], b = [place.lat, place.lng]
+        guard let safe = found.safe, safe.path.count > 1 else {
             let d = WalkRouter.directionTo(a, b)
             walkProblem = "No walking route found. \(place.name) is \(NearbyFeed.distance(d.metres)) \(d.compass)."
             return
@@ -242,6 +237,63 @@ final class CityService: ObservableObject {
             w.note = answer.text; w.ranOnDevice = answer.ranOnDevice
             if walk?.to == place { walk = w }
         }
+    }
+
+    private struct Routes: Sendable {
+        var graph: WalkRouter.Graph
+        var safe: WalkRouter.Route?
+        var fastest: WalkRouter.Route?
+        var areas: [AvoidArea]
+        var police: [AvoidArea]
+    }
+
+    // The streets around both ends, and the routes between them: around every area to avoid, and the shortest.
+    // Both ends start from the main street network (WalkRouter.onMainStreets). nil = the map servers didn't answer.
+    private func routes(from: GeoPoint, to place: Place, packZones: [SafetyZone], onStreets: () -> Void = {}) async -> Routes? {
+        let a = [from.lat, from.lng], b = [place.lat, place.lng]
+        // The streets and the police data for both ends are asked for at the same time, as on the website.
+        async let streets = fetch.overpass(WalkRouter.streetsQuery(box: WalkRouter.boxFor(a, b)), timeout: 30)
+        async let zonesHere: Void = loadZones(around: from)
+        async let zonesThere: Void = loadZones(around: place.point)
+        _ = await (zonesHere, zonesThere)
+        guard let ways = await streets else { return nil }
+        let police = Self.zonesAround([from, place.point])
+        let areas = packZones.filter { $0.level == .avoid }.map(AvoidArea.init(zone:)) + researched
+        let rings = (areas + police).flatMap(\.rings)
+        onStreets()
+        return await Task.detached {
+            let g = WalkRouter.buildGraph(ways, avoid: rings)
+            guard let ends = WalkRouter.onMainStreets(g, [a, b]) else { return Routes(graph: g, areas: areas, police: police) }
+            return Routes(graph: g, safe: WalkRouter.route(g, from: ends[0], to: ends[1], mode: .safe),
+                          fastest: WalkRouter.route(g, from: ends[0], to: ends[1], mode: .fastest), areas: areas, police: police)
+        }.value
+    }
+
+    // MARK: a place typed into Ask Beacon
+
+    enum Way: Sendable { case shown, busy, noRoute }
+
+    // Nominatim: the place or address she typed, near her (nearOnly: only inside the box around her).
+    func findPlace(_ name: String, near: GeoPoint, nearOnly: Bool) async -> Place? {
+        await fetch.findPlace(name, near: near, city: city.name, nearOnly: nearOnly)
+    }
+
+    // The walk from `from` to a place she typed, around the areas to avoid, onto Home's map, with the shortest
+    // way beside it when that is different. Ask Beacon says what went wrong, so no alert is raised here.
+    func showWay(from: GeoPoint, to place: Place, packZones: [SafetyZone]) async -> Way {
+        guard let found = await routes(from: from, to: place, packZones: packZones) else { return .busy }
+        guard let safe = found.safe, safe.path.count > 1 else { return .noRoute }
+        let a = [from.lat, from.lng], b = [place.lat, place.lng]
+        let longer = found.fastest.map { safe.metres > $0.metres } ?? false
+        graph = found.graph
+        walkProblem = nil
+        walk = Walk(to: place, path: [a] + safe.path + [b], metres: safe.metres, minutes: max(1, safe.minutes),
+                    zoneLine: Hotspots.zoneLine(safe: safe, fastest: found.fastest, zones: found.police), quietNote: Hotspots.quietNote(safe),
+                    stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
+                    way: Destination.wayText(safe, fastest: found.fastest), shortest: longer ? [a] + (found.fastest?.path ?? []) + [b] : [])
+        policeSaved = found.police
+        wayBack = Self.wayBack(from: from, to: place, hotel: hotel, now: Clock.nowMillis)
+        return .shown
     }
 
     // Only a walk to her saved hotel is a way back.

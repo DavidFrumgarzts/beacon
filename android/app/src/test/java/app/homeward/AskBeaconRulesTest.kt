@@ -28,7 +28,7 @@ class AskBeaconRulesTest {
 
     @Test fun phrasesAndUnknownQuestions() {
         assertTrue(ask("How do I say help?").contains("Help! = Socorro!"))
-        assertEquals("I don't have that saved. Police: 190.", ask("What's the weather?"))
+        assertEquals("I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call 190.", ask("What's the weather?"))
     }
 
     @Test fun worksWithNoLocation() {

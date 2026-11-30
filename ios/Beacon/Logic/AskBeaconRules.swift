@@ -41,6 +41,6 @@ enum AskBeaconRules {
         if has("say", "phrase", "portuguese", "language", "help"), !pack.localPhrases.isEmpty {
             return pack.localPhrases.map { "\($0.english) = \($0.local)" }.joined(separator: "\n")
         }
-        return "I don't have that saved. Police: \(pack.police)."
+        return Destination.nothingSaved(police: pack.police)
     }
 }

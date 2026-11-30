@@ -1,0 +1,42 @@
+package app.homeward.features.walkroute
+
+import android.util.Log
+import app.homeward.device.GeoPoint
+import app.homeward.device.MapSearch
+import app.homeward.features.osmplaces.OsmPlacesFetcher
+import app.homeward.features.safetypack.SafetyPack
+import app.homeward.features.safetypack.ZoneLevel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// NO AI, needs a connection: finds the place she typed into Ask Beacon and works out the walk there.
+// 1. The place: OpenStreetMap's search (Nominatim, device/MapSearch.kt), near where she is. The words she typed and
+//    the box around her are sent.
+// 2. The streets between her and the place: OpenStreetMap (Overpass, osmplaces/OsmPlacesFetcher.kt). Only the box is sent.
+// 3. The route: worked out on the phone (WalkRouter), around the red areas of the saved pack.
+// The result is kept only while the app is open, for Home's map. Never throws.
+object WalkToFinder {
+    private const val TAG = "WalkToFinder"
+
+    // The last walk Ask Beacon worked out, for Home's map.
+    var last: WalkWay? = null
+        private set
+
+    // The place near her. quiet = the words only might be a place: look only in the box around her.
+    suspend fun place(typed: String, here: GeoPoint, city: String, quiet: Boolean): FoundPlace? = withContext(Dispatchers.IO) {
+        fun search(words: String, nearOnly: Boolean) =
+            runCatching { WalkTo.parsePlace(MapSearch.search(words, near = here, nearOnly = nearOnly), typed) }.onFailure { Log.w(TAG, "Place search failed: ${it.message}") }.getOrNull()
+        search(typed, nearOnly = true) ?: if (quiet) null else search(if (city.isBlank()) typed else "$typed, $city", nearOnly = false)
+    }
+
+    // Works out the walk and keeps it for the map. Returns null when it worked, or the sentence to say when it didn't.
+    suspend fun route(from: GeoPoint, place: FoundPlace, pack: SafetyPack): String? = withContext(Dispatchers.Default) {
+        val ways = withContext(Dispatchers.IO) { OsmPlacesFetcher.ask(WalkRouter.query(WalkRouter.box(from, place.at))) { WalkRouter.read(it) } }
+            ?: return@withContext WalkTo.SERVERS_BUSY
+        val found = runCatching {
+            WalkRouter.between(WalkRouter.graph(ways, pack.zones.filter { it.level == ZoneLevel.Avoid }.map { it.polygon }), from, place.at)
+        }.onFailure { Log.w(TAG, "Route failed: ${it.message}") }.getOrNull() ?: return@withContext WalkTo.noRoute(place)
+        last = WalkWay(place, found.first, found.second)
+        null
+    }
+}

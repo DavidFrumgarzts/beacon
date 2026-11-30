@@ -34,7 +34,9 @@ object AskBeaconPrompt {
         val chat = earlier.takeLast(2).joinToString("\n") { (q, a) -> "Traveler: $q\nBeacon: $a" }.ifBlank { "(nothing yet)" }
 
         // The shared template has no slot for the recommendation, so it goes right after the rules line.
+        // Its "I don't have that saved" sentence becomes the app's own (AskBeaconRules.fallback), which offers the way to a place.
         return TEMPLATE.replace("no headings.", "no headings.$recommend")
+            .replace("I don't have that saved. Police: {police}.", AskBeaconRules.fallback(pack))
             .replace("{city}", pack.city).replace("{country}", pack.country).replace("{clock}", NearbyFeed.clock(hour))
             .replace("{police}", pack.police).replace("{ambulance}", pack.ambulance)
             .replace("{embassyName}", pack.embassyName).replace("{embassyPhone}", pack.embassyPhone)

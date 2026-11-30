@@ -32,6 +32,8 @@ import app.homeward.device.Speaker
 import app.homeward.features.cityareas.CityAreaLookup
 import app.homeward.features.cityareas.CityAreas
 import app.homeward.features.scancheck.RecommendedPlace
+import app.homeward.features.walkroute.WalkTo
+import app.homeward.features.walkroute.WalkToFinder
 import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -48,14 +50,16 @@ private data class ChatLine(val fromYou: Boolean, val text: String, val badge: B
 // for follow-ups. Tap the cop to hear the last answer read out loud (the phone's own voice, works offline).
 // `firstQuestion` is what was tapped on Home ("" opens an empty chat). `onShowPlace` opens Home with that place blinking yellow.
 // `onShowCity` opens Home with the map on another city and its areas to avoid.
+// A place or an address typed here works as in a maps app: Beacon finds it near her, works out the walk around the
+// red areas (walkroute/) and `onShowWalk` opens Home with that route on the map.
 @Composable
-fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (String) -> Unit, onShowCity: (String) -> Unit) {
+fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (String) -> Unit, onShowCity: (String) -> Unit, onShowWalk: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lines = remember { mutableStateListOf<ChatLine>() }
     var typed by rememberSaveable { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
-    var lookingUp by remember { mutableStateOf<String?>(null) } // the line shown while another city is looked up
+    var lookingUp by remember { mutableStateOf<String?>(null) } // the line shown while another city or a place is looked up
     var shownChars by remember { mutableIntStateOf(0) }   // the newest answer types itself out
     var speaking by remember { mutableStateOf(false) }
     val speaker = remember { Speaker(context) }
@@ -68,6 +72,33 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
         val earlier = lines.chunked(2).filter { it.size == 2 }.map { it[0].text to it[1].text }
         lines += ChatLine(fromYou = true, text = q.trim()); typed = ""; thinking = true
         scope.launch {
+            val text = q.trim()
+            suspend fun say(reply: String, badge: Boolean? = null, place: String? = null) {
+                lookingUp = null; thinking = false
+                lines += ChatLine(fromYou = false, text = reply, badge = badge, place = place)
+                shownChars = 0
+                while (shownChars < reply.length) { delay(18); shownChars = (shownChars + 2).coerceAtMost(reply.length) }
+            }
+            // An address or "directions to X": the walk from here, around the red areas, on the map. True = answered.
+            // quiet: the words only might be a place ("Navy Pier"); if they aren't one nearby, say nothing and go on.
+            suspend fun goTo(dest: String, quiet: Boolean): Boolean {
+                suspend fun sayNo(reply: String): Boolean { if (!quiet) say(reply); return !quiet }
+                val here = AppServices.location.lastKnown() ?: return sayNo(WalkTo.NO_LOCATION)
+                if (!AppServices.network.hasInternet()) return sayNo(WalkTo.NO_CONNECTION)
+                if (!quiet) lookingUp = WalkTo.finding(dest)
+                val pack = AppServices.packStore.load()
+                val found = WalkToFinder.place(dest, here, pack.city, quiet) ?: return sayNo(WalkTo.notFound(dest))
+                val far = here.metersTo(found.at).toInt()
+                if (far > WalkTo.MAX_WALK_M) return sayNo(WalkTo.tooFar(found, far))
+                lookingUp = WalkTo.workingOut(found)
+                WalkToFinder.route(here, found, pack)?.let { say(it); return true }
+                onShowWalk() // straight to the map, as a maps app does
+                return true
+            }
+            Destination.from(text)?.let { goTo(it, quiet = false); return@launch }
+            // A few words that aren't a question about safety: try them as a place nearby first.
+            val mightBePlace = Destination.mightBePlace(text)
+            if (mightBePlace && goTo(Destination.bare(text), quiet = true)) return@launch
             // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
             // If the lookup can't run, the question is answered as usual below.
             val look = CityAreaLookup.cityFor(q.trim())?.let { city ->
@@ -83,12 +114,11 @@ fun AskBeaconScreen(firstQuestion: String, onBack: () -> Unit, onShowPlace: (Str
                 return@launch
             }
             val answer = AskBeacon.answer(q.trim(), earlier)
+            // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
+            if (!mightBePlace && Regex("don'?t have that saved", RegexOption.IGNORE_CASE).containsMatchIn(answer.text) && goTo(Destination.bare(text), quiet = true)) return@launch
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             val place = RecommendedPlace.pick(q.trim(), AppServices.packStore.load(), AppServices.location.lastKnown(), hour)?.name
-            thinking = false
-            lines += ChatLine(fromYou = false, text = answer.text, badge = answer.badge, place = place)
-            shownChars = 0
-            while (shownChars < answer.text.length) { delay(18); shownChars = (shownChars + 2).coerceAtMost(answer.text.length) }
+            say(answer.text, answer.badge, place)
         }
     }
     LaunchedEffect(Unit) { if (firstQuestion.isNotBlank()) ask(firstQuestion) }
