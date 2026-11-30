@@ -101,52 +101,58 @@ struct MapLegend: View {
     }
 }
 
-// The card over Home's bar while a walk is shown (Figma "City 04"): time and distance, where to,
-// what it goes around, and how to walk it.
+// The card over Home's bar while a walk is shown: what it can't get around, where to, how far, and Navigate.
+// The info button beside the title opens the rest in place. The warnings come first, so it can't push them away.
 struct RouteCard: View {
     var walk: CityService.Walk
+    var risks: WalkRisks        // what to warn about now (CityService.risks), not only when the route was made
+    var planning: Bool          // another route is being worked out and will take this one's place
+    var onNavigate: () -> Void
     var onClose: () -> Void
 
     var body: some View {
         WhiteCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
-                    IconTile(systemName: "location")
-                    VStack(alignment: .leading, spacing: 2) {
-                        if walk.way.isEmpty {
-                            Text("\(walk.minutes) min · \(NearbyFeed.distance(walk.metres))").style(.heading).monospacedDigit()
-                            Text("To \(walk.to.name)").style(.small).lineLimit(1)
-                        } else {
-                            Text("Walk to \(walk.to.name)").style(.heading).lineLimit(2)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        WarningLines(lines: risks.warnings(walk.to.name))
+                        if risks.dangerMetres > 0 {
+                            Text(Destination.dangerAdvice).style(.small, color: BeaconColors.text).fixedSize(horizontal: false, vertical: true)
                         }
+                        WithDetails(about: "the walk to \(walk.to.name)") { title } details: { details }
+                            .id(walk.key)   // another walk starts closed; a note that arrives later doesn't close it
                     }
-                    Spacer(minLength: 0)
                     Button(action: onClose) {
                         Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(BeaconColors.textMuted)
                             .frame(width: BeaconSize.minTap, height: BeaconSize.minTap).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).accessibilityLabel("End walk")
+                    .buttonStyle(.plain).padding(.trailing, -10).accessibilityLabel("End walk")
                 }
-                // A place she typed in Ask Beacon: the way in words, as on the website.
-                if !walk.way.isEmpty { Text(walk.way).style(.small, color: BeaconColors.text).monospacedDigit().fixedSize(horizontal: false, vertical: true) }
-                if walk.avoidedAreas > 0 {
-                    line("checkmark", BeaconColors.green, "Goes around \(walk.avoidedAreas == 1 ? "an area" : "\(walk.avoidedAreas) areas") to avoid at night.")
-                }
-                if !walk.zoneLine.isEmpty {
-                    line(walk.zoneLine.hasPrefix("Passes") ? "exclamationmark.triangle" : "checkmark", walk.zoneLine.hasPrefix("Passes") ? BeaconColors.amber : BeaconColors.green, walk.zoneLine)
-                }
-                if !walk.quietNote.isEmpty { line("moon", BeaconColors.amber, walk.quietNote) }
-                if !walk.note.isEmpty { Text(walk.note).style(.small, color: BeaconColors.text).fixedSize(horizontal: false, vertical: true) }
-                if !walk.shortest.isEmpty { Text(Destination.linesKey).style(.small).fixedSize(horizontal: false, vertical: true) }
-                HStack {
-                    Spacer(minLength: 8)
-                    Button("Open in Apple Maps") { openInMaps() }
-                        .beaconFont(.label).foregroundStyle(BeaconColors.primary).frame(minHeight: BeaconSize.minTap)
-                        .accessibilityHint("Walking directions in Apple Maps. They don't know Beacon's areas to avoid")
-                }
+                PrimaryButton(label: planning ? "Finding the new way…" : "Navigate", enabled: !planning, action: onNavigate)
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(walk.to.name).style(.heading).lineLimit(2).accessibilityAddTraits(.isHeader)
+            Text("\(NearbyFeed.distance(walk.metres)) · \(walk.minutes) min").style(.body).monospacedDigit()
+        }
+    }
+
+    // Calm extras only; every warning is above.
+    private var details: some View {
+        let lines = RouteDetails.lines(way: walk.way, avoidedAreas: walk.avoidedAreas, zoneLine: walk.zoneLine,
+                                       quietNote: walk.quietNote, note: walk.note, dashed: !walk.shortest.isEmpty, risks: risks)
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(lines, id: \.self) { DetailsText(text: $0).monospacedDigit() }
+            Button("Open in Apple Maps") { openInMaps() }
+                .beaconFont(.label).foregroundStyle(BeaconColors.primary)
+                .frame(minHeight: BeaconSize.minTap).contentShape(Rectangle())
+                .accessibilityHint("Walking directions in Apple Maps")
+            DetailsText(text: "Apple Maps doesn't know Beacon's areas to avoid.")
+        }
     }
 
     // Apple Maps' own walking directions to the same place (its route doesn't know Beacon's areas).
@@ -157,11 +163,20 @@ struct RouteCard: View {
         item.name = walk.to.name
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
     }
+}
 
-    private func line(_ icon: String, _ tint: Color, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(tint).accessibilityHidden(true)
-            Text(text).style(.small, color: BeaconColors.text).fixedSize(horizontal: false, vertical: true)
+// What a walk can't get around, one line each and never cut short: on the card and on the walking map.
+struct WarningLines: View {
+    var lines: [String]
+
+    var body: some View {
+        ForEach(lines, id: \.self) { text in
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill").beaconFont(.label).foregroundStyle(BeaconColors.amber).accessibilityHidden(true)
+                Text(text).style(.label).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Warning: \(text)")
         }
     }
 }

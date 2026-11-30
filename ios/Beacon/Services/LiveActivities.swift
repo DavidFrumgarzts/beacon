@@ -46,7 +46,7 @@ final class LiveActivities {
     // Beacon is open. The activity goes stale when the planned time is up, and then says only that.
     private func show(_ now: CityService.Walk?, fix: LocationFix?) {
         guard let now else { walking = nil; walk.end(); return }
-        let id = "\(now.to.id)|\(now.metres)"      // the same walk when only its note changes
+        let id = now.key
         if walking?.id != id { walking = (id, Clock.nowMillis, false) }
         guard var current = walking else { return }
         if WalkActivityWording.hasArrived(fix: fix, at: now.to.point, since: current.startedAt) { current.arrived = true; walking = current }

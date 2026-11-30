@@ -44,9 +44,13 @@ struct SafeWalkPicker: View {
                             rows([(CityService.Place(name: hotel.name, lat: hotel.lat, lng: hotel.lng, detail: "Your hotel" + away), "bed.double", BeaconColors.primary, BeaconColors.primaryTint)]) { onPick($0) }
                                 .contextMenu { Button("Change your hotel") { startHotel() } }
                         } else {
-                            Button(action: startHotel) {
-                                PlaceRow(name: "Add your hotel", detail: "So you can walk back to it", icon: "bed.double", tint: BeaconColors.primary, back: BeaconColors.primaryTint)
-                            }.buttonStyle(.plain)
+                            WithDetails(about: "Add your hotel") {
+                                Button(action: startHotel) {
+                                    PlaceRow(name: "Add your hotel", detail: "", icon: "bed.double", tint: BeaconColors.primary, back: BeaconColors.primaryTint)
+                                }.buttonStyle(.plain)
+                            } details: {
+                                DetailsText(text: "So you can walk back to it").padding(.horizontal, 14).padding(.bottom, 12)
+                            }
                         }
                     }
                     if !helpPlaces.isEmpty {

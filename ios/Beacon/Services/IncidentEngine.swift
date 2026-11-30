@@ -7,6 +7,8 @@ import Foundation
 final class IncidentEngine: ObservableObject {
     @Published private(set) var view = IncidentViewState()
     @Published var onMap = false                            // she opened the map while the SOS stays on (RootView)
+    // The SOS screens are up: while an SOS is on or has just ended, unless she opened the map from it.
+    var onScreen: Bool { view.phase == .resolved || (view.phase == .sosActive && !onMap) }
     @Published var alert: AlertPath = .notSent              // what happened to the SOS push alert (set by FamilyServices)
     @Published var endedAlert: AlertPath = .notSent         // the same, for the "it's over" alert
 

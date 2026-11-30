@@ -107,7 +107,8 @@ struct PlaceLines: View {
     }
 }
 
-// "More": one line each (HomeMenu.more decides what is listed).
+// "More": one line each (HomeMenu.more decides what is listed). Tapping a row opens it; the ⓘ beside it says what
+// it is. The saved hotel's summary (the nearest hospital, or a warning) is always in view, so that row has no ⓘ.
 struct MoreDrawer: View {
     var items: [HomeMenu.Item]
     var hotelNote: String?         // her saved hotel's summary, under its name
@@ -115,27 +116,39 @@ struct MoreDrawer: View {
 
     var body: some View {
         ForEach(items) { item in
-            Button { onPick(item.row) } label: {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.label).style(.label).lineLimit(1).minimumScaleFactor(0.7)
-                        if item.row == .hotel, let hotelNote { Text(hotelNote).style(.small).lineLimit(2) }
-                    }
-                    Spacer(minLength: 0)
+            if item.row == .hotel {
+                if let hotelNote {
+                    row(item, note: hotelNote)
+                } else {
+                    WithDetails(about: "where you're staying", text: HotelCardText.offer) { row(item, note: nil) }
                 }
-                .padding(.horizontal, 14).padding(.vertical, 12)
-                .frame(minHeight: BeaconSize.minTap)
+            } else {
+                WithDetails(about: item.label, text: Self.hint(item.row)) { row(item, note: nil) }
             }
-            .buttonStyle(PictureButtonStyle())
-            .accessibilityHint(Self.hint(item.row))
         }
+    }
+
+    private func row(_ item: HomeMenu.Item, note: String?) -> some View {
+        Button { onPick(item.row) } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.label).style(.label).multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.7)
+                    if let note { Text(note).style(.small).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .frame(minHeight: BeaconSize.minTap)
+        }
+        .buttonStyle(PictureButtonStyle())
+        .accessibilityHint(Self.hint(item.row))
     }
 
     static func hint(_ row: HomeMenu.Row) -> String {
         switch row {
         case .scan: "Check a photo for a scam"
         case .hotel: "Opens Check your hotel"
-        case .scams: "Scams travelers report in this city"
+        case .scams: "Scams in this city"
         case .ai: "Where Beacon's AI runs, and its last answers"
         }
     }

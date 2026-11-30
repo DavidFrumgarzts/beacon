@@ -1,7 +1,9 @@
 import SwiftUI
 
 // The sheet for one area (Figma "City 02"): its name, where the information comes from and how far it is,
-// then why, when, and the source she can open.
+// then why, when, and the sources she can open. When no source has a quote, the links and the licence open when she
+// taps "Sources". A quote always stays in view (it can say more than "why" does), and so do all the sources when
+// there is no "why".
 struct AreaSheet: View {
     var area: AvoidArea
     var here: GeoPoint?
@@ -24,11 +26,11 @@ struct AreaSheet: View {
                         field("When") { Text(area.hoursText).style(.body) }
                         if !area.sources.isEmpty {
                             Rectangle().fill(BeaconColors.border).frame(height: PictureLook.outline)
-                            field(area.sources.count == 1 ? "Source" : "Sources") {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ForEach(Array(area.sources.enumerated()), id: \.offset) { _, s in source(s) }
-                                    if !area.licence.isEmpty { Text(area.licence).style(.small) }
-                                }
+                            let label = area.sources.count == 1 ? "Source" : "Sources"
+                            if area.why.isEmpty || area.sources.contains(where: { !$0.quote.isEmpty }) {
+                                field(label) { sources }
+                            } else {
+                                WithDetails(about: label, tapRow: true) { Text(label).style(.label) } details: { sources }
                             }
                         }
                     }
@@ -69,6 +71,13 @@ struct AreaSheet: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private var sources: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(area.sources.enumerated()), id: \.offset) { _, s in source(s) }
+            if !area.licence.isEmpty { Text(area.licence).style(.small) }
+        }
     }
 
     @ViewBuilder private func source(_ s: AvoidArea.Source) -> some View {

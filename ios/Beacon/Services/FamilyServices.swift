@@ -94,7 +94,7 @@ final class FamilyServices {
 
     private func walkChanged(_ walk: CityService.Walk?) {
         guard let s = services, let walk else { route = nil; return }
-        let id = "\(walk.to.id)|\(walk.metres)"   // the same walk when only its note changes
+        let id = walk.key
         guard route?.id != id else { return }
         route = RouteWatch(id: id, name: walk.to.name, to: walk.to.point, minutes: walk.minutes, startedAt: Clock.nowMillis, from: s.location.lastFix?.point)
     }

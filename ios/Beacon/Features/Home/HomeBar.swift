@@ -2,7 +2,23 @@ import SwiftUI
 
 // The one dark bar at the bottom of Home (web/live "dockbar"): Help, People, SOS, Home, More.
 // Help and More open a drawer over the bar; the open one's label is underlined.
+// While she navigates it says how far is left and has End instead. SOS is the same button in the same place, so a
+// hold isn't lost when the bar changes.
 struct HomeBar: View {
+    struct Guide: Equatable {
+        var title: String          // "650 m", or where she is going when that isn't known
+        var detail: String         // "8 min", or ""
+        var voiceOver: String
+        var arrived: Bool
+
+        init(_ place: String, _ status: WalkGuide.Status?) {
+            title = status?.left?.distance ?? place
+            detail = status?.left?.minutes ?? ""
+            voiceOver = status?.left.map { "\($0.distance), \($0.minutes) left to \(place)" } ?? [place, status?.message].compactMap { $0 }.joined(separator: ". ")
+            arrived = status == .arrived
+        }
+    }
+
     static let height: CGFloat = 66
     static let sosRise: CGFloat = 20      // how far the SOS button stands above the bar
 
@@ -13,14 +29,12 @@ struct HomeBar: View {
     var goingHome: Bool                   // a route is being worked out
     var onHome: () -> Void
     var onSos: () -> Void
+    var guide: Guide? = nil
+    var onEnd: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 0) {
-            tab("Help", "lifepreserver", on: open == .help, hint: "Places to get help, I'm OK and the police") { onTab(.help) }
-            tab("People", "person.2", hint: "Your link and who gets your SOS", onPeople)
-            Color.clear.frame(maxWidth: .infinity).accessibilityHidden(true)   // SOS stands here
-            tab("Home", "house", hint: "Shows the safe way back to where you're staying", onHome).disabled(goingHome)
-            tab("More", "ellipsis", on: open == .more, hint: "Scan, where you're staying and more") { onTab(.more) }
+            if let guide { walking(guide) } else { tabs }
         }
         .padding(.horizontal, 6)
         .frame(height: Self.height)
@@ -35,6 +49,43 @@ struct HomeBar: View {
         .accessibilityLabel("Beacon")
         // The labels are small on purpose; very large text would push them out of the bar.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    @ViewBuilder
+    private var tabs: some View {
+        tab("Help", "lifepreserver", on: open == .help, hint: "Places to get help, I'm OK and the police") { onTab(.help) }
+        tab("People", "person.2", hint: "Your link and who gets your SOS", onPeople)
+        Color.clear.frame(maxWidth: .infinity).accessibilityHidden(true)   // SOS stands here
+        tab("Home", "house", hint: "Shows the safe way back to where you're staying", onHome).disabled(goingHome)
+        tab("More", "ellipsis", on: open == .more, hint: "Scan, where you're staying and more") { onTab(.more) }
+    }
+
+    // What is left on one side of SOS, End on the other, with room between so neither is hit by mistake.
+    @ViewBuilder
+    private func walking(_ guide: Guide) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(guide.title).beaconFont(guide.detail.isEmpty ? .label : .heading).lineLimit(guide.detail.isEmpty ? 2 : 1)
+            if !guide.detail.isEmpty { Text(guide.detail).beaconFont(.label).lineLimit(1).opacity(0.82) }
+        }
+        .monospacedDigit().minimumScaleFactor(0.8)
+        .foregroundStyle(.white)
+        .padding(.leading, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(guide.voiceOver)
+        .accessibilityAddTraits(.updatesFrequently)
+        Color.clear.frame(width: SosFab.size + 24).accessibilityHidden(true)   // SOS stands here
+        Button(action: onEnd) {
+            Text(guide.arrived ? "Done" : "End").beaconFont(.label).foregroundStyle(BeaconColors.text).lineLimit(1)
+                .padding(.horizontal, 18).frame(minHeight: BeaconSize.minTap)
+                .background(.white, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, 6)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityHint("Ends the walk, and its alert if you're late")
+        .accessibilityShowsLargeContentViewer { Text(guide.arrived ? "Done" : "End") }
     }
 
     private func tab(_ label: String, _ icon: String, on: Bool? = nil, hint: String, _ action: @escaping () -> Void) -> some View {

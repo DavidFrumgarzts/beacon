@@ -120,12 +120,17 @@ enum Hotspots {
         }
     }
 
-    // The police-data line for the route card, or "".
+    // The warning when the line crosses a red zone from police data, or nil.
+    static func passesLine(_ line: [[Double]], zones: [AvoidArea]) -> String? {
+        zones.first { $0.isPolice && crosses(line, $0) }
+            .map { "Passes a red zone from police data\($0.name.hasPrefix("Around ") ? " (\($0.name.dropFirst(7)))" : "")." }
+    }
+
+    // The police-data line for the walk, or "".
     static func zoneLine(safe: WalkRouter.Route?, fastest: WalkRouter.Route?, zones: [AvoidArea]) -> String {
         let police = zones.filter(\.isPolice)
         guard let safe, !police.isEmpty else { return "" }
-        let on = police.filter { crosses(safe.path, $0) }
-        if let z = on.first { return "Passes a red zone from police data\(z.name.hasPrefix("Around ") ? " (\(z.name.dropFirst(7)))" : "")." }
+        if let passes = passesLine(safe.path, zones: police) { return passes }
         let around = fastest.map { f in police.filter { crosses(f.path, $0) }.count } ?? 0
         return around == 0 ? "" : "Goes around \(around == 1 ? "a red zone" : "\(around) red zones") from police data."
     }

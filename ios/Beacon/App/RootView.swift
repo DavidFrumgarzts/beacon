@@ -24,7 +24,7 @@ struct RootView: View {
     @EnvironmentObject private var incident: IncidentEngine
     @ObservedObject private var inbox = DeepLinkInbox.shared
     @State private var path: [Route] = []
-    @State private var showSos = false   // the SOS screens are up (follows sosOnScreen)
+    @State private var showSos = false   // the SOS screens are up (follows incident.onScreen)
     @State private var pointAt: DeepLinkInbox.Visit?   // Home closes its sheets and points at the button the link is about
 
     var body: some View {
@@ -46,11 +46,6 @@ struct RootView: View {
         guard store.onboardingDone, incident.view.phase == .inactive else { return }
         path = visit.link.screens
         pointAt = visit
-    }
-
-    // Up while an SOS is on or has just ended, unless she opened the map from it.
-    private var sosOnScreen: Bool {
-        incident.view.phase == .resolved || (incident.view.phase == .sosActive && !incident.onMap)
     }
 
     private var main: some View {
@@ -75,7 +70,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $showSos) {
             SosFlow()
         }
-        .onChange(of: sosOnScreen, initial: true) { showSos = sosOnScreen }
+        .onChange(of: incident.onScreen, initial: true) { showSos = incident.onScreen }
         .onChange(of: incident.view.phase) { if incident.view.phase != .sosActive { incident.onMap = false } }
     }
 }

@@ -32,14 +32,19 @@ final class CityService: ObservableObject {
         var metres: Int
         var minutes: Int
         var zoneLine: String       // police data: "Goes around a red zone from police data."
-        var quietNote: String      // amber: "Part of this route is unlit footpath, quiet after dark."
+        var risks: WalkRisks       // what it can't get around; no default, so every way of making a walk must say
+        var quietNote: String      // "Part of this route is unlit footpath, quiet after dark."
         var stepsText: String      // plain rules: "Rua do Lavradio 600 m, then Av. Mem de Sá 300 m."
         var avoidedAreas: Int      // areas to avoid (not police data) that the plain shortest way would cross
         var note: String           // the line to read: on-device AI, or the plain steps
         var ranOnDevice: Bool?     // nil = no AI wrote the note
-        var way = ""               // a place she typed in Ask Beacon: "2.9 km · 36 min on busy, lit streets." ("" for other walks)
+        var way: [String] = []     // facts about the way for the card's description: "On busy, lit streets." (never a warning: see risks)
         var shortest: [[Double]] = []   // the shortest way, drawn as grey dashes; only when the walk above is longer than it
         var quick = false          // Apple's walking route, which touches no area to avoid: `way` says only that, and nothing about the streets
+
+        // Which walk this is: the same one when only its note changes. Her late alert (FamilyServices), the Lock
+        // Screen and the walking map all go by it, so a new key is a new walk with a new clock.
+        var key: String { "\(to.id)|\(metres)" }
     }
 
     @Published private(set) var city: City
@@ -111,7 +116,7 @@ final class CityService: ObservableObject {
             if online, !researching { Task { await research() } }
             return
         }
-        refreshPoliceSaved(near: [here])
+        refreshPoliceSaved(near: [here] + (walk.map { [$0.to.point] } ?? []))   // so a warning about the far end stays
         guard online else { return } // tried again on the next fix once there is signal
         lastArrive = here
         Task {
@@ -260,7 +265,7 @@ final class CityService: ObservableObject {
         guard let found = await routes(from: from, to: place, packZones: packZones, onStreets: { self.planning = "Walking around the areas to avoid…" }) else {
             walkProblem = Destination.noStreets(online: online); return
         }
-        if let quick = found.quick { show(quick, from: from, to: place, police: found.police); return }
+        if let quick = found.quick { show(quick, from: from, to: place, areas: found.areas + found.police); return }
         let (g, fastest, areas, police) = (found.graph, found.fastest, found.areas, found.police)
         let a = [from.lat, from.lng], b = [place.lat, place.lng]
         guard let safe = found.safe, safe.path.count > 1 else {
@@ -271,11 +276,13 @@ final class CityService: ObservableObject {
         graph = g
         let avoided = fastest.map { f in areas.filter { z in Hotspots.crosses(f.path, z) && !Hotspots.crosses(safe.path, z) }.count } ?? 0
         let steps = WalkRouter.stepsText(safe.steps)
-        var w = Walk(to: place, path: [a] + safe.path + [b], metres: safe.metres, minutes: max(1, safe.minutes),
-                     zoneLine: Hotspots.zoneLine(safe: safe, fastest: fastest, zones: police), quietNote: Hotspots.quietNote(safe),
+        let line = [a] + safe.path + [b]
+        var w = Walk(to: place, path: line, metres: safe.metres, minutes: max(1, safe.minutes),
+                     zoneLine: Hotspots.zoneLine(safe: safe, fastest: fastest, zones: police),
+                     risks: WalkRisks(dangerMetres: safe.dangerMetres, placeInside: false, policeZone: nil).adding(line: line, to: place.point, areas: areas + police), quietNote: Hotspots.quietNote(safe),
                      stepsText: steps, avoidedAreas: avoided, note: steps, ranOnDevice: nil)
         walk = w
-        policeSaved = police
+        refreshPoliceSaved(near: [from, place.point])
         // The note: Apple's on-device model writes it when it can (her route never leaves the phone); else the plain steps.
         if let answer = await WalkNote.write(w) {
             w.note = answer.text; w.ranOnDevice = answer.ranOnDevice
@@ -295,15 +302,41 @@ final class CityService: ObservableObject {
 
     private struct Quick: Sendable { var path: [[Double]]; var metres: Int }
 
-    // Apple's route as the walk on the map. Its card says the distance, the time and that no area to avoid is on
+    // Apple's route as the walk on the map. Its words say the distance, the time and that no area to avoid is on
     // the way; nothing about lit streets, quiet paths or a shortest way, which only Beacon's own router knows.
-    private func show(_ quick: Quick, from: GeoPoint, to place: Place, police: [AvoidArea]) {
+    private func show(_ quick: Quick, from: GeoPoint, to place: Place, areas: [AvoidArea]) {
         walkProblem = nil
+        let risks = WalkRisks.none.adding(line: quick.path, to: place.point, areas: areas)   // also a corner between touches' 15 m points
         walk = Walk(to: place, path: quick.path, metres: quick.metres, minutes: QuickWalk.minutes(metres: quick.metres),
-                    zoneLine: "", quietNote: "", stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
-                    way: Destination.quickWayText(metres: quick.metres), quick: true)
-        policeSaved = police
+                    zoneLine: "", risks: risks, quietNote: "", stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
+                    way: RouteDetails.claims([Destination.quickWayDetails], allowed: risks == .none && areasLoaded([from, place.point])), quick: true)
+        refreshPoliceSaved(near: [from, place.point])
     }
+
+    // Is it known which areas to avoid are near these points? Only then may a route say it has none on the way: this
+    // city's areas were fully looked up, and the police data is saved wherever there is any.
+    private func areasLoaded(_ points: [GeoPoint]) -> Bool {
+        guard !city.name.isEmpty, !city.countryCode.isEmpty, let lat = city.at?["lat"], let lng = city.at?["lng"],
+              let saved = Self.read(AreaResearch.Saved.self, AreaResearch.key(city.name)), saved.v == AreaResearch.version, saved.savedAt > 0
+        else { return false }
+        let squares = Self.read([String: SavedSquare].self, Self.zonesKey) ?? [:]
+        return points.allSatisfy { p in
+            GeoPoint(lat: lat, lng: lng).meters(to: p) < CityPlaces.sameCityMeters
+                && (CrimeData.sourceFor([p.lat, p.lng], countryCode: city.countryCode) == nil || squares[Self.squareKey(Self.square(p))] != nil)
+        }
+    }
+
+    // What to warn about on this walk now: what was known when it was made, and any area on the map since then. Only
+    // for showing: the walk itself never changes, so its late clock doesn't restart. Worked out again only when the
+    // walk or the areas changed (Home asks on every redraw).
+    func risks(of walk: Walk, packZones: [SafetyZone]) -> WalkRisks {
+        if let c = risksCache, c.walk == walk, c.pack == packZones, c.researched == researched, c.police == policeSaved { return c.risks }
+        let areas = packZones.filter { $0.level == .avoid }.map(AvoidArea.init(zone:)) + researched + policeSaved
+        let risks = walk.risks.adding(line: walk.path, to: walk.to.point, areas: areas)
+        risksCache = (walk, packZones, researched, policeSaved, risks)
+        return risks
+    }
+    private var risksCache: (walk: Walk, pack: [SafetyZone], researched: [AvoidArea], police: [AvoidArea], risks: WalkRisks)?
 
     // The way between two points. Apple's walking route first (a second or two): when it touches no area to avoid
     // it is the answer (`quick`). Only when it touches one, or Apple has no route, the slow way: every street around
@@ -368,7 +401,12 @@ final class CityService: ObservableObject {
 
     // MARK: a place typed into Ask Beacon
 
-    enum Way: Sendable { case shown, busy, noRoute }
+    enum Way: Sendable { case shown, busy, noRoute, dropped }
+
+    // A route Ask Beacon is still finding belongs to the number from when she asked. Leaving Ask Beacon or pressing
+    // Navigate changes it, so that route can't take the place of her walk later and restart its late clock.
+    private(set) var askRoutes = 0
+    func dropAskRoutes() { askRoutes += 1 }
 
     // Nominatim: the place or address she typed, near her (nearOnly: only inside the box around her).
     func findPlace(_ name: String, near: GeoPoint, nearOnly: Bool) async -> Place? {
@@ -377,21 +415,28 @@ final class CityService: ObservableObject {
 
     // The walk from `from` to a place she typed, around the areas to avoid, onto Home's map, with the shortest
     // way beside it when that is different. Ask Beacon says what went wrong, so no alert is raised here.
-    func showWay(from: GeoPoint, to place: Place, packZones: [SafetyZone]) async -> Way {
-        guard let found = await routes(from: from, to: place, packZones: packZones) else { return .busy }
-        if let quick = found.quick { show(quick, from: from, to: place, police: found.police); return .shown }
+    // asked: `askRoutes` when she asked in Ask Beacon; nil = she asked on Home or the SOS screen.
+    func showWay(from: GeoPoint, to place: Place, packZones: [SafetyZone], asked: Int? = nil) async -> Way {
+        let result = await routes(from: from, to: place, packZones: packZones)
+        if let asked, asked != askRoutes { return .dropped }   // no await from here to `walk =`
+        guard let found = result else { return .busy }
+        if let quick = found.quick { show(quick, from: from, to: place, areas: found.areas + found.police); return .shown }
         guard let safe = found.safe, safe.path.count > 1 else { return .noRoute }
         let a = [from.lat, from.lng], b = [place.lat, place.lng]
         let longer = found.fastest.map { safe.metres > $0.metres } ?? false
-        let inside = (found.areas + found.police).flatMap(\.rings).contains { WalkRouter.inside(b, $0) }
-        let words = [inside ? Destination.insideText(place.name) : "", Destination.wayText(safe, fastest: found.fastest), found.saved ? Destination.savedWayText(safe.steps) : ""]
+        let line = [a] + safe.path + [b]
+        let risks = WalkRisks(dangerMetres: safe.dangerMetres, placeInside: false, policeZone: nil)
+            .adding(line: line, to: place.point, areas: found.areas + found.police)
+        let quietNote = Hotspots.quietNote(safe)
         graph = found.graph
         walkProblem = nil
-        walk = Walk(to: place, path: [a] + safe.path + [b], metres: safe.metres, minutes: max(1, safe.minutes),
-                    zoneLine: Hotspots.zoneLine(safe: safe, fastest: found.fastest, zones: found.police), quietNote: Hotspots.quietNote(safe),
-                    stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
-                    way: words.filter { !$0.isEmpty }.joined(separator: " "), shortest: longer ? [a] + (found.fastest?.path ?? []) + [b] : [])
-        policeSaved = found.police
+        let way = RouteDetails.claims(Destination.wayDetails(safe, fastest: found.fastest, risks: risks, quietNote: quietNote),
+                                      allowed: areasLoaded([from, place.point]))
+        walk = Walk(to: place, path: line, metres: safe.metres, minutes: max(1, safe.minutes),
+                    zoneLine: Hotspots.zoneLine(safe: safe, fastest: found.fastest, zones: found.police),
+                    risks: risks, quietNote: quietNote, stepsText: "", avoidedAreas: 0, note: "", ranOnDevice: nil,
+                    way: way + (found.saved ? [Destination.savedWayText(safe.steps)] : []), shortest: longer ? [a] + (found.fastest?.path ?? []) + [b] : [])
+        refreshPoliceSaved(near: [from, place.point])   // not found.police: newer data may have come since
         return .shown
     }
 
@@ -406,7 +451,7 @@ final class CityService: ObservableObject {
         switch await showWay(from: here, to: Place(name: name, lat: point.lat, lng: point.lng), packZones: packZones) {
         case .busy: walkProblem = Destination.noStreets(online: online)
         case .noRoute: walkProblem = Destination.noRoute(name)
-        case .shown: break
+        case .shown, .dropped: break
         }
     }
 

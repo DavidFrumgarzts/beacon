@@ -6,11 +6,13 @@ struct HotelCardText: Equatable {
     var detail: String
     var action: String
 
+    static let offer = "The nearest hospital and the drive there"
+
     @MainActor static func now() -> HotelCardText {
         if let saved = BookingStore.saved {
             return HotelCardText(title: saved.booking.hotel, detail: saved.warning.text, action: "See")
         }
-        return HotelCardText(title: "Traveling? Check your hotel", detail: "The nearest hospital and the drive there", action: "Check")
+        return HotelCardText(title: "Traveling? Check your hotel", detail: offer, action: "Check")
     }
 }
 
