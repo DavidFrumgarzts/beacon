@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // The beacon:// links. ANY app or website can open one, so a link only ever picks a screen. None of them can
@@ -15,4 +16,16 @@ enum DeepLink: String, CaseIterable, Sendable {
     }
 
     var url: URL { URL(string: "beacon://\(rawValue)")! }
+}
+
+// Where a link waits until the app's screen is ready (RootView shows it). It holds only the link.
+@MainActor
+final class DeepLinkInbox: ObservableObject {
+    static let shared = DeepLinkInbox()
+
+    struct Visit: Equatable, Sendable { let id = UUID(); var link: DeepLink }
+    @Published private(set) var visit: Visit?
+
+    func open(_ link: DeepLink) { visit = Visit(link: link) }
+    func done() { visit = nil }
 }
