@@ -38,7 +38,11 @@ enum AiFeatures {
     static let summary = AiFeature(key: "summary", name: "Family summary", mode: .onlyOnDevice, why: "Her location and updates stay on the family's computer.")
     static let cityScams = AiFeature(key: "cityScams", name: "Scams in a city", mode: .onlyInCloud, why: "Needs a big model's knowledge. Done once online, saved for offline.")
 
-    static let all = [ask, sos, scan, checkin, booking, bookingSample, summary, cityScams]
+    // iOS only (the web app has no safe walk note yet), so not in web/js/ai.js FEATURES.
+    static let walkNote = AiFeature(key: "walkNote", name: "Safe walk note", mode: .onlyOnDevice, why: "It says where you are walking tonight, so it never goes to a cloud model.")
+    static let iPhoneOnly = [walkNote]
+
+    static let all = [ask, sos, scan, checkin, booking, bookingSample, summary, cityScams] + iPhoneOnly
 
     static func named(_ key: String) -> AiFeature? { all.first { $0.key == key } }
     // Unknown feature: the safe side (never the cloud).

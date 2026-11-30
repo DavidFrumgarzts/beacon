@@ -6,7 +6,8 @@ import Foundation
 enum AskBeaconPrompt {
     // `earlier` is the last few question/answer pairs of this chat, oldest first, so a follow-up like
     // "how far is it?" makes sense. Each request is single-turn; the model has no memory of its own.
-    static func build(question: String, pack: SafetyPack, here: GeoPoint?, hour: Int, earlier: [(q: String, a: String)] = []) -> String {
+    // `areas` = the areas to avoid researched for the city she is in (AvoidArea.lines), when there are any.
+    static func build(question: String, pack: SafetyPack, here: GeoPoint?, hour: Int, earlier: [(q: String, a: String)] = [], areas: [String] = []) -> String {
         let zones = pack.zones.filter { $0.level != .safer }.map { zone -> String in
             let away = here.map { "\(Int(ZoneChecker.distanceToZone($0, zone))) m from you. " } ?? ""
             let now = ZoneChecker.isRisky(zone, hour: hour) ? "risky right now" : "fine at this hour"
@@ -34,7 +35,7 @@ enum AskBeaconPrompt {
         Police: \(pack.police). Ambulance: \(pack.ambulance). Embassy: \(pack.embassyName), \(pack.embassyPhone).
         Streets to avoid:
         \(zones)
-        Busier, safer streets: \(safer)
+        Busier, safer streets: \(safer)\(areas.isEmpty ? "" : "\nAreas to avoid at night here:\n" + areas.map { "- \($0)" }.joined(separator: "\n"))
         Closest open places to get help:
         \(places)
         Local phrases:

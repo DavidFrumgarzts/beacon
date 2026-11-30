@@ -14,6 +14,7 @@ final class AppServices: ObservableObject {
     let location = LocationService()
     let network = NetworkMonitor()
     let sync = IncidentSync()
+    let city = CityService()
     let incident: IncidentEngine
     let family = FamilyServices()     // "How is she?" answers, saved updates and automatic alerts (Features/Family)
 
