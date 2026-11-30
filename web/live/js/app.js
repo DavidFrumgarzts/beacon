@@ -249,7 +249,7 @@ function drawMap(shown, way = null, look = null) {
   if (!window.L) { $("#map").innerHTML = '<p class="small" style="padding:16px">The map needs a connection. Everything else works offline.</p>'; return; }
   map?.remove();
   const at = where();
-  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 3, maxZoom: 19, maxBounds: [[-85, -36000], [85, 36000]], maxBoundsViscosity: 1 }); // never past the poles: zooming in from there landed in the Arctic Ocean
+  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 3, maxZoom: 19, bounceAtZoomLimits: false, maxBounds: [[-85, -36000], [85, 36000]], maxBoundsViscosity: 1 }); // never past the poles: zooming in from there landed in the Arctic Ocean
   // Zoomed far out the street map becomes a globe (basemap.js). Beacon's own drawings are flat, so they hide there.
   map.on("zoomend", () => map.getContainer().classList.toggle("globe-view", map.getZoom() < GLOBE_BELOW));
   map.attributionControl.setPrefix(false); // no "Leaflet" and flag before the map credit; the data credit stays
@@ -277,14 +277,32 @@ function drawMap(shown, way = null, look = null) {
     if (avoiding || look) return;
     tapTimer = setTimeout(() => { const place = placeAt(map, e.containerPoint); if (place && !thinking && $("#map")) send(place.name, place); }, 280);
   });
-  map.on("dblclick", () => clearTimeout(tapTimer));
   map.doubleClickZoom.disable();
-  map.on("dblclick", (e) => {
-    if (avoiding) return;
+  // Double tap. A phone doesn't reliably send the browser's own "double click" for two taps, so Beacon also counts
+  // the taps itself: two quick touches of one finger, close together. Either way the action runs once.
+  let lastDouble = 0;
+  const doubleTap = (latlng) => {
+    clearTimeout(tapTimer);
+    if (avoiding || Date.now() - lastDouble < 500) return;
+    lastDouble = Date.now();
     const at = where(), z = map.getZoom();
     if (z < 13 && at) map.setView([at.lat, at.lng], 16, { animate: z >= GLOBE_BELOW });
-    else map.setZoomAround(e.latlng, z + 1);
-  });
+    else map.setZoomAround(latlng, Math.min(19, Math.round(z) + 1));
+  };
+  map.on("dblclick", (e) => doubleTap(e.latlng));
+  let tapAt = 0, tapXY = null, moved = false;
+  const box = map.getContainer();
+  box.addEventListener("touchstart", (e) => { moved = e.touches.length > 1; }, { passive: true });
+  box.addEventListener("touchmove", () => { moved = true; }, { passive: true });
+  box.addEventListener("touchend", (e) => {
+    if (moved || e.touches.length || e.changedTouches.length !== 1 || e.target.closest?.(".leaflet-control, .leaflet-marker-icon, .leaflet-popup")) { tapAt = 0; return; }
+    const t = e.changedTouches[0], now = Date.now();
+    if (tapXY && now - tapAt < 350 && Math.hypot(t.clientX - tapXY[0], t.clientY - tapXY[1]) < 40) {
+      tapAt = 0;
+      const r = box.getBoundingClientRect();
+      doubleTap(map.containerPointToLatLng([t.clientX - r.left, t.clientY - r.top]));
+    } else { tapAt = now; tapXY = [t.clientX, t.clientY]; }
+  }, { passive: true });
   L.control.zoom({ position: "bottomright" }).addTo(map); // shown on desktop only (live.css)
   new ResizeObserver(() => map?.invalidateSize()).observe($("#map")); // the layout changes size at 900 px
   if (!at) map.setView([25, 0], 3); // no position yet: the world, until the phone says where you are
@@ -710,7 +728,13 @@ function refreshScan() { if (app.querySelector("h1")?.textContent === "Is this l
 // ---------- Start ----------
 if (new URLSearchParams(location.search).has("reset")) store.reset();
 loadVectorMap(); // starts fetching the map library while the first screen shows
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  // A new version of Beacon takes over as soon as it has downloaded; reload once so she sees it on this open,
+  // not the next one (a Home Screen app is rarely closed all the way).
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+}
 // Chrome downloads its built-in model once, after the first tap on the page (Firebase AI Logic's
 // initializeDeviceModel). A small line at the bottom shows the progress; nothing waits for it.
 function showAiProgress(loaded) {
