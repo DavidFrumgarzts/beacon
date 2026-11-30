@@ -79,7 +79,7 @@ struct ScanScreen: View {
         WhiteCard(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
                 IconTile(systemName: "camera")
-                Text("Take a photo of what's in front of you: an ATM, a taxi offer, a ticket seller, a menu or a sign.")
+                Text("Take a photo of what's in front of you: an ATM, a taxi offer, a ticket seller, a menu or a sign. Cloud AI checks the photo.")
                     .style(.body).fixedSize(horizontal: false, vertical: true)
                 Text(scams.isEmpty ? "Beacon has no scams saved for \(city) yet." : "Beacon checks it against \(scams.count) scams reported in \(city).")
                     .style(.small).fixedSize(horizontal: false, vertical: true)

@@ -138,7 +138,7 @@ enum OnDeviceStatus: Equatable, Sendable {
         case .turnedOff: "Apple Intelligence is off. Turn it on in Settings for answers with no signal"
         case .downloading: "Apple Intelligence is still downloading. It will be used when it is ready"
         case .notSupported: "This iPhone has no Apple Intelligence. Cloud AI when online, saved answers when not"
-        case .simulator: "The simulator can't run Apple's on-device model. Beacon uses cloud AI here"
+        case .simulator: "Simulator: answers come from this Mac's Apple model when it can, or cloud AI"
         }
     }
 

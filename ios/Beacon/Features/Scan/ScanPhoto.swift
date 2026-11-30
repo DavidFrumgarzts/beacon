@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// HYBRID AI with a photo: which saved scam (if any) the photo shows. Mode from AiFeatures.scan (prefer on
+// HYBRID AI with a photo: which saved scam (if any) the photo shows. Mode from AiFeatures.scan (cloud only on iOS; web prefers on
 // device, as on the web). When no model answers, or the answer isn't readable, it returns nil and the screen
 // asks her to say what she sees (plain rules over the same list).
 enum ScanPhoto {

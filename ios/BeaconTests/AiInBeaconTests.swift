@@ -19,12 +19,13 @@ final class AiInBeaconTests: XCTestCase {
 
     func testModesMatchTheWebFeatureMap() throws {
         let web = String(decoding: try Repo.data("web/js/ai.js"), as: UTF8.self)
-        for feature in AiFeatures.all where !AiFeatures.iPhoneOnly.contains(feature) {
+        for feature in AiFeatures.all where !AiFeatures.iPhoneOnly.contains(feature) && feature.key != "scan" {
             let mode = switch feature.mode { case .preferOnDevice: "PREFER_ON_DEVICE"; case .onlyOnDevice: "ONLY_ON_DEVICE"; case .onlyInCloud: "ONLY_IN_CLOUD" }
             XCTAssertTrue(web.contains("\(feature.key): { name: \"\(feature.name)\", mode: \(mode), why: \"\(feature.why)\" }"), feature.key)
         }
         XCTAssertEqual(AiFeatures.mode("unknown"), .onlyOnDevice) // the safe side
         XCTAssertEqual(AiFeatures.cityScams.mode.rawValue, "only_in_cloud")
+        XCTAssertEqual(AiFeatures.scan.mode, .onlyInCloud) // iOS can't check a photo on the device, so it differs from the web
     }
 
     func testLogKeepsTheNewestTwentyAndNoText() throws {
