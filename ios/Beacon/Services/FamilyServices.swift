@@ -16,7 +16,12 @@ final class FamilyServices {
         services = s
         answering.sync = s.sync
         answering.profile = { [weak s] in s?.store.profile ?? UserProfile() }
-        answering.pack = { [weak s] in s?.packs.pack }
+        answering.pack = { [weak s] in
+            guard let s else { return nil }
+            var pack = s.help(at: s.location.lastFix?.point).pack   // the city's name is the one she is in
+            pack.zones = s.packs.pack.zones                         // always all of them: each is checked against her position
+            return pack
+        }
         alerts.sync = s.sync
         alerts.hasContacts = { [weak s] in !(s?.store.contacts.isEmpty ?? true) }
         alerts.paused = { [weak self] in self?.answering.paused ?? false }
@@ -46,8 +51,8 @@ final class FamilyServices {
         answering.onLocation(fix)
         guard let s = services else { return }
         // Researched areas with an official source may alert too (web/js/alerts.js); police data never does.
-        var pack = s.packs.pack
-        pack.zones += s.city.warningZones
+        var pack = s.help(at: fix.point).pack   // the police number in the alert is the one for where she is
+        pack.zones = s.packs.pack.zones + s.city.warningZones
         alerts.onLocation(fix, pack: pack, trail: answering.trail, wayBack: s.city.wayBack) // set by a Safe Walk back to her hotel
     }
 

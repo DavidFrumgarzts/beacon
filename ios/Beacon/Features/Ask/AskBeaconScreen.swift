@@ -6,6 +6,7 @@ private struct ChatLine: Identifiable, Equatable {
     var fromYou: Bool
     var text: String
     var ranOnDevice: Bool? = nil
+    var packCity = ""             // the pack the answer came from; "" when she wasn't in its city
 }
 
 // Chat with Beacon (Figma "08 Ask Beacon"): the cop at the top, your question in a blue bubble,
@@ -38,7 +39,7 @@ struct AskBeaconScreen: View {
                         ForEach(lines) { line in
                             Group {
                                 if line.fromYou { QuestionBubble(text: line.text) }
-                                else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, city: packs.pack.city) }
+                                else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, packCity: line.packCity) }
                             }
                             .id(line.id)
                         }
@@ -80,13 +81,12 @@ struct AskBeaconScreen: View {
         typed = ""
         thinking = true
         let here = location.lastFix?.point
-        var pack = packs.pack
-        pack.safePlaces = CityPlaces.helpNear(pack: pack.safePlaces, found: city.places, at: here)
+        let help = city.help(packs.pack, at: here)   // numbers, embassy, places and areas for where she is
         let areas = AvoidArea.lines(city.researched, at: here)   // researched for the city she is in (web: areaLines)
-        Task { [pack] in
-            let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: pack, here: here, areas: areas)
+        Task {
+            let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: help.pack, here: here, areas: areas, numbersKnown: help.numbers.known)
             thinking = false
-            lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice))
+            lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice, packCity: help.inPackCity ? help.pack.city : ""))
         }
     }
 }
@@ -111,7 +111,7 @@ private struct QuestionBubble: View {
 private struct AnswerCard: View {
     var text: String
     var ranOnDevice: Bool?
-    var city: String
+    var packCity: String
 
     var body: some View {
         let parts = AnswerParts(text)
@@ -128,7 +128,7 @@ private struct AnswerCard: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     InferenceBadge(ranOnDevice: ranOnDevice)
-                    Text("From your \(city) pack, saved on this phone.").style(.small)
+                    Text(packCity.isEmpty ? "From what's saved on this phone." : "From your \(packCity) pack, saved on this phone.").style(.small)
                 }
                 .padding(.top, 2)
             }

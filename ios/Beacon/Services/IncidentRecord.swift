@@ -28,7 +28,7 @@ struct IncidentRecord: Equatable, Sendable {
         guard let input = state.input, state.phase != .inactive else { return nil }
         id = input.sessionId
         travelerName = profile.displayName
-        city = pack.city; country = pack.country
+        city = pack.city.isEmpty ? "Unknown city" : pack.city; country = pack.country.isEmpty ? "Unknown country" : pack.country
         phase = state.phase; method = input.method; userConfirmed = input.userConfirmed
         description = state.description; situation = state.situation; triggerReasons = input.triggerReasons
         message = state.alertSent ? state.message : ""

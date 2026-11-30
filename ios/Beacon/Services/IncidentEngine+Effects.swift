@@ -14,7 +14,7 @@ extension IncidentEngine {
         self.sentence = sentence
         let fix = state.lastFix ?? location.lastFix
         return IncidentMessages.alert(profile: store.profile, sentence: sentence, fix: fix, fixTime: fix.map { Clock.timeText($0.takenAtMillis) },
-                                      police: packs.pack.police, familyLink: sync.familyLink)
+                                      police: help.police, familyLink: sync.familyLink)
     }
 
     func composeLatest() -> String {
@@ -46,7 +46,7 @@ extension IncidentEngine {
         case .sendAutoAlert:
             let fix = state.lastFix
             let text = IncidentMessages.autoAlert(profile: profile, checkTime: Clock.timeText(Clock.nowMillis), fix: fix, fixTime: fix.map { Clock.timeText($0.takenAtMillis) },
-                                                  reasons: state.input?.triggerReasons ?? [], police: packs.pack.police, familyLink: sync.familyLink)
+                                                  reasons: state.input?.triggerReasons ?? [], police: help.police, familyLink: sync.familyLink)
             dispatch(.messageWritten(forDescription: state.description, message: text, ranOnDevice: nil)) // so the screen shows what was sent
             saveStart(self.state, profile)
             openMessages(.alert, body: text)
@@ -57,7 +57,7 @@ extension IncidentEngine {
         case .sendBatteryLow(let fix):
             sync.addUpdate(incidentId: id, kind: "batteryLow", fix: fix, battery: batteryPercent(), pointsHeld: 0, onConfirmed: nil)
         case .sendEnded:
-            if let record = IncidentRecord(state: state, profile: profile, pack: packs.pack, now: Clock.nowMillis) { sync.saveIncident(record) }
+            if let record = IncidentRecord(state: state, profile: profile, pack: help, now: Clock.nowMillis) { sync.saveIncident(record) }
             sync.addUpdate(incidentId: id, kind: "ended", fix: state.lastFix, battery: batteryPercent(), pointsHeld: 0, onConfirmed: nil)
             let text = IncidentMessages.ended(profile: profile, time: Clock.timeText(Clock.nowMillis))
             endedText = text
@@ -88,7 +88,7 @@ extension IncidentEngine {
     }
 
     private func saveStart(_ state: IncidentState, _ profile: UserProfile) {
-        guard let record = IncidentRecord(state: state, profile: profile, pack: packs.pack, now: Clock.nowMillis) else { return }
+        guard let record = IncidentRecord(state: state, profile: profile, pack: help, now: Clock.nowMillis) else { return }
         sync.startIncident(record, fix: state.lastSentFix, battery: batteryPercent())
     }
 
