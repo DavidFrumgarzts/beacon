@@ -1,4 +1,5 @@
 import CoreLocation
+import CoreMotion
 import Foundation
 
 // The phone's position, straight from GPS (works with no signal). Location is only read while
@@ -14,6 +15,7 @@ final class LocationService: NSObject, ObservableObject {
     var onFix: ((LocationFix) -> Void)?
 
     private let manager = CLLocationManager()
+    private let motion = CMMotionManager()   // how the phone is held, so the arrow shows where she faces (Logic/Facing.swift)
     private var users: Set<String> = []
 
     override init() {
@@ -34,15 +36,39 @@ final class LocationService: NSObject, ObservableObject {
         if allowed { manager.startUpdatingLocation(); startCompass() }
     }
 
+    // The arrow follows where she faces. Best source: the phone's motion sensors with north as reference, which
+    // work flat or upright. Without them (no such sensors): the plain compass, right only while the phone lies flat.
     private func startCompass() {
+        let frames = CMMotionManager.availableAttitudeReferenceFrames()
+        let frame: CMAttitudeReferenceFrame? = frames.contains(.xTrueNorthZVertical) ? .xTrueNorthZVertical : frames.contains(.xMagneticNorthZVertical) ? .xMagneticNorthZVertical : nil
+        if motion.isDeviceMotionAvailable, let frame {
+            guard !motion.isDeviceMotionActive else { return }
+            motion.deviceMotionUpdateInterval = 0.1
+            motion.startDeviceMotionUpdates(using: frame, to: .main) { [weak self] m, _ in
+                guard let m else { return }
+                let r = m.attitude.rotationMatrix, g = m.gravity
+                // The matrix turns directions between "north, west, up" and the phone's own axes. Which way round is
+                // checked against gravity (known in both), so the arrow can't come out mirrored.
+                let rows = abs(-r.m13 - g.x) + abs(-r.m23 - g.y) + abs(-r.m33 - g.z) <= abs(-r.m31 - g.x) + abs(-r.m32 - g.y) + abs(-r.m33 - g.z)
+                let top = rows ? Facing.Vector(x: r.m21, y: r.m22, z: r.m23) : Facing.Vector(x: r.m12, y: r.m22, z: r.m32)
+                let back = rows ? Facing.Vector(x: -r.m31, y: -r.m32, z: -r.m33) : Facing.Vector(x: -r.m13, y: -r.m23, z: -r.m33)
+                guard let d = Facing.degrees(top: top, back: back, gravityZ: g.z) else { return }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if let old = self.heading, abs((d - old + 540).truncatingRemainder(dividingBy: 360) - 180) < 2 { return }
+                    self.heading = d
+                }
+            }
+            return
+        }
         guard CLLocationManager.headingAvailable() else { return }
-        manager.headingFilter = 3 // degrees: enough for the arrow to turn smoothly without redrawing all the time
+        manager.headingFilter = 3
         manager.startUpdatingHeading()
     }
 
     func stop(for user: String) {
         users.remove(user)
-        if users.isEmpty { manager.stopUpdatingLocation(); manager.stopUpdatingHeading() } else { start(for: users.first!) }
+        if users.isEmpty { manager.stopUpdatingLocation(); manager.stopUpdatingHeading(); motion.stopDeviceMotionUpdates() } else { start(for: users.first!) }
     }
 }
 
