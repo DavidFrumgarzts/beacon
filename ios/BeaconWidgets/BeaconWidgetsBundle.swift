@@ -7,5 +7,8 @@ struct BeaconWidgetsBundle: WidgetBundle {
     var body: some Widget {
         SosLiveActivity()
         WalkLiveActivity()
+        BeaconWidget()
+        BeaconLockWidget()
+        SosControl()
     }
 }
