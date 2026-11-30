@@ -31,7 +31,7 @@ export function intro(app, { done, skip, allowLocation }) {
           <i class="intro-shape tri"></i><i class="intro-shape arc"></i><i class="intro-shape blob"></i><i class="intro-dot a"></i><i class="intro-dot b"></i><i class="intro-dot c"></i>
           ${p.layers.map((l) => `<img class="intro-layer" data-layer="${l}" src="img/intro/${p.art}-${l}.webp" alt="" draggable="false">`).join("")}
         </div>
-        <div class="intro-text"><h1>${p.title}</h1><p>${p.text}</p><p class="intro-note" role="status"></p></div>
+        <div class="intro-text"><h1>${p.title}</h1><p class="intro-note" role="status"></p></div>
       </section>`).join("")}
     </div>
     <div class="intro-foot"><button class="intro-left" id="left">Skip</button><button class="intro-next" id="next" aria-label="Next"><span></span>${chevron("m9 5 7 7-7 7")}</button></div>
