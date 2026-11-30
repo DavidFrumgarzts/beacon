@@ -33,10 +33,9 @@ export function onboarding(app, ctx) {
   // Once someone is added: the link that puts "Beacon Family" on their phone. It is how they get her SOS and
   // alerts (a web app they add to their Home Screen; no store download). Made once, online (answering.js).
   let familyLink = null;
-  const shortLink = () => familyLink.replace(/^https?:\/\//, "").replace(/#.*/, "");
   const makeFamilyLink = async () => {
     if (!familyLink) familyLink = await checkinLink(ctx.city()).catch(() => null);
-    if ($("#famlink")) $("#famlink").textContent = familyLink ? shortLink() : "Beacon needs a connection once to make the link.";
+    if ($("#famlink")) $("#famlink").textContent = familyLink ? "" : "Beacon needs a connection once to make the link.";
     return familyLink;
   };
   const familyText = (link) => `${store.name || "I"} added you to Beacon. Open this link to get the Beacon Family app: add it to your Home Screen and tap "Get alerts on this phone". Then ${store.name ? `${store.name}'s` : "my"} SOS reaches your phone, and you can see how ${store.name || "I"} ${store.name ? "is" : "am"} any time: ${link}`;
@@ -62,8 +61,7 @@ export function onboarding(app, ctx) {
          <div class="stay-choices">
            ${store.contacts.map((c, i) => { const [t, col] = TINTS[i % 3]; return `<div class="card"><div class="tile" style="background:${t};color:${col};font-weight:600">${esc(c.name[0]?.toUpperCase())}</div><div class="grow"><div class="label">${esc(c.name)}</div><p class="small">${esc(shortPhone(c.phone))}</p></div><button class="link small" data-del="${i}">Remove</button></div>`; }).join("")}
            <div class="card col" id="family"><div class="label">Send ${esc(joinNames(store.contacts.map((c) => c.name)))} the Beacon Family app</div>
-             <p class="small">It's how your SOS reaches their phone. They open the link, add it to their Home Screen and turn on alerts.</p>
-             <p class="small" id="famlink" style="word-break:break-all;color:var(--muted)">${familyLink ? esc(shortLink()) : navigator.onLine ? "Making their link…" : "Beacon needs a connection once to make the link."}</p>
+             <p class="small" id="famlink" style="word-break:break-all;color:var(--muted)">${familyLink ? "" : navigator.onLine ? "Making their link…" : "Beacon needs a connection once to make the link."}</p>
              <button class="btn quiet" id="link">Text them the link</button><button class="link" id="copy">Copy the link</button></div>
            <button class="btn" id="go">Continue</button><button class="btn quiet" id="more">Add another person</button></div>`;
     app.innerHTML = page(`people${cheer ? " cheer" : ""}`, "#E4F4EC", "#BFE6D2", "6-family", "The traveler in a hug with her mother and father, a dog beside them.", body);
