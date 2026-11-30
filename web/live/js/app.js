@@ -16,6 +16,7 @@ import { drawExtras, drawAreas } from "./routemap.js";
 import { researchedAreas, researchAreas, findCity, areaState } from "./areasearch.js";
 import { cityAsked } from "../../js/arearesearch.js";
 import { areaLines } from "../../js/areas.js";
+import { phoneFit } from "../../js/phonefit.js";
 import { holdButton } from "./holdbutton.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
@@ -35,6 +36,7 @@ import { placeFromPlan, isPlanning, destinationFrom } from "../../js/trip.js";
 if (new URLSearchParams(location.search).get("frame") === "phone") await import("../../phone/frame.js");
 
 const app = document.getElementById("app");
+phoneFit(app, (a) => a.querySelector(":scope > .intro")?.style.background); // picture screens color the whole page
 const $ = (s) => app.querySelector(s);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const here = { at: null, places: saved()?.places || [] }; // at = your real GPS position, null until the phone gives it
@@ -251,6 +253,17 @@ function drawMap(shown, way = null, look = null) {
     return b;
   } });
   new CreditButton({ position: "bottomleft" }).addTo(map);
+  // While the map zooms, the dot must not glide (it would drift behind the map), so the glide pauses.
+  map.on("zoomstart", () => map.getContainer().classList.add("no-glide"));
+  map.on("zoomend", () => setTimeout(() => map?.getContainer().classList.remove("no-glide"), 80));
+  // Double tap: zoomed out, it flies back to where she is, at street level; close in, it zooms one step as usual.
+  map.doubleClickZoom.disable();
+  map.on("dblclick", (e) => {
+    if (avoiding) return;
+    const at = where(), z = map.getZoom();
+    if (z < 13 && at) map.setView([at.lat, at.lng], 16, { animate: z >= GLOBE_BELOW });
+    else map.setZoomAround(e.latlng, z + 1);
+  });
   L.control.zoom({ position: "bottomright" }).addTo(map); // shown on desktop only (live.css)
   new ResizeObserver(() => map?.invalidateSize()).observe($("#map")); // the layout changes size at 900 px
   if (!at) map.setView([25, 0], 2); // no position yet: the world, until the phone says where you are
@@ -309,9 +322,41 @@ function nameBadges(map, badges) {
 // You: the onboarding art's green circle, with a white arrow pointing where you're walking (the phone's heading,
 // or your last two positions), or a white dot while standing still or when the direction isn't known.
 let me = null;
-const meIcon = () => L.divIcon({ className: "me-dot", iconSize: [34, 34],
-  html: here.heading == null ? '<i class="still"></i>' : `<svg viewBox="0 0 34 34" style="transform:rotate(${Math.round(here.heading)}deg)"><path d="M17 8.5 L24 25 L17 21 L10 25 Z"/></svg>` });
-function moveMe() { if (me && here.at && map?.hasLayer(me)) { me.setLatLng([here.at.lat, here.at.lng]); me.setIcon(meIcon()); } }
+// Which way the arrow points: where the phone itself points when its compass is on (as in a maps app),
+// else the direction she is walking. shownDeg keeps counting past 360 so the arrow turns the short way round.
+const ARROW = '<svg viewBox="0 0 34 34"><path d="M17 8.5 L24 25 L17 21 L10 25 Z"/></svg>';
+const facing = () => here.compass ?? here.heading ?? null;
+let shownDeg = 0;
+const meIcon = () => { shownDeg = facing() ?? 0; return L.divIcon({ className: "me-dot", iconSize: [34, 34],
+  html: facing() == null ? '<i class="still"></i>' : ARROW.replace("<svg ", `<svg style="transform:rotate(${Math.round(shownDeg)}deg)" `) }); };
+// The dot glides to each new position (CSS) and only its arrow turns; the marker is never rebuilt, so nothing jumps.
+function moveMe() { if (me && here.at && map?.hasLayer(me)) { me.setLatLng([here.at.lat, here.at.lng]); turnMe(); } }
+function turnMe() {
+  const el = me?.getElement(), h = facing();
+  if (!el) return;
+  if (h == null) { if (!el.querySelector(".still")) el.innerHTML = '<i class="still"></i>'; return; }
+  let svg = el.querySelector("svg");
+  if (!svg) { el.innerHTML = ARROW; svg = el.querySelector("svg"); shownDeg = h; }
+  shownDeg += ((h - shownDeg + 540) % 360) - 180;
+  svg.style.transform = `rotate(${shownDeg.toFixed(1)}deg)`;
+}
+// The phone's compass. An iPhone asks her once ("motion and orientation"), and only after a tap, so this
+// starts on her first tap on Home. Without it (desktop, or she says no) the arrow follows her walking direction.
+let compassAsked = false;
+function startCompass() {
+  const D = window.DeviceOrientationEvent;
+  if (compassAsked || !D || !app.querySelector(".dock")) return;
+  compassAsked = true;
+  const on = (e) => {
+    const h = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+    if (h == null || (here.compass != null && Math.abs(h - here.compass) < 1)) return;
+    here.compass = h; turnMe();
+  };
+  const listen = () => { addEventListener("deviceorientationabsolute", on); addEventListener("deviceorientation", on); };
+  if (typeof D.requestPermission === "function") D.requestPermission().then((r) => { if (r === "granted") listen(); }).catch(() => {});
+  else listen();
+}
+document.addEventListener("click", startCompass);
 function headingFrom(pos, before) {
   const { heading, speed } = pos.coords;
   if (speed != null && speed < 0.5) return null; // standing still

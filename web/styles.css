@@ -339,3 +339,8 @@ a.tel { text-decoration: none; }
   .fam-live .fam-where #fam-last { border: 2px solid var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) { .fam-art img, .fam-shape, .fam-hero h1, .fam-pill, .fam-pill i, .fam .card, .fam-dot.latest, .fam-dots i { animation: none; } }
+
+/* Phones (js/phonefit.js): room for the on-screen keyboard, so the field being typed in is never under it. */
+#app { padding-bottom: var(--kb, 0px); }
+/* The family page on a phone: its green covers the whole page, and the boxes sit on it. */
+@media (max-width: 899px) { .fam:has(.fam-hero:not([hidden])) { background: #E4F4EC; } .fam-hero { padding-top: 8px; } }
