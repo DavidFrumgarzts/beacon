@@ -19,6 +19,9 @@ import app.homeward.design.components.rememberBlinkOn
 import app.homeward.features.scancheck.RecommendedPlace
 import app.homeward.device.GeoPoint
 import app.homeward.features.checkin.CheckInSender
+import app.homeward.features.cityareas.CityAreaLookup
+import app.homeward.features.cityareas.CityAreas
+import app.homeward.features.cityareas.CityLookCard
 import app.homeward.features.incident.contracts.IncidentPhase
 import app.homeward.features.lapamap.Heading
 import app.homeward.features.lapamap.LapaBadges
@@ -39,9 +42,11 @@ import java.util.Calendar
 // toward one, and has a bottom sheet with Ask Beacon, the nearest safe place and SOS.
 // Inside Lapa the map is the illustrated one (lapamap/); anywhere else it is the real street map (safetymap/).
 // `highlightName` is a place Beacon recommended (Ask Beacon or a scan): it blinks yellow on the map until you tap the map.
+// `lookCity` is another city Ask Beacon looked up (cityareas/): the map opens there with its areas to avoid in red,
+// under a card with "Back to you". Everything else on Home stays about where you are.
 // This file only wires the pieces together.
 @Composable
-fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) -> Unit, onScan: () -> Unit, highlightName: String = "") {
+fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) -> Unit, onScan: () -> Unit, highlightName: String = "", lookCity: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pack = remember { AppServices.packStore.load() }
@@ -79,11 +84,20 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
     var showSafePlace by remember { mutableStateOf(false) }
     var popup by remember { mutableStateOf<String?>(null) }
     var sheetHeightPx by remember { mutableStateOf(0) } // measured, so the real map can keep you above the sheet
+    var look by remember(lookCity) { mutableStateOf(CityAreaLookup.saved(lookCity)) } // null = the normal Home
+    val lookZones = remember(look) { look?.let { CityAreas.zones(it) }.orEmpty() }
 
     Box(Modifier.fillMaxSize()) {
         val dismiss = Modifier.pointerInput(shown) { detectTapGestures { showRecommended = false } }
+        val looking = look
+        if (looking != null) {
+            // Another city: its areas in red, the map fitted around them (or on its center when there are none).
+            SafetyMapView(looking.city.at, lookZones, Modifier.fillMaxSize(), you = here, bottomCoveredPx = sheetHeightPx,
+                fit = lookZones.flatMap { z -> z.polygon.map { GeoPoint(it[0], it[1]) } }.ifEmpty { listOf(looking.city.at) },
+                onZoneTap = { zone -> looking.areas.firstOrNull { it.name == zone.name }?.let { popup = CityAreas.about(it) } })
+        }
         // Drawn Lapa map when you're in Lapa, unless the recommended place is outside the drawing.
-        if (LapaMapProjection.contains(here) && (shown == null || shownSpot != null)) {
+        else if (LapaMapProjection.contains(here) && (shown == null || shownSpot != null)) {
             // "Red zone / after 11pm": the hour comes from the saved pack.
             val avoid = pack.zones.firstOrNull { it.level == ZoneLevel.Avoid }
             LapaIllustratedMap(LapaMapProjection.toSpot(here), heading, "Red zone" + (avoid?.let { "\nafter ${NearbyFeed.clock(it.riskyFromHour)}" } ?: ""),
@@ -101,14 +115,17 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
                 .padding(bottom = with(LocalDensity.current) { sheetHeightPx.toDp() } + 6.dp, end = 12.dp),
         )
 
-        redZone?.let { zone ->
-            RedZoneBanner(zone, ZoneChecker.distanceToZone(here, zone).toInt(), modifier = Modifier.statusBarsPadding().padding(16.dp), onClick = {
-                scope.launch {
-                    showSafePlace = true
-                    popup = ZoneWarningWriter.write(zone) + "\n\n" + zone.reasons.joinToString("\n") { "• $it" } +
-                        (safePlace?.let { "\n\nGo to: ${it.reason}" } ?: "")
-                }
-            })
+        Column(Modifier.statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            redZone?.let { zone ->
+                RedZoneBanner(zone, ZoneChecker.distanceToZone(here, zone).toInt(), onClick = {
+                    scope.launch {
+                        showSafePlace = true
+                        popup = ZoneWarningWriter.write(zone) + "\n\n" + zone.reasons.joinToString("\n") { "• $it" } +
+                            (safePlace?.let { "\n\nGo to: ${it.reason}" } ?: "")
+                    }
+                })
+            }
+            look?.let { CityLookCard(it, onBack = { look = null }) }
         }
 
         HomeBottomSheet(
