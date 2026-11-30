@@ -70,12 +70,15 @@ export function addBaseMap(map) {
         const k = c && to.zoom != null ? Math.max(0, Math.min(1, (GLOBE_BELOW - 1 - to.zoom) / 2)) : 0; // 1 = full globe, 0 = flat
         // Names of countries just past the globe's edge are drawn hanging in the sky: cut the picture to a circle a
         // little wider than the globe (165 px across half of it at MapLibre zoom 1, doubling per zoom level).
-        const r = k === 1 && to.zoom <= 2 ? 165 * 2 ** (to.zoom - 1) * 1.04 : 0, canvas = gl.getCanvas();
+        // Fully zoomed out, the globe is 165 px from center to edge; on a small map (a phone) that reached under
+        // the sheet below the map, so there it is shrunk to fit with room to spare.
+        const size = map.getSize(), fit = Math.min(1, (0.34 * Math.min(size.x, size.y)) / 165);
+        const r = k === 1 && to.zoom <= 2 ? 165 * fit * 2 ** (to.zoom - 1) * 1.04 : 0, canvas = gl.getCanvas();
         canvas.style.maskImage = canvas.style.webkitMaskImage = r ? `radial-gradient(circle at 50% 50%, #000 ${r}px, transparent ${r + 1}px)` : "";
         if (!k) return jump(to, data);
         map.getContainer().style.backgroundPosition = `${Math.round(-c.lng * 4)}px ${Math.round(c.lat * 4)}px`; // the stars turn with the globe
         const lat = Math.max(-75, Math.min(75, c.lat));
-        return jump({ ...to, center: [c.lng, lat], zoom: to.zoom + k * (Math.log2(Math.cos((lat * Math.PI) / 180)) + 0.4) }, data);
+        return jump({ ...to, center: [c.lng, lat], zoom: to.zoom + k * (Math.log2(Math.cos((lat * Math.PI) / 180)) + 0.4 + Math.log2(fit)) }, data);
       };
       // Moving the globe: between its redraws the bridge only slides the old picture sideways (right for a flat
       // map, wrong for a globe: it slid, then jumped back turned). On the globe, redraw on every move, at once.
