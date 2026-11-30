@@ -19,3 +19,32 @@ enum Facing {
         return d < 0 ? d + 360 : d
     }
 }
+
+// PURE LOGIC: which way round the motion sensors' numbers are read. There are four readings (the matrix read by
+// rows or by columns, and turned half round or not); only one is right on a given phone. While the phone lies
+// flat, the plain compass is right, so each reading earns a vote when its top-edge direction agrees with the
+// compass. Once one leads clearly, it is used, also with the phone held upright. Until then: the plain compass.
+extension Facing {
+    struct Calibration: Equatable {
+        private(set) var votes = [0, 0, 0, 0]
+        private(set) var chosen: Int?
+
+        init() {}
+        // saved: 1...4 = a reading learned earlier (0 = none yet).
+        init(saved: Int) { if (1...4).contains(saved) { chosen = saved - 1 } }
+
+        static func turned(_ d: Double, _ i: Int) -> Double { i >= 2 ? (d + 180).truncatingRemainder(dividingBy: 360) : d }
+        static func apart(_ a: Double, _ b: Double) -> Double { abs((a - b + 540).truncatingRemainder(dividingBy: 360) - 180) }
+
+        // flatTops: the top-edge direction by rows and by columns (nil where it can't tell); compass: degrees.
+        mutating func vote(rows: Double?, columns: Double?, compass: Double) {
+            guard chosen == nil else { return }
+            for i in 0..<4 {
+                guard let d = (i % 2 == 0 ? rows : columns) else { continue }
+                if Self.apart(Self.turned(d, i), compass) < 25 { votes[i] += 1 } else { votes[i] = max(0, votes[i] - 1) }
+            }
+            let order = votes.indices.sorted { votes[$0] > votes[$1] }
+            if votes[order[0]] >= 8, votes[order[0]] - votes[order[1]] >= 4 { chosen = order[0] }
+        }
+    }
+}
