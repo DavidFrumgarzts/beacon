@@ -357,7 +357,7 @@ Until you register a token, cloud AI requests are refused. If the on-device mode
 
 ## Status (Nov 30, 2026)
 
-- **iPhone (our lead app):** Ask Beacon, SOS, family links and check-ins, areas to avoid, Safe Walk, the hotel check, city scams, the photo scam check and AI in Beacon. It also has Live Activities with the Dynamic Island, widgets, a Control Center control and app shortcuts. Not every part has been tested on a real iPhone or with live Firebase.
+- **iPhone (our lead app):** Ask Beacon, SOS, family links and check-ins, areas to avoid, Safe Walk, an in-app walking map (no turn-by-turn directions), the hotel check, city scams, the photo scam check and AI in Beacon. It also has Live Activities with the Dynamic Island, widgets, a Control Center control and app shortcuts. Not every part has been tested on a real iPhone or with live Firebase.
 - **Web:** the full traveler app with an in-app walking map (no turn-by-turn directions), the family page, `/rio` and `/demo`. The main app no longer links to the photo scam check, but `/rio` still has it.
 - **Android:** setup, city packs, maps and walking routes, red-area warnings, Ask Beacon, push alerts for SOS, marked areas, stops and late routes, an in-app walking map (no turn-by-turn directions), location updates, the family link and scans. Tested on an emulator, not a real phone.
 - **Not built yet:** Android's "How is she?" and booking reader, and listening or automatic safety checks.
