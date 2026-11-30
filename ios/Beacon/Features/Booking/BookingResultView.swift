@@ -15,6 +15,7 @@ struct BookingResultView: View {
     var body: some View {
         let b = result.booking
         let w = result.warning
+        let exact = result.exact == true
         let area = HotelArea.check(result.hotelPoint, pack: pack, researched: researched, city: city)
         let areaWords = HotelArea.words(area, hotelCity: b.city)
         let numbers = EmergencyNumbers.here(phone: phoneCountry, booking: result.countryCode)
@@ -31,9 +32,13 @@ struct BookingResultView: View {
                   tile: w.warn ? BeaconColors.amberTint : w.unknown ? BeaconColors.surfaceAlt : BeaconColors.greenTint,
                   title: w.text, detail: nil) {
             hospitalLine
+            if !exact { Text("From the middle of \(b.city): Beacon found the town, not the street.").style(.small).fixedSize(horizontal: false, vertical: true) }
         }
 
-        switch area {
+        // Only a real street can be in or out of an area: never "Not in an area to avoid" for the middle of a town.
+        if !exact {
+            ResultRow(icon: "map", tint: BeaconColors.textMuted, tile: BeaconColors.surfaceAlt, title: "Areas to avoid not checked", detail: "Beacon needs your hotel's street for this.")
+        } else { switch area {
         case .inside(let zone):
             let avoid = zone.level == .avoid
             ResultRow(icon: "exclamationmark", tint: avoid ? BeaconColors.red : BeaconColors.amber, tile: avoid ? BeaconColors.redTint : BeaconColors.amberTint, title: areaWords.title, detail: areaWords.detail)
@@ -41,7 +46,7 @@ struct BookingResultView: View {
             ResultRow(icon: "checkmark", tint: BeaconColors.green, tile: BeaconColors.greenTint, title: areaWords.title, detail: areaWords.detail)
         case .noAreas:
             ResultRow(icon: "map", tint: BeaconColors.textMuted, tile: BeaconColors.surfaceAlt, title: areaWords.title, detail: nil)
-        }
+        } }
 
         ResultRow(icon: "phone", tint: BeaconColors.primary, tile: BeaconColors.primaryTint,
                   title: "Police \(numbers.police) · Ambulance \(numbers.ambulance)",
@@ -52,7 +57,7 @@ struct BookingResultView: View {
     }
 
     @ViewBuilder private var hospitalLine: some View {
-        let count = result.hospitalCount.map { "\($0) \($0 == 1 ? "hospital" : "hospitals") within 60 km" } ?? "Hospitals not checked yet"
+        let count = Booking.hospitalCount(result.hospitalCount)
         if let nearest = result.nearest, let link = BookingFlow.mapsLink(from: result.at, to: nearest.at) {
             Button { openURL(link) } label: {
                 (Text("\(count) · ").foregroundStyle(BeaconColors.textMuted) + Text("Drive there in Maps").foregroundStyle(BeaconColors.primary))

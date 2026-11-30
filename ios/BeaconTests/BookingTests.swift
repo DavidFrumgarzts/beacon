@@ -106,6 +106,22 @@ final class BookingTests: XCTestCase {
         XCTAssertNil(BookingStore.afterPicking(rio, booking(exact: false)))
     }
 
+    func testTheMapSearchNeverSaysTheCityTwice() {
+        var b = BookingFields(hotel: "H", address: "163 E Walton Street, Chicago, United States", city: "Chicago", country: "United States", checkIn: "", checkOut: "")
+        XCTAssertEqual(b.place, "163 E Walton Street, Chicago, United States")
+        b.address = "163 E Walton Street"
+        XCTAssertEqual(b.place, "163 E Walton Street, Chicago, United States")
+        b.address = ""
+        XCTAssertEqual(b.place, "Chicago, United States")
+    }
+
+    func testHospitalCountSaysWhenThereMayBeMore() {
+        XCTAssertEqual(Booking.hospitalCount(13), "13 hospitals within 60 km")
+        XCTAssertEqual(Booking.hospitalCount(1), "1 hospital within 60 km")
+        XCTAssertEqual(Booking.hospitalCount(25), "25+ hospitals within 60 km")
+        XCTAssertEqual(Booking.hospitalCount(nil), "Hospitals not checked yet")
+    }
+
     func testARealBookingIsNeverReadInTheCloud() {
         XCTAssertEqual(AiFeatures.booking.mode, .onlyOnDevice)
         XCTAssertEqual(AiFeatures.bookingSample.mode, .preferOnDevice) // made-up text

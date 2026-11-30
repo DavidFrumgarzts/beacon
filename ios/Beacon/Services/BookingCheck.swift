@@ -111,7 +111,18 @@ enum BookingFlow {
     private struct Hospital { var name: String; var at: CLLocationCoordinate2D; var airM: Double }
 
     // Hospitals within 60 km, nearest first by air. [] when there are none; nil when the search failed.
-    private static func hospitalsAround(_ at: CLLocationCoordinate2D, radiusM: Double = 60_000) async -> [Hospital]? {
+    // Apple gives at most 25, not always the nearest, so in a big city one search of 60 km can miss the closest
+    // hospital: the 5 km around the hotel are searched too.
+    private static func hospitalsAround(_ at: CLLocationCoordinate2D) async -> [Hospital]? {
+        let close = await searchHospitals(at, radiusM: 5_000)
+        guard let wide = await searchHospitals(at, radiusM: 60_000) else { return close?.isEmpty == false ? close : nil }
+        return (wide + (close ?? [])).reduce(into: [Hospital]()) { kept, h in
+            if !kept.contains(where: { $0.name == h.name && abs($0.airM - h.airM) < 1 }) { kept.append(h) }
+        }
+        .sorted { $0.airM < $1.airM }
+    }
+
+    private static func searchHospitals(_ at: CLLocationCoordinate2D, radiusM: Double) async -> [Hospital]? {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = "hospital"
         request.resultTypes = .pointOfInterest

@@ -13,7 +13,11 @@ struct BookingFields: Codable, Equatable, Sendable {
     var checkOut: String
 
     // "Thar Stars Desert Camp, Sam Sand Dunes Road, …" for the map search.
-    var place: String { [address, city, country].filter { !$0.isEmpty }.joined(separator: ", ") }
+    // The city and country are added only when the address doesn't have them: said twice, Apple's map search
+    // gives the middle of the town instead of the street.
+    var place: String {
+        ([address] + [city, country].filter { !address.localizedCaseInsensitiveContains($0) }).filter { !$0.isEmpty }.joined(separator: ", ")
+    }
     var cityLine: String { [city, country].filter { !$0.isEmpty }.joined(separator: ", ") }
 }
 
@@ -109,6 +113,13 @@ enum Booking {
         }
         if nearest.minutes > 30 { return HospitalWarning(warn: true, text: "No hospital within a 30-min drive. Nearest: \(nearest.name), \(time(nearest.minutes)) by car.") }
         return HospitalWarning(warn: false, text: "Nearest hospital: \(nearest.name), \(time(nearest.minutes)) by car.")
+    }
+
+    // Apple's search gives at most 25 places, so 25 means "25 or more".
+    static let searchLimit = 25
+    static func hospitalCount(_ count: Int?) -> String {
+        guard let count else { return "Hospitals not checked yet" }
+        return "\(count)\(count >= searchLimit ? "+" : "") \(count == 1 ? "hospital" : "hospitals") within 60 km"
     }
 
     // "3 Dec to 7 Dec 2026" from what the booking said; the city when it gave no dates.
