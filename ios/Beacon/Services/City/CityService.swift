@@ -48,6 +48,10 @@ final class CityService: ObservableObject {
     @Published private(set) var planning: String?               // "Finding the streets…" while a walk is worked out
     @Published var walkProblem: String?
     @Published var hotel: Place? { didSet { Self.write(hotel, Self.hotelKey) } }
+    // A walk back to her hotel is the way back of a trip: FamilyAlerts may then tell her family when she stops
+    // for 5+ minutes on the way (web: the saved trip). Kept after the route card closes; the 12-hour limit and
+    // "not at the start, not at the hotel" are FamilyAlertRules.shouldAlertStill's.
+    private(set) var wayBack: FamilyAlertRules.WayBack?
     // Screen state shared by the map and its sheets: the area she tapped, and the "where to" picker.
     @Published var selected: AvoidArea?
     @Published var choosingWalk = false
@@ -218,6 +222,7 @@ final class CityService: ObservableObject {
                      stepsText: steps, avoidedAreas: avoided, note: steps, ranOnDevice: nil)
         walk = w
         policeSaved = police
+        wayBack = hotel.flatMap { $0.point.meters(to: place.point) < 50 ? FamilyAlertRules.WayBack(place: from, home: $0.point, savedAt: Clock.nowMillis) : nil }
         // The note: Apple's on-device model writes it when it can (her route never leaves the phone); else the plain steps.
         if let answer = await WalkNote.write(w) {
             w.note = answer.text; w.ranOnDevice = answer.ranOnDevice

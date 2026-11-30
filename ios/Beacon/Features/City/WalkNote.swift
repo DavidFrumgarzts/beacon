@@ -5,7 +5,7 @@ import Foundation
 // never goes to a cloud model (web/js/ai.js FEATURES uses the same rule for her location). With no model, the plain
 // street list answers instead ("No AI: saved answer").
 enum WalkNote {
-    static let feature = "walkNote", mode = "only_on_device"
+    static let feature = AiFeatures.walkNote
 
     // The facts the model may use, and nothing else.
     static func prompt(_ w: CityService.Walk) -> String {
@@ -23,9 +23,9 @@ enum WalkNote {
     // nil when no model answered (the card keeps the plain steps). Logged for "AI in Beacon" either way.
     static func write(_ w: CityService.Walk) async -> AiAnswer? {
         guard !w.stepsText.isEmpty else { return nil }
-        let answer = try? await AiModels.askOnDevice(prompt(w))
+        let answer = try? await AiModels.ask(prompt(w), mode: feature.mode)
         let usable = answer.flatMap { $0.text.isEmpty || $0.text.count > 280 ? nil : $0 }
-        AiLog.record(feature: feature, source: usable == nil ? nil : "on_device", mode: mode)
+        AiLog.record(feature: feature.key, source: usable?.source, mode: feature.mode.rawValue)
         return usable
     }
 }

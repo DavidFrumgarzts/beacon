@@ -58,3 +58,20 @@ describe("researched areas (web search, with sources)", () => {
     expect(areasFor("Jaipur", null, [], [], [r()])).toHaveLength(1); // routes: all night
   });
 });
+
+// Ask Beacon's list of areas: inside first, then nearest; names only when the position isn't known.
+import { areaLines } from "../js/areas.js";
+describe("areaLines", () => {
+  const sq = (lat, lng, d = 0.001) => [[lat, lng], [lat, lng + d], [lat + d, lng + d], [lat + d, lng]];
+  const areas = [{ name: "Far Park", ring: sq(41.9, -87.6) }, { name: "Near Square", ring: sq(41.881, -87.63) }, { name: "Here Street", ring: sq(41.8776, -87.6303) }];
+  it("puts the area she is inside first, then the nearest", () => {
+    const lines = areaLines(areas, [41.8781, -87.6298]);
+    expect(lines[0]).toBe("Here Street: you are inside it now");
+    expect(lines[1]).toMatch(/^Near Square: \d+ m away$/);
+    expect(lines[2]).toMatch(/^Far Park: \d\.\d km away$/);
+  });
+  it("gives names only without a position, and at most max lines", () => {
+    expect(areaLines(areas, null, 2)).toEqual(["Far Park", "Near Square"]);
+  });
+  it("is empty for a city with no areas", () => { expect(areaLines([], [1, 1])).toEqual([]); });
+});

@@ -17,8 +17,25 @@ export function nearestPerKind(places, at, n) {
 // Data © OpenStreetMap contributors (ODbL).
 
 const KEY = "beacon.live.places";
-// Public Overpass servers are often busy; try them in turn.
+// Public Overpass servers are often busy or hang without answering.
 export const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+
+// Asks every Overpass server at once and returns the first good answer (the JSON), or null when none answers
+// within timeoutMs. Asking them in turn made her wait out each hanging server's timeout before the next one
+// was even tried. The requests still running when one answers are cancelled.
+export async function overpass(query, timeoutMs, doFetch = fetch) {
+  const stop = new AbortController();
+  const ask = async (url) => {
+    const signal = AbortSignal.any ? AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
+    const res = await doFetch(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
+    if (!res.ok) throw new Error("busy");
+    const data = await res.json();
+    // A server that ran out of time says so in "remark" and sends an empty list: not an answer.
+    if (!Array.isArray(data?.elements) || (data.remark && !data.elements.length)) throw new Error("no answer");
+    return data;
+  };
+  try { return await Promise.any(OVERPASS.map(ask)); } catch { return null; } finally { stop.abort(); }
+}
 
 // Used only in Manhattan, when no server answers and nothing is saved yet: police precincts and big emergency hospitals.
 // Hand-made from public addresses; positions are approximate (within about a block).
@@ -54,13 +71,7 @@ export async function placesAround(at) {
   if (cached && meters(cached.center, at) < 1500) return cached.places;
   const query = `[out:json][timeout:20];(nwr["amenity"~"^(police|hospital|pharmacy)$"](around:2500,${at.lat},${at.lng}););out center 300;`;
   try {
-    let data = null;
-    for (const url of OVERPASS) {
-      try {
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(15000) });
-        if (res.ok) { data = await res.json(); break; }
-      } catch { /* try the next server */ }
-    }
+    const data = await overpass(query, 25000);
     if (!data) throw new Error("no server answered");
     const places = data.elements
       .map((e) => ({ name: e.tags?.name, kind: KIND[e.tags?.amenity], lat: e.lat ?? e.center?.lat, lng: e.lon ?? e.center?.lon, hours: e.tags?.opening_hours || "" }))

@@ -80,6 +80,20 @@ struct AvoidArea: Codable, Equatable, Sendable, Identifiable {
         self.sources = sources; self.official = official; self.count = count; self.center = center; self.period = period; self.licence = licence
     }
 
+    // The areas as plain lines for Ask Beacon, nearest first (web/js/areas.js areaLines): "Name: you are inside it
+    // now" or how far its nearest corner is. With no position, names only.
+    static func lines(_ areas: [AvoidArea], at: GeoPoint?, max: Int = 6) -> [String] {
+        let far = { (m: Double) in m < 1000 ? "\(Int((m / 10).rounded()) * 10) m" : Fixed.format("%.1f km", m / 1000) }
+        return areas.map { a -> (name: String, in: Bool, m: Double) in
+            guard let at else { return (a.name, false, 0) }
+            let p = [at.lat, at.lng]
+            return (a.name, a.rings.contains { WalkRouter.inside(p, $0) }, a.points.map { WalkRouter.meters(p, $0) }.min() ?? 0)
+        }
+        .enumerated().sorted { l, r in l.element.in != r.element.in ? l.element.in : l.element.m != r.element.m ? l.element.m < r.element.m : l.offset < r.offset }
+        .prefix(max)
+        .map { _, a in a.in ? "\(a.name): you are inside it now" : at == nil ? a.name : "\(a.name): \(far(a.m)) away" }
+    }
+
     // Researched areas, exactly as the researchAreas function answers them ({name, why, fromHour, toHour, sources, official, ring}).
     static func researched(_ raw: [[String: Any]]) -> [AvoidArea] {
         raw.compactMap { a in

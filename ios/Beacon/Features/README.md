@@ -9,3 +9,5 @@ One folder per feature.
 | `Sos/` | Write the SOS, open Messages, the active screen | hybrid AI + Messages + Firestore |
 | `CheckIn/` | "I'm OK" text to family, location optional | Messages |
 | `City/` | Any city: areas to avoid and police-data red zones on Home's map, the area sheet, the safe walk around them | offline logic + on-device AI note |
+| `AiInBeacon/` | "AI in Beacon": whether Apple's model runs here, the last 20 answers and where each ran, each feature's mode and why | no AI (reads the log) |
+| `CityScams/` | Scams reported in the city you're in, and one scam's detail | cloud-only AI once a day, saved for offline |

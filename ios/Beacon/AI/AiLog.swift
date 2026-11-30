@@ -1,25 +1,41 @@
 import Foundation
 
-// The "AI in Beacon" log: which feature asked AI, where the answer ran, and in which mode. Never the prompt
-// or the answer text. The newest 20, kept in UserDefaults ("beacon.ailog").
+// "AI in Beacon": the last 20 AI answers on this iPhone, newest first. Only which feature asked, where the
+// answer was written and when: no question and no answer text is ever kept. Stays on the phone
+// (UserDefaults "beacon.ailog", the same key and fields as the web app's log).
+//   feature: a key from AiFeatures ("ask", "sos", "cityScams", ...)
+//   source:  "on_device", "in_cloud", or nil when no model answered and the saved rules did
+//   mode:    "prefer_on_device", "only_on_device" or "only_in_cloud"
 enum AiLog {
     struct Entry: Codable, Equatable, Sendable {
         var feature: String
-        var source: String?     // "on_device", "in_cloud", or nil when plain rules answered
-        var mode: String        // "prefer_on_device", "only_on_device", "only_in_cloud"
-        var date: Date
+        var source: String?
+        var mode: String
+        var at: Date
     }
 
     static let key = "beacon.ailog"
-    static let max = 20
+    static let limit = 20
+    // Swappable for tests.
+    nonisolated(unsafe) static var defaults: UserDefaults = .standard
+
+    static func record(feature: String, source: String?, mode: String) {
+        let entry = Entry(feature: feature, source: source, mode: mode, at: Date())
+        let all = [entry] + entries
+        if let data = try? JSONEncoder().encode(Array(all.prefix(limit))) { defaults.set(data, forKey: key) }
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
 
     static var entries: [Entry] {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+        guard let data = defaults.data(forKey: key) else { return [] }
         return (try? JSONDecoder().decode([Entry].self, from: data)) ?? []
     }
 
-    static func record(feature: String, source: String?, mode: String) {
-        let list = [Entry(feature: feature, source: source, mode: mode, date: Date())] + entries
-        if let data = try? JSONEncoder().encode(Array(list.prefix(max))) { UserDefaults.standard.set(data, forKey: key) }
-    }
+    // Posted after every record, so an open "AI in Beacon" screen can redraw.
+    static let changed = Notification.Name("beacon.ailog.changed")
+}
+
+extension AiAnswer {
+    // Where the SDK says this answer ran, in the log's words.
+    var source: String { ranOnDevice ? "on_device" : "in_cloud" }
 }

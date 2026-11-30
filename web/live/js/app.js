@@ -11,12 +11,14 @@ import { recommends, judge } from "../../js/scams.js";
 import { smsLink } from "../../js/sos.js";
 import { placesAround, nearest, saved, meters, oneEach, nearestPerKind, FAR } from "./places.js";
 import { city, scamsHere, savedAt, fromMemory, arriveAt, research, numbers } from "./city.js";
-import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, tripGraph, rerouteTrip } from "./trips.js";
+import { savedTrip, planTrip, wayBack, findPlace, addMyArea, areasNow, areasAllNight, tripGraph, rerouteTrip } from "./trips.js";
 import { drawExtras, drawAreas } from "./routemap.js";
 import { researchedAreas, areaState } from "./areasearch.js";
+import { areaLines } from "../../js/areas.js";
+import { holdButton } from "./holdbutton.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { zonesToShow, zoneLine, quietNote } from "../../js/unsafe.js";
-import { addBaseMap, loadVectorMap } from "./basemap.js";
+import { addBaseMap, loadVectorMap, GLOBE_BELOW } from "./basemap.js";
 import { recordTrail, startAnswering, startSaving, checkinLink, answersSent, paused, setPaused, turnOffLink, trail } from "./answering.js";
 import { sendAlert, alertsSent } from "./notify.js";
 import { dangerTexts, stoppedMinutes, shouldTextStill } from "../../js/alerts.js";
@@ -151,7 +153,7 @@ function home(highlight = null, way = null) {
              : `<div class="card"><p class="small">${!where() ? "Places to get help show up once Beacon knows where you are." : navigator.onLine ? "Looking for police stations and hospitals near you…" : "Go online once to save places near you."}</p></div>`}
       ${hotelCard()}
       <div class="two"><a id="ok" href="#">${icon.check}I'm OK</a><button id="scan">${icon.camera}Scan</button><a href="tel:${police()}">${icon.phone}${police()}</a></div>
-      <button class="btn red" id="sos">SOS</button>
+      <button class="btn red hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself."><span>Hold for SOS</span></button>
       <div class="foot small"><span>Goes to ${esc(joinNames(store.contacts.map((c) => c.name)))}</span><button class="link small" id="edit">Edit</button></div>
     </div>`;
   drawMap(shown, way);
@@ -162,7 +164,7 @@ function home(highlight = null, way = null) {
   const okText = `${store.name || "I"} ${store.name ? "is" : "am"} OK · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : ""}`;
   $("#ok").href = smsLink(store.contacts.map((c) => c.phone), okText);
   $("#scan").onclick = openScan;
-  $("#sos").onclick = () => sos();
+  holdButton($("#sos"), sosNow);
   $("#edit").onclick = setup;
   $("#hotel").onclick = () => bookingScreen(app, { back: () => home(), backIcon: icon.back });
 }
@@ -191,7 +193,22 @@ function drawMap(shown, way = null) {
   if (!window.L) { $("#map").innerHTML = '<p class="small" style="padding:16px">The map needs a connection. Everything else works offline.</p>'; return; }
   map?.remove();
   const at = where();
-  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 2, maxZoom: 19 });
+  map = L.map($("#map"), { zoomControl: false, attributionControl: true, minZoom: 2, maxZoom: 19, maxBounds: [[-85, -36000], [85, 36000]], maxBoundsViscosity: 1 }); // never past the poles: zooming in from there landed in the Arctic Ocean
+  // Zoomed far out the street map becomes a globe (basemap.js). Beacon's own drawings are flat, so they hide there.
+  map.on("zoomend", () => map.getContainer().classList.toggle("globe-view", map.getZoom() < GLOBE_BELOW));
+  map.attributionControl.setPrefix(false); // no "Leaflet" and flag before the map credit; the data credit stays
+  // The map credit waits behind a small "i" button (tap to show, tap again to hide), so the map stays clean.
+  const credit = map.attributionControl.getContainer();
+  credit.hidden = true;
+  const CreditButton = L.Control.extend({ onAdd() {
+    const b = L.DomUtil.create("button", "creditbtn");
+    Object.assign(b, { type: "button", textContent: "i" });
+    b.setAttribute("aria-label", "Map credits"); b.setAttribute("aria-expanded", "false");
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick = () => { credit.hidden = !credit.hidden; b.setAttribute("aria-expanded", String(!credit.hidden)); };
+    return b;
+  } });
+  new CreditButton({ position: "bottomleft" }).addTo(map);
   L.control.zoom({ position: "bottomright" }).addTo(map); // shown on desktop only (live.css)
   new ResizeObserver(() => map?.invalidateSize()).observe($("#map")); // the layout changes size at 900 px
   if (!at) map.setView([25, 0], 2); // no position yet: the world, until the phone says where you are
@@ -341,14 +358,19 @@ function facts() {
 Emergency: police ${n.police}, ambulance ${n.ambulance}.${n.known ? "" : " (112 works from most mobile phones; this country's own numbers aren't saved.)"}
 ${hospitalLine() ? `Drive to the nearest hospital: ${hospitalLine()}\n` : ""}Closest places to get help:
 ${near.map((p) => `- ${p.name} (${KIND_LABEL[p.kind]}), ${dist(p.meters)} away, open 24 hours`).join("\n") || "- (none saved yet)"}
+Areas to avoid at night here:
+${areasToAvoid().map((l) => `- ${l}`).join("\n") || "- (none saved for this city)"}
 Scams travelers report here:
 ${scamsHere().map((s) => `- ${s.title} (${s.where}): ${s.whatHappens || ""} ${s.whatToDo}`).join("\n")}`;
 }
+const areasToAvoid = () => areaLines(areasAllNight(city.name), where() && [where().lat, where().lng]);
 
 function plainAnswer(question) {
   const q = question.toLowerCase(), place = helpPlace();
   const pharmacy = where() && nearest(here.places, where(), ["pharmacy"]), hospital = where() && nearest(here.places, where(), ["hospital"]);
   const n = numbers();
+  // "Which areas should I avoid?" (a question about areas, not "I'm scared"): the saved list.
+  if (/\barea|neighbou?rhood|avoid|where not|safe (here|around|to walk)/.test(q) && !/follow|scared|\bi'?m\b|\bi am\b/.test(q)) return areasToAvoid().length ? `Areas to avoid at night: ${areasToAvoid().join("; ")}. They are marked on the map, and Beacon's routes go around them.` : "I have no areas to avoid saved for this city. Stay on busy, lit streets at night.";
   if (/follow|unsafe|scared|danger/.test(q)) return `Go into a busy shop, hotel lobby or restaurant now and stay where people are.${place ? ` ${place.name} is ${dist(place.meters)} away.` : ""} If you're in danger, call ${n.police}.`;
   if (/hurt|hospital|doctor|bleed|sick/.test(q)) return `If it's serious, call ${n.ambulance} for an ambulance now.${driveHere() ? ` ${hospitalLine()}` : hospital ? ` The nearest hospital is ${hospital.name}, ${dist(hospital.meters)} away.` : ""}`;
   if (/pharmac|medicine|drug ?store/.test(q)) return pharmacy ? `${pharmacy.name} is ${dist(pharmacy.meters)} away and open 24 hours.` : "I don't have a 24-hour pharmacy saved near you.";
@@ -410,8 +432,10 @@ function ask(question) {
       return said(`Saved for no signal: the way to ${place.name} and back. Back: ${dist(trip.back.metres)}, ${trip.back.minutes} min on busy, lit streets.`, { way: true });
     }
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
-    const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer using ONLY the facts below. Copy names and numbers exactly.
-If the facts don't cover it, say "I don't have that saved. In an emergency, call ${police()}." At most 3 short steps, plain words.${pick ? `\nRecommend ${pick.name} first.` : ""}
+    const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer from the FACTS below.
+Place names, phone numbers, distances and areas must come from the FACTS only: copy them exactly and never make one up.
+If the question is about staying safe while traveling and the FACTS don't cover it, give short general advice and begin with "In general:".
+Only if it has nothing to do with her safety or trip, say "I don't have that saved. In an emergency, call ${police()}." At most 3 short steps, plain words. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
 FACTS
 ${facts()}
 EARLIER
@@ -463,16 +487,29 @@ Note: "${text}"`, { feature: "sos" });
   }
 }
 
-function sent({ status, count } = {}, fallback = "") {
+// Hold for SOS: the alert goes by itself, with where she is, the moment the hold completes. No typing first:
+// she can add what's happening afterwards (a second alert with her words).
+async function sosNow() {
+  const who = store.name || "Your contact", people = store.contacts;
+  const message = `${who} needs help${inCity()}. Call ${who} now. If there is no answer, call ${police()}.`;
+  const map = here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : "";
+  app.innerHTML = `<div class="screen center focus" style="text-align:center"><h1>Sending your SOS…</h1><a class="btn red" href="tel:${police()}" style="display:grid;place-items:center;text-decoration:none">Call ${police()}</a></div>`;
+  const r = await sendAlert("sos", { message, lat: here.at?.lat, lng: here.at?.lng });
+  sent(r, smsLink(people.map((c) => c.phone), message + map), true);
+}
+
+function sent({ status, count } = {}, fallback = "", addWords = false) {
   const place = helpPlace(), reached = status === "sent" && count > 0;
   app.innerHTML = `<div class="screen center focus" style="text-align:center">
     <h1>${reached ? `Your SOS reached ${count === 1 ? "1 person" : `${count} people`}` : status === "waiting" ? "Your SOS is waiting for signal" : "Send your SOS as a text"}</h1>
     <p class="small">${reached ? "Their phones showed your message and where you are." : status === "waiting" ? "Beacon sends the alert by itself as soon as there's a connection. A text may get through sooner:" : "Nobody has turned on Beacon alerts yet, so send it as a text:"}</p>
-    <a class="btn ${reached ? "quiet" : ""}" href="${esc(fallback)}" style="display:grid;place-items:center;text-decoration:none">${reached ? "Also send as a text" : "Send as a text"}</a>
+    ${reached ? "" : `<a class="btn" href="${esc(fallback)}" style="display:grid;place-items:center;text-decoration:none">Send as a text</a>`}
     <a class="btn red" href="tel:${police()}" style="display:grid;place-items:center;text-decoration:none">Call ${police()}</a>
+    ${addWords ? '<button class="btn quiet" id="words">Add what\'s happening</button>' : ""}
     ${place ? `<button class="outline" id="go" style="width:100%;text-align:left"><i class="dot big" style="background:${KIND_COLOR[place.kind]}"></i><div><div class="label">Walk to ${esc(place.name)}</div><p class="small">${dist(place.meters)}, open 24 hours</p></div></button>` : ""}
     <div class="grow"></div><button class="link" id="back">Back to the map</button></div>`;
   $("#go")?.addEventListener("click", () => home(place.name));
+  $("#words")?.addEventListener("click", () => sos());
   $("#back").onclick = () => home();
 }
 

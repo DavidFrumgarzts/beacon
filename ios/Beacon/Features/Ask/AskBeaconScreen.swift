@@ -17,6 +17,7 @@ struct AskBeaconScreen: View {
 
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var city: CityService
     @Environment(\.dismiss) private var dismiss
     @State private var lines: [ChatLine] = []
     @State private var typed = ""
@@ -79,8 +80,9 @@ struct AskBeaconScreen: View {
         typed = ""
         thinking = true
         let pack = packs.pack, here = location.lastFix?.point
+        let areas = AvoidArea.lines(city.researched, at: here)   // researched for the city she is in (web: areaLines)
         Task {
-            let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: pack, here: here)
+            let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: pack, here: here, areas: areas)
             thinking = false
             lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice))
         }

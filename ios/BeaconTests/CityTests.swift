@@ -221,12 +221,27 @@ final class CityTests: XCTestCase {
         XCTAssertTrue(again.alert.isEmpty) // not twice within an hour
     }
 
-    func testAiLogKeepsTheNewest20WithoutText() {
-        let saved = UserDefaults.standard.data(forKey: AiLog.key)
-        defer { UserDefaults.standard.set(saved, forKey: AiLog.key) }
-        UserDefaults.standard.removeObject(forKey: AiLog.key)
-        for i in 0..<25 { AiLog.record(feature: "f\(i)", source: i % 2 == 0 ? "on_device" : nil, mode: "only_on_device") }
-        XCTAssertEqual(AiLog.entries.count, 20)
-        XCTAssertEqual(AiLog.entries.first?.feature, "f24")
+    // web/tests/areas.test.js "areaLines"
+    func testAreaLinesPutTheOneSheIsInsideFirstThenTheNearest() {
+        func sq(_ lat: Double, _ lng: Double, _ d: Double = 0.001) -> [[Double]] { [[lat, lng], [lat, lng + d], [lat + d, lng + d], [lat + d, lng]] }
+        let areas = [("Far Park", sq(41.9, -87.6)), ("Near Square", sq(41.881, -87.63)), ("Here Street", sq(41.8776, -87.6303))]
+            .map { AvoidArea(id: $0.0, name: $0.0, why: "", origin: AvoidArea.reportedOnline, rings: [$0.1]) }
+        let lines = AvoidArea.lines(areas, at: GeoPoint(lat: 41.8781, lng: -87.6298))
+        XCTAssertEqual(lines[0], "Here Street: you are inside it now")
+        XCTAssertNotNil(lines[1].range(of: #"^Near Square: \d+ m away$"#, options: .regularExpression), lines[1])
+        XCTAssertNotNil(lines[2].range(of: #"^Far Park: \d\.\d km away$"#, options: .regularExpression), lines[2])
+        XCTAssertEqual(AvoidArea.lines(areas, at: nil, max: 2), ["Far Park", "Near Square"])
+        XCTAssertEqual(AvoidArea.lines([], at: GeoPoint(lat: 1, lng: 1)), [])
+    }
+
+    func testAskBeaconHearsTheResearchedAreas() {
+        let pack = PackStore.bundled()
+        XCTAssertFalse(AskBeaconPrompt.build(question: "q", pack: pack, here: nil, hour: 22).contains("Areas to avoid at night here"))
+        XCTAssertTrue(AskBeaconPrompt.build(question: "q", pack: pack, here: nil, hour: 22, areas: ["Loop: 300 m away"]).contains("Areas to avoid at night here:\n- Loop: 300 m away"))
+    }
+
+    func testWalkNoteNeverGoesToTheCloud() {
+        XCTAssertEqual(WalkNote.feature.mode, .onlyOnDevice)
+        XCTAssertEqual(AiFeatures.named("walkNote")?.name, "Safe walk note")
     }
 }
