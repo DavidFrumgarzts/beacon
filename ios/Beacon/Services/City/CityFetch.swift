@@ -1,6 +1,7 @@
 import CoreLocation
 import FirebaseFunctions
 import Foundation
+import MapKit
 
 // The network side of Any city: OpenStreetMap (Nominatim, Overpass), the police data feeds, and the researchAreas
 // Cloud Function. Every call returns nil when offline or busy; CityService then keeps what it saved.
@@ -39,6 +40,29 @@ struct CityFetch: Sendable {
               let code = mark.isoCountryCode else { return nil }
         return ["city": mark.locality ?? "", "county": mark.subAdministrativeArea ?? "", "state": mark.administrativeArea ?? "",
                 "country": mark.country ?? "", "country_code": code.lowercased()]
+    }
+
+    // Apple's walking route between two points (MapKit: free, no key): its line and its length in metres.
+    // nil when offline, when Apple has no walking route, or after 6 seconds; Beacon's own router is used then.
+    @MainActor
+    func appleWalk(from: GeoPoint, to: GeoPoint) async -> (path: [[Double]], metres: Int)? {
+        func item(_ p: GeoPoint) -> MKMapItem {
+            if #available(iOS 26.0, *) { return MKMapItem(location: CLLocation(latitude: p.lat, longitude: p.lng), address: nil) }
+            return MKMapItem(placemark: MKPlacemark(coordinate: p.coordinate))
+        }
+        let request = MKDirections.Request()
+        request.source = item(from); request.destination = item(to)
+        request.transportType = .walking
+        let directions = MKDirections(request: request)
+        let giveUp = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if !Task.isCancelled { directions.cancel() }
+        }
+        defer { giveUp.cancel() }
+        guard let route = try? await directions.calculate().routes.first, route.polyline.pointCount > 1 else { return nil }
+        var coords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: route.polyline.pointCount)
+        route.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: coords.count))
+        return (coords.map { [$0.latitude, $0.longitude] }, Int(route.distance.rounded()))
     }
 
     // One Overpass query, to every public server at once: the first good answer wins and the rest are cancelled,

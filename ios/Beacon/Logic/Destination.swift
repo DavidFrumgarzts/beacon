@@ -62,6 +62,12 @@ enum Destination {
         return "\(NearbyFeed.distance(r.metres)) · \(r.minutes) min on busy, lit streets.\(extra)\((f?.dangerMetres ?? 0) > 0 ? " It goes around the areas to avoid." : "")"
     }
 
+    // Apple's walking route, shown when it touches no area to avoid (QuickWalk). Nothing is said about the streets
+    // themselves: only Beacon's own router knows which are busy and lit. The same sentence as the website.
+    static func quickWayText(metres: Int) -> String {
+        "\(NearbyFeed.distance(metres)) · \(QuickWalk.minutes(metres: metres)) min. No areas to avoid on the way."
+    }
+
     // A place she tapped on the map (a shop, a museum, a police badge): its name on one line. nil = it has no name.
     static func tappedName(_ title: String?) -> String? {
         let name = (title ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
