@@ -73,7 +73,7 @@ export function addBaseMap(map) {
         // little wider than the globe (165 px across half of it at MapLibre zoom 1, doubling per zoom level).
         // Fully zoomed out, the globe is 165 px from center to edge; on a small map (a phone) that reached under
         // the sheet below the map, so there it is shrunk to fit with room to spare.
-        const size = map.getSize(), fit = Math.min(1, (0.34 * Math.min(size.x, size.y)) / 165);
+        const size = map.getSize(), fit = Math.min(1, (0.46 * Math.min(size.x, size.y)) / 330); // at the farthest zoom (Leaflet 3) the whole globe fits, with a little sky around it
         const r = k === 1 && to.zoom <= 2 ? 165 * fit * 2 ** (to.zoom - 1) * 1.04 : 0, canvas = gl.getCanvas();
         canvas.style.maskImage = canvas.style.webkitMaskImage = r ? `radial-gradient(circle at 50% 50%, #000 ${r}px, transparent ${r + 1}px)` : "";
         if (!k) return jump(to, data);
