@@ -169,7 +169,7 @@ final class FamilyAnswering: ObservableObject {
         let t = trail, now = Clock.nowMillis
         guard let last = t.last else { return AnswerFacts(name: herName, near: nil, minutesAgo: nil) }
         let pack = pack()
-        let near = await Self.streetNear(last.point) ?? pack?.city ?? "her last saved spot"
+        let near = await Self.streetNear(last.point) ?? pack.flatMap { $0.city.isEmpty ? nil : $0.city } ?? "her last saved spot"
         let inDanger = (pack?.zones ?? []).contains { $0.level == .avoid && ZoneChecker.isInside(last.point, polygon: $0.polygon) }
         return AnswerFacts(name: herName, near: near, minutesAgo: Int((Double(now - last.t) / 60_000).rounded()),
                            walkedKm: FamilyAnswers.walkedKm(t, now: now), plan: wayBack(), inDanger: inDanger, at: last)

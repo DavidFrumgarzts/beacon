@@ -50,7 +50,7 @@ struct SosActiveScreen: View {
                         WhiteCard {
                             Text("Show someone nearby").style(.label)
                             Text(phrase.local).font(BeaconFonts.sora(26, weight: 700)).foregroundStyle(BeaconColors.text).padding(.top, 8)
-                            Text(phrase.english).style(.small)
+                            if phrase.english != phrase.local { Text(phrase.english).style(.small) }
                         }
                     }
                     Text(locationLine(view)).style(.small).multilineTextAlignment(.center)

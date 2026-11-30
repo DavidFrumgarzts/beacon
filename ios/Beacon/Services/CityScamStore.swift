@@ -20,7 +20,8 @@ final class CityScamStore: ObservableObject {
     private var packScams: [Scam] = []
     private var naming = false
     private let defaults: UserDefaults
-    private let cityKey = "beacon.city"
+    // Its own key: CityService saves "beacon.city" in another shape (with the country code for the emergency numbers).
+    private let cityKey = "beacon.scamcity"
     private static func scamKey(_ name: String) -> String { "beacon.scams.\(name.lowercased())" }
 
     // Swappable for tests and previews.

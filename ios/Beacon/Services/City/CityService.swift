@@ -91,6 +91,13 @@ final class CityService: ObservableObject {
     // Researched areas with an official source behind them may warn her like the pack's red zones. Police data never does.
     var warningZones: [SafetyZone] { AreaAlerts.warningZones(researched) }
 
+    // The numbers, places and areas that are right for where she is (Logic/LocalHelp.swift).
+    func help(_ pack: SafetyPack, at here: GeoPoint?) -> LocalHelp {
+        let cityAt = city.at.flatMap { at in at["lat"].flatMap { lat in at["lng"].map { GeoPoint(lat: lat, lng: $0) } } }
+        return LocalHelp.at(LocalHelp.Place(fix: here, city: city.name, country: city.country, countryCode: city.countryCode, cityAt: cityAt,
+                                            bookingCountry: BookingStore.saved?.countryCode ?? "", found: places), pack: pack)
+    }
+
     // MARK: arriving somewhere
 
     // Called with every GPS fix while Home is open. Does real work only after she has moved 300 m.
@@ -100,23 +107,27 @@ final class CityService: ObservableObject {
         guard online else { return } // tried again on the next fix once there is signal
         lastArrive = here
         Task {
-            await updateCity(here)
+            let haveCity = await updateCity(here)
             let havePlaces = await updatePlaces(here)
             await research()
             await loadZones(around: here)
-            // The map servers were busy: ask again at the next fix a minute from now, even if she hasn't moved.
-            if !havePlaces { try? await Task.sleep(nanoseconds: 60_000_000_000); if lastArrive == here { lastArrive = nil } }
+            // The map servers were busy (the country decides which emergency numbers she sees): ask again at the next fix a minute from now, even if she hasn't moved.
+            if !haveCity || !havePlaces { try? await Task.sleep(nanoseconds: 60_000_000_000); if lastArrive == here { lastArrive = nil } }
         }
     }
 
-    private func updateCity(_ here: GeoPoint) async {
-        if !city.name.isEmpty, let at = city.at, let lat = at["lat"], let lng = at["lng"], GeoPoint(lat: lat, lng: lng).meters(to: here) < CityPlaces.sameCityMeters { return }
-        guard let address = await fetch.reverse(here) else { return } // offline or busy: keep the last city
+    private func updateCity(_ here: GeoPoint) async -> Bool {
+        if !city.name.isEmpty, !city.countryCode.isEmpty, let at = city.at, let lat = at["lat"], let lng = at["lng"], GeoPoint(lat: lat, lng: lng).meters(to: here) < CityPlaces.sameCityMeters { return true }
+        // OpenStreetMap first, then Apple's geocoder. Both failed (offline or busy): keep the last city.
+        var found = await fetch.reverse(here)
+        if found?["country_code"] == nil { found = await fetch.reverseApple(here) }
+        guard let address = found else { return false }
         let name = CityPlaces.cityName(address: address, at: here)
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else { return false }
         city = City(name: name, country: address["country"] ?? "", countryCode: address["country_code"] ?? "", at: ["lat": here.lat, "lng": here.lng])
         Self.write(city, Self.cityKey)
         researched = Self.read(AreaResearch.Saved.self, AreaResearch.key(name))?.areas ?? []
+        return true
     }
 
     private struct SavedPlaces: Codable { var center: [String: Double]; var savedAt: Double; var places: [SafePlace] }
@@ -237,6 +248,12 @@ final class CityService: ObservableObject {
     nonisolated static func wayBack(from: GeoPoint, to place: Place, hotel: Place?, now: Millis) -> FamilyAlertRules.WayBack? {
         guard let hotel, hotel.point.meters(to: place.point) < 50 else { return nil }
         return FamilyAlertRules.WayBack(place: from, home: hotel.point, savedAt: now)
+    }
+
+    // She picked her hotel on the map (the Safe walk picker).
+    func pickHotel(_ place: Place) {
+        hotel = place
+        BookingStore.hotelPicked(place)
     }
 
     func endWalk() { walk = nil; walkProblem = nil; wayBack = nil }

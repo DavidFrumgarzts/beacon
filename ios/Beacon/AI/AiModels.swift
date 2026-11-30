@@ -22,7 +22,7 @@ enum AiModels {
 
     // The hybrid model's cloud side is free: the Gemini Developer API's free tier, in a Firebase project of
     // its own with no billing account (FirebaseSetup.aiApp).
-    @MainActor private static var freeAi: FirebaseAI? { FirebaseSetup.aiApp.map { FirebaseAI.firebaseAI(app: $0, backend: .googleAI()) } }
+    @MainActor static var freeAi: FirebaseAI? { FirebaseSetup.aiApp.map { FirebaseAI.firebaseAI(app: $0, backend: .googleAI()) } }
     // City research needs Google Search, which has no free quota, so it alone stays on the main project's
     // Agent Platform (Vertex AI) Gemini API, billed to the Google Cloud account. "global" is the only
     // location that has this model.

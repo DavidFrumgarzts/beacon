@@ -90,7 +90,7 @@ struct SafeWalkPicker: View {
 
     private func pick(_ place: CityService.Place) {
         if settingHotel {
-            city.hotel = CityService.Place(name: place.name, lat: place.lat, lng: place.lng, detail: "Your hotel")
+            city.pickHotel(CityService.Place(name: place.name, lat: place.lat, lng: place.lng, detail: "Your hotel"))
             settingHotel = false; query = ""; focused = false
         } else {
             onPick(place)

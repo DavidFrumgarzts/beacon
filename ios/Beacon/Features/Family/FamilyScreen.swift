@@ -138,7 +138,8 @@ struct FamilyScreen: View {
     private func sendLink() {
         guard !store.contacts.isEmpty else { popup = "Add someone first."; return }
         let name = store.profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch sync.makeFamilyLink(name: name, city: packs.pack.city, country: packs.pack.country) {
+        let here = AppServices.shared.help(at: AppServices.shared.location.lastFix?.point).pack
+        switch sync.makeFamilyLink(name: name, city: here.city, country: here.country) {
         case .off: popup = "This phone isn't connected to Beacon's server yet, so there is no link to send."
         case .needsConnection: popup = "Beacon needs a connection once to make the link."
         case .ready(let link):

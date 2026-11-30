@@ -21,10 +21,12 @@ enum AskBeaconRules {
             let hospital = pack.safePlaces.first { $0.kind.lowercased() == "hospital" }
             return "Ambulance: \(pack.ambulance)." + (hospital.map { " The nearest hospital saved is \($0.name)\($0.open24h ? ", open 24 hours" : "")." } ?? "")
         }
-        if has("embassy", "consulate", "passport") { return "\(pack.embassyName): \(pack.embassyPhone)." }
+        if has("embassy", "consulate", "passport") {
+            return pack.embassyPhone.isEmpty ? "I don't have an embassy number saved for here. Police: \(pack.police)." : "\(pack.embassyName): \(pack.embassyPhone)."
+        }
         if has("police", "number", "emergency") { return "Police: \(pack.police). Ambulance: \(pack.ambulance)." }
         if has("safe place", "get help", "where", "go", "open", "far", "follow") { // followed: go where people are
-            guard let place else { return "I don't know where you are yet. Police: \(pack.police)." }
+            guard let place else { return (here == nil ? "I don't know where you are yet." : "I don't have an open place saved near you.") + " Police: \(pack.police)." }
             return "\(place.place.name) is \(NearbyFeed.distance(place.meters)) away and \(place.place.open24h ? "open 24 hours" : "open now")." + (safer.map { " Stay on \($0) to get there." } ?? "")
         }
         if has("ok", "area", "safe", "zone", "danger", "risky"), let avoid {
@@ -36,7 +38,7 @@ enum AskBeaconRules {
             } ?? ""
             return "\(near)\(hours)\(now)." + (safer.map { " \($0) stays busy." } ?? "")
         }
-        if has("say", "phrase", "portuguese", "language", "help") {
+        if has("say", "phrase", "portuguese", "language", "help"), !pack.localPhrases.isEmpty {
             return pack.localPhrases.map { "\($0.english) = \($0.local)" }.joined(separator: "\n")
         }
         return "I don't have that saved. Police: \(pack.police)."
