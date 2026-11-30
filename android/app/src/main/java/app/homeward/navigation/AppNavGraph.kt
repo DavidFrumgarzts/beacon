@@ -40,15 +40,17 @@ fun AppNavGraph() {
     }
 
     // First launch starts with onboarding; after that, straight to Home.
-    val home = "${Screen.Home.route}?place={place}"
+    val home = "${Screen.Home.route}?place={place}&look={look}"
     // Opens Home with a recommended place blinking yellow (from Ask Beacon or a scan).
     fun showPlace(name: String) = nav.navigate("${Screen.Home.route}?place=${Uri.encode(name)}") { popUpTo(home) { inclusive = true } }
+    // Opens Home with the map on another city Ask Beacon looked up, its areas to avoid in red.
+    fun showCity(name: String) = nav.navigate("${Screen.Home.route}?look=${Uri.encode(name)}") { popUpTo(home) { inclusive = true } }
     val start = if (AppServices.onboarding.isDone()) home else Screen.Onboarding.route
     NavHost(nav, startDestination = start) {
         composable(Screen.Onboarding.route) {
             OnboardingFlow(onFinished = { nav.navigate(Screen.Home.route) { popUpTo(Screen.Onboarding.route) { inclusive = true } } })
         }
-        composable(home, arguments = listOf(navArgument("place") { type = NavType.StringType; defaultValue = "" })) { entry ->
+        composable(home, arguments = listOf("place", "look").map { navArgument(it) { type = NavType.StringType; defaultValue = "" } }) { entry ->
             HomeScreen(
                 // Held for 1.5 s: start the SOS (the effect above opens its screen). Already on: just open it.
                 onSos = { if (incident.phase == IncidentPhase.SosActive) open(if (incident.alertSent) Screen.SosSent else Screen.SosCompose) else AppServices.incident.startSos(ActivationMethod.SosButton) },
@@ -57,6 +59,7 @@ fun AppNavGraph() {
                 onScan = { nav.navigate(Screen.Scan.route) },
                 // Read once, then cleared: coming back to Home later must not blink the old place again.
                 highlightName = remember(entry) { entry.arguments?.getString("place").orEmpty().also { entry.arguments?.putString("place", "") } },
+                lookCity = remember(entry) { entry.arguments?.getString("look").orEmpty().also { entry.arguments?.putString("look", "") } },
             )
         }
         composable(Screen.SosCompose.route) { SosComposeScreen(onCancelled = { nav.popBackStack(Screen.Home.route, inclusive = false) }) }
@@ -64,7 +67,7 @@ fun AppNavGraph() {
         composable(Screen.Scan.route) { ScanScreen(onBack = { nav.popBackStack() }, onShowPlace = { showPlace(it) }) }
         composable(Screen.Contacts.route) { ContactsScreen(onBack = { nav.popBackStack() }) }
         composable("${Screen.Ask.route}?q={q}", arguments = listOf(navArgument("q") { type = NavType.StringType; defaultValue = "" })) { entry ->
-            AskBeaconScreen(firstQuestion = entry.arguments?.getString("q").orEmpty(), onBack = { nav.popBackStack() }, onShowPlace = { showPlace(it) })
+            AskBeaconScreen(firstQuestion = entry.arguments?.getString("q").orEmpty(), onBack = { nav.popBackStack() }, onShowPlace = { showPlace(it) }, onShowCity = { showCity(it) })
         }
     }
 }

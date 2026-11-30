@@ -19,6 +19,7 @@ struct HomeScreen: View {
     @State private var checkIn: ComposeRequest?
     @State private var zoneBuzz = 0      // haptic triggers
     @State private var okTaps = 0
+    @State private var looking = CityLookState.shared   // another city she asked Ask Beacon to show (CityLookMap.swift)
 
     var body: some View {
         let pack = packs.pack
@@ -31,7 +32,11 @@ struct HomeScreen: View {
         // stays inside the safe area. The map is told how much of it is covered, so "you" stay in view.
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                HomeMap(pack: pack, you: here, topCovered: geo.safeAreaInsets.top, bottomCovered: sheetHeight + geo.safeAreaInsets.bottom).ignoresSafeArea()
+                if let look = looking.look {
+                    CityLookMap(look: look, topCovered: geo.safeAreaInsets.top + 80, bottomCovered: sheetHeight + geo.safeAreaInsets.bottom).ignoresSafeArea()
+                } else {
+                    HomeMap(pack: pack, you: here, topCovered: geo.safeAreaInsets.top, bottomCovered: sheetHeight + geo.safeAreaInsets.bottom).ignoresSafeArea()
+                }
 
                 VStack {
                     if let redZone, let here {
@@ -39,6 +44,9 @@ struct HomeScreen: View {
                             popup = ([redZone.reasons.map { "• \($0)" }.joined(separator: "\n")] + (place.map { ["Go to: \($0.reason)"] } ?? [])).joined(separator: "\n\n")
                         }
                         .padding(16)
+                    }
+                    if let look = looking.look {
+                        CityLookCard(look: look) { looking.look = nil }.padding(.horizontal, 16).padding(.top, redZone == nil ? 16 : 0)
                     }
                     Spacer()
                 }

@@ -6,6 +6,7 @@ private struct ChatLine: Identifiable, Equatable {
     var fromYou: Bool
     var text: String
     var ranOnDevice: Bool? = nil
+    var look: CityLook? = nil     // another city's areas to avoid, looked up (not an AI answer): offers its map
 }
 
 // Chat with Beacon (Figma "08 Ask Beacon"): the cop at the top, your question in a blue bubble,
@@ -21,6 +22,7 @@ struct AskBeaconScreen: View {
     @State private var lines: [ChatLine] = []
     @State private var typed = ""
     @State private var thinking = false
+    @State private var lookingUp: String?  // "Looking up areas to avoid in Lisbon…", while that runs
     @State private var asked = 0          // haptic trigger: a question was sent
     @FocusState private var typing: Bool
 
@@ -37,11 +39,13 @@ struct AskBeaconScreen: View {
                         ForEach(lines) { line in
                             Group {
                                 if line.fromYou { QuestionBubble(text: line.text) }
+                                else if let look = line.look { CityLookAnswer(text: line.text, look: look) { CityLookState.shared.look = look; dismiss() } }
                                 else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, city: packs.pack.city) }
                             }
                             .id(line.id)
                         }
-                        if thinking { ThinkingCard().id("thinking") }
+                        if let lookingUp { CityLookWaiting(text: lookingUp).id("thinking") }
+                        else if thinking { ThinkingCard().id("thinking") }
                         if lines.isEmpty && !thinking {
                             QuickPickChips(options: ["Is this area OK now?", "Where can I get help?", "I think I'm being followed"]) { ask($0) }.padding(.top, 8)
                         }
@@ -52,6 +56,7 @@ struct AskBeaconScreen: View {
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: lines) { withAnimation { proxy.scrollTo(lines.last?.id, anchor: .bottom) } }
+                .onChange(of: lookingUp) { if lookingUp != nil { withAnimation { proxy.scrollTo("thinking", anchor: .bottom) } } }
                 // The keyboard pushes the box up (the screen keeps out of its way); keep the newest answer in sight.
                 .onChange(of: typing) { if typing, let last = lines.last?.id { withAnimation { proxy.scrollTo(last, anchor: .bottom) } } }
             }
@@ -80,6 +85,15 @@ struct AskBeaconScreen: View {
         thinking = true
         let pack = packs.pack, here = location.lastFix?.point
         Task {
+            // "Show me the dangerous areas in Lisbon" (before booking a hotel there): look that city up and offer its map.
+            // nil when it isn't that kind of question or the lookup can't run; then Beacon answers as usual.
+            let look = await CityLookup.look(question: q, currentCity: pack.city) { lookingUp = AreaLookup.waiting($0) }
+            lookingUp = nil
+            if let look {
+                thinking = false
+                lines.append(ChatLine(fromYou: false, text: AreaLookup.answer(look), look: look))
+                return
+            }
             let answer = await AskBeacon.answer(question: q, earlier: earlier, pack: pack, here: here)
             thinking = false
             lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice))

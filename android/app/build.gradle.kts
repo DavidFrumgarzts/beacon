@@ -71,6 +71,8 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-auth")
+    // --- Cloud Functions: another city's areas to avoid, researched on the server (features/cityareas) ---
+    implementation("com.google.firebase:firebase-functions")
 
     // --- Saving the safety pack offline as JSON ---
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

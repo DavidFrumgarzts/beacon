@@ -14,3 +14,4 @@ Pure logic: no UIKit, no Firebase, no AI. Each file is a port of the Android fil
 - `FamilyAnswers.swift`: "How is she?" wording, who gets an answer, the trail and saved updates (`web/js/checkin.js`), and when family is alerted by itself (`web/js/alerts.js`).
 - `Seal.swift`: the locks family pages open (`web/js/seal.js`, with CryptoKit): ECDH P-256 + AES-GCM 256 for answers, the link key for saved updates. Same JSON and base64 as the web.
 - `CityScams.swift`: scams in a city: the model prompt, reading its answer, once-a-day timing, merging, and the wording (port of `web/js/cityscams.js`).
+- `AreaLookup.swift`: another city's areas to avoid at night (Ask Beacon, before booking a hotel there): which city a question names, reading the map search's and the `researchAreas` function's answers, small shapes made big enough to see, the 20 km rule, and the wording (port of `cityAsked` in `web/js/arearesearch.js` and `seen` in `web/js/areas.js`).
