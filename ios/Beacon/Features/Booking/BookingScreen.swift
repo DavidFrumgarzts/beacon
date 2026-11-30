@@ -75,7 +75,6 @@ struct BookingScreen: View {
             }
             .frame(height: 150)
             .pictureBox(BeaconRadius.card)
-            Text("Read on this iPhone. Your booking is never sent to a cloud AI.").style(.small).fixedSize(horizontal: false, vertical: true)
             if let note { Text(note).style(.label, color: BeaconColors.text).fixedSize(horizontal: false, vertical: true) }
         }
     }

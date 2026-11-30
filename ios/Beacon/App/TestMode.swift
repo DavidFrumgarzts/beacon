@@ -42,3 +42,15 @@ enum TestMode {
         "Test mode: would call \(number). Nothing was dialed."
     }
 }
+
+// Debug builds only: launch with `-showAi YES` to put "AI in Beacon" in the More drawer. It shows which model
+// answered each time. Off by default, and never in a release build, so travelers don't see it.
+enum AiDebug {
+    static let isOn: Bool = {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "showAi")
+        #else
+        return false
+        #endif
+    }()
+}

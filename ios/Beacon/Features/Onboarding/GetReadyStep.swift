@@ -9,7 +9,6 @@ struct GetReadyStep: View {
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var city: CityService
-    @State private var ai = AiModels.onDevice
 
     private enum Mark { case done, working, none }
 
@@ -33,7 +32,7 @@ struct GetReadyStep: View {
                 Text(off ? ReadyPage.locationOff : "Finding where you are…").style(IntroLook.line).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             }
             VStack(alignment: .leading, spacing: 10) {
-                let rows = (help.inPackCity ? packRows(help.pack) : localRows(help)) + [aiRow]
+                let rows = help.inPackCity ? packRows(help.pack) : localRows(help)
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         if index > 0 { Rectangle().fill(BeaconColors.text).frame(height: PictureLook.outline) }
@@ -45,7 +44,7 @@ struct GetReadyStep: View {
             }
             .padding(.top, 20)
         }
-        .onAppear { ai = AiModels.onDevice; location.start(for: "setup"); findCity() }
+        .onAppear { location.start(for: "setup"); findCity() }
         .onDisappear { location.stop(for: "setup") }
         .onChange(of: location.lastFix) { findCity() }
     }
@@ -94,10 +93,6 @@ struct GetReadyStep: View {
                 detail: help.numbers.known ? "Police \(help.numbers.police), ambulance \(help.numbers.ambulance)" : "112 works from most mobile phones; this country's own numbers aren't saved.",
                 mark: help.numbers.known ? .done : .none),
         ]
-    }
-
-    private var aiRow: Row {
-        Row(icon: "cpu", title: "AI for your iPhone", detail: ai.line, mark: ai == .ready ? .done : ai == .downloading ? .working : .none)
     }
 
     // The same lookup Home does, so the city, its numbers and its places fill in here.

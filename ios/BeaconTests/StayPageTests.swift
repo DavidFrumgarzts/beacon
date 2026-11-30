@@ -30,7 +30,7 @@ final class StayPageTests: XCTestCase {
             XCTAssertNil(word.range(of: "mail|google|sign in", options: [.regularExpression, .caseInsensitive]), word)
             XCTAssertNotEqual(word, word.uppercased(), "no all-caps labels")
         }
-        XCTAssertEqual(StayPage.pasteNote, "Paste the confirmation email. Beacon reads it on this iPhone.")
+        XCTAssertEqual(StayPage.pasteNote, "Paste the confirmation email.")
     }
 
     func testItLooksLikeTheIntrosFirstScreenAndIsNeverRed() {

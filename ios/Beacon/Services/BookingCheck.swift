@@ -26,7 +26,7 @@ enum BookingError: Error, Equatable {
 
     var text: String {
         switch self {
-        case .noAi: "Beacon couldn't read that booking on this iPhone. Check the hotel name and address are in the text."
+        case .noAi: "Beacon couldn't read that booking. Check the hotel name and address are in the text."
         case .unreadable: "Beacon couldn't find a hotel and town in that text."
         case .notFound: "Beacon couldn't find that hotel on the map."
         }

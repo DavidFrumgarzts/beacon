@@ -1,8 +1,7 @@
 import SwiftUI
 
-// The small tag on every AI answer that says where it was written: on this iPhone (Apple's model),
-// in the cloud (Gemini), or by no AI at all (a plain saved answer). Judges and users can see hybrid
-// inference working without reading code.
+// The tag on each line of "AI in Beacon" (debug builds with `-showAi YES`, see AiDebug) that says what wrote
+// it: Apple's model on this iPhone, Gemini in the cloud, or no AI. Travelers don't see it anywhere.
 struct InferenceBadge: View {
     var ranOnDevice: Bool?   // nil = no AI wrote this
     var noAiLabel = "No AI: saved answer"

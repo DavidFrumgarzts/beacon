@@ -5,9 +5,7 @@ private struct ChatLine: Identifiable, Equatable {
     let id = UUID()
     var fromYou: Bool
     var text: String
-    var ranOnDevice: Bool? = nil
     var look: CityLook? = nil     // another city's areas to avoid, looked up (not an AI answer): offers its map
-    var packCity = ""             // the pack the answer came from; "" when she wasn't in its city
     var plain = false             // about a route to a place she typed: not an AI answer and not from the pack
 }
 
@@ -43,7 +41,7 @@ struct AskBeaconScreen: View {
                                 if line.fromYou { QuestionBubble(text: line.text) }
                                 else if let look = line.look { CityLookAnswer(text: line.text, look: look) { CityLookState.shared.look = look; dismiss() } }
                                 else if line.plain { WhiteCard(padding: 16) { Text(line.text).style(.body).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } }
-                                else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, packCity: line.packCity) }
+                                else { AnswerCard(text: line.text) }
                             }
                             .id(line.id)
                         }
@@ -120,7 +118,7 @@ struct AskBeaconScreen: View {
             // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
             if !might, Destination.gaveUp(answer.text), await goTo(bare, quiet: true, from: here) { return }
             thinking = false
-            lines.append(ChatLine(fromYou: false, text: answer.text, ranOnDevice: answer.ranOnDevice, packCity: help.inPackCity ? help.pack.city : ""))
+            lines.append(ChatLine(fromYou: false, text: answer.text))
         }
     }
 }
@@ -167,12 +165,9 @@ private struct QuestionBubble: View {
 }
 
 // Beacon's answer (Figma "08"): a full-width white card. When the answer is a list of numbered steps,
-// the line before them is the heading and each step gets a number on a light blue circle. Underneath:
-// where it was written (On device / Cloud / No AI) and that it came from the saved pack.
+// the line before them is the heading and each step gets a number on a light blue circle.
 private struct AnswerCard: View {
     var text: String
-    var ranOnDevice: Bool?
-    var packCity: String
 
     var body: some View {
         let parts = AnswerParts(text)
@@ -187,11 +182,6 @@ private struct AnswerCard: View {
                 if let after = parts.after {
                     Text(after).style(.body).fixedSize(horizontal: false, vertical: true)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    InferenceBadge(ranOnDevice: ranOnDevice)
-                    if !packCity.isEmpty { Text("From your \(packCity) pack, saved on this phone.").style(.small) }
-                }
-                .padding(.top, 2)
             }
         }
         .textSelection(.enabled)

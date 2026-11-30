@@ -144,7 +144,7 @@ struct HomeScreen: View {
             }
         case .more:
             HomeDrawerCard(title: "More", maxHeight: maxHeight, onClose: { drawer = nil }) {
-                MoreDrawer(items: HomeMenu.more(savedHotel: BookingStore.saved?.booking.hotel, hasContacts: !store.contacts.isEmpty, planning: city.planning),
+                MoreDrawer(items: HomeMenu.more(savedHotel: BookingStore.saved?.booking.hotel, hasContacts: !store.contacts.isEmpty, planning: city.planning, showAi: AiDebug.isOn),
                            busy: city.planning != nil, hotelNote: BookingStore.saved == nil ? nil : hotel.detail, onPick: pick)
             }
         case nil:

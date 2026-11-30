@@ -130,21 +130,9 @@ enum AiModels {
     }
 }
 
-// Why (or why not) answers can be written on this iPhone, in words for the "get ready" step.
+// Whether Apple's model can answer on this iPhone. Used to choose how to answer, and by the debug screen.
 enum OnDeviceStatus: Equatable, Sendable {
     case ready, turnedOff, downloading, notSupported, simulator
-
-    var line: String {
-        switch self {
-        case .ready: "Runs offline on this iPhone, with Apple Intelligence"
-        case .turnedOff: "Apple Intelligence is off. Turn it on in Settings for answers with no signal"
-        case .downloading: "Apple Intelligence is still downloading. It will be used when it is ready"
-        case .notSupported: "This iPhone has no Apple Intelligence. Cloud AI when online, saved answers when not"
-        case .simulator: "Simulator: answers come from this Mac's Apple model when it can, or cloud AI"
-        }
-    }
-
-    var done: Bool { self != .downloading }
 }
 
 // Raised when an AI call needs Firebase and the app runs without it. Callers use their saved answers.

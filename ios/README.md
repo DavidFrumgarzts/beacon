@@ -18,9 +18,9 @@ Hybrid inference, through the Firebase Apple SDK (Swift Package Manager only):
 | Areas to avoid in any city | The `researchAreas` Cloud Function (server AI, quoted sources), saved per city for 14 days; police-data red zones are plain arithmetic, no AI | `Beacon/Services/City/` |
 | Zones, place picker, messages, state machine | No AI: plain logic, offline | `Beacon/Logic/` |
 
-Each feature has a fixed mode (`Beacon/AI/AiFeatures.swift`, the same map as the web app): on the iPhone first, on the iPhone only, or cloud only. The "AI in Beacon" screen (More > AI in Beacon) lists them with the reason, says whether Apple Intelligence can run on this iPhone, and shows the last 20 answers and where each ran (no question or answer text is kept).
+Each feature has a fixed mode (`Beacon/AI/AiFeatures.swift`, the same map as the web app): on the iPhone first, on the iPhone only, or cloud only. The "AI in Beacon" screen is for debugging. It's only in debug builds launched with `-showAi YES` (then More > AI in Beacon). It lists them with the reason, says whether Apple Intelligence can run on this iPhone, and shows the last 20 answers and where each ran (no question or answer text is kept).
 
-Ask Beacon's AI and saved-rule answers show where they came from: "On device", "Cloud" or "No AI: saved answer". The SOS message, photo checks and Safe Walk note have similar badges. All models are created in `Beacon/AI/AiModels.swift`.
+The main screens don't say where an answer came from. `AiLog` records it for the debug screen. All models are created in `Beacon/AI/AiModels.swift`.
 
 ## Build, test, run (Xcode 27.2, an iPhone 17 simulator)
 
@@ -98,8 +98,8 @@ This section describes the first version. The app now also has family check-ins,
 
 - Setup: the two-part story on the drawn Lapa map, welcome, contacts (her name, how to refer to her, the iOS contact picker, typed numbers), location permission, "get ready" with the bundled Rio pack and an honest line about Apple Intelligence on this device.
 - Home: Apple Maps with the pack's zones and places drawn on it, the red-zone alert and buzz, the nearest open place to get help, I'm OK, Police, Hold for SOS (1.5 second hold with a visible fill; VoiceOver double tap).
-- Ask Beacon: chat answered from the pack, with the inference badge.
-- SOS: describe (type, dictate with the keyboard, five quick picks), editable text with its badge, Send. Send opens Messages with every contact and the text filled in, and at the same moment writes the trip, share, incident and first update to Firestore with the family link in the text. While the SOS is on, location updates go to Firestore under the same rules as Android (200 m or 5 minutes, at most one every 2 minutes, one catch-up update after a gap with no connection). The active screen says honestly what happened on each path.
+- Ask Beacon: chat answered from the pack.
+- SOS: describe (type, dictate with the keyboard, five quick picks), editable text, Send. Send opens Messages with every contact and the text filled in, and at the same moment writes the trip, share, incident and first update to Firestore with the family link in the text. While the SOS is on, location updates go to Firestore under the same rules as Android (200 m or 5 minutes, at most one every 2 minutes, one catch-up update after a gap with no connection). The active screen says honestly what happened on each path.
 - The same pure logic as Android, checked by the nine shared vector files in `shared/test-vectors/`.
 
 ## What is not built yet, and limits to know about
@@ -117,4 +117,4 @@ This section describes the first version. The app now also has family check-ins,
 
 Checked on an iPhone 17 simulator: the whole setup, Home with the Lapa zones and places, Ask Beacon (answered by the saved rules, because the cloud call is refused until the App Check debug token is registered), Hold for SOS, the compose screen, Send in test mode, the active screen, a location update two minutes later on the recorded walk, and ending the SOS. The real Firestore project accepted the trip, the share, the incident and the updates, in that order, and a read-back from the server showed `updates [alert, update, ended]` and `phase Resolved`.
 
-Still needs a real iPhone (simulator results for Apple's model vary; see above): on-device AI and the "On device" badge, the Messages sheet and pressing send, the phone dialer, the hold gesture's haptic, VoiceOver, App Attest, and what the map shows with no connection at all.
+Still needs a real iPhone (simulator results for Apple's model vary; see above): on-device AI, the Messages sheet and pressing send, the phone dialer, the hold gesture's haptic, VoiceOver, App Attest, and what the map shows with no connection at all.

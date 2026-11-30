@@ -9,8 +9,9 @@ import { meters, inside } from "./walkroute.js";
 
 export const TEAM_AREAS = [
   {
-    id: "rio-lapa-invalidos", city: "Rio de Janeiro", name: "Rua dos Inválidos and the quiet side streets of Lapa",
-    ring: [[-22.90838, -43.18348], [-22.90838, -43.18149], [-22.91125, -43.18149], [-22.91125, -43.18348]],
+    id: "rio-lapa-invalidos", city: "Rio de Janeiro", name: "Rua dos Inválidos",
+    // Traced from OpenStreetMap: the same outline as iPhone's RioStreets.swift.
+    ring: [[-22.90833, -43.18581], [-22.90941, -43.18545], [-22.91009, -43.18521], [-22.91078, -43.18497], [-22.91120, -43.18484], [-22.91130, -43.18522], [-22.91088, -43.18535], [-22.91021, -43.18559], [-22.90951, -43.18583], [-22.90843, -43.18619]],
     fromHour: 23, toHour: 5, why: "Robberies of tourists reported in Lapa; the side streets empty out after the bars close.",
     source: "https://safetravel.govt.nz/print/brazil", reviewed: false,
   },

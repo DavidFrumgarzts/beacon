@@ -3,6 +3,7 @@ Pure logic: no UIKit, no Firebase, no AI. Each file is a port of the Android fil
 `ios/BeaconTests` runs the shared cases in `shared/test-vectors/` against it, so iOS, Android and web give the same answers.
 - `GeoPoint.swift`: lat/lng, distance, the short coordinate text, the map link (always with a dot, whatever the phone's language).
 - `SafetyPack.swift`: the saved city pack (numbers, phrases, places, zones). Unknown fields are ignored, missing ones get defaults.
+- `RioStreets.swift`: the Rio demo zones and places to get help, moved to where they really are, for the iPhone's real map. Android and `/rio` keep the shapes that match their drawn map.
 - `ZoneChecker.swift`: inside a zone? risky at this hour? red zone ahead? `ApproachDetector.swift`: when to buzz.
 - `SafePlacePicker.swift`: the nearest open place to get help, with the reason. `NearbyFeed.swift`: "11pm", "250 m".
 - `Situation.swift` (what kind of trouble, by key words), `ActionChecklist.swift` (the reviewed steps), `PhrasePicker.swift` (which saved phrase to show a stranger).

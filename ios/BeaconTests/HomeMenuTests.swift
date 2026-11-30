@@ -13,13 +13,14 @@ final class HomeMenuTests: XCTestCase {
 
     func testMoreListsEverythingElseHomeCanOpen() {
         let items = HomeMenu.more(savedHotel: nil, hasContacts: true)
-        XCTAssertEqual(items.map(\.row), [.safeWalk, .hotel, .scams, .ai, .contacts])
-        XCTAssertEqual(items.map(\.label), ["Safe walk", "Check your hotel", "Scams here", "AI in Beacon", "Who gets your SOS"])
+        XCTAssertEqual(items.map(\.row), [.safeWalk, .hotel, .scams, .contacts])
+        XCTAssertEqual(items.map(\.label), ["Safe walk", "Check your hotel", "Scams here", "Who gets your SOS"])
+        XCTAssertEqual(HomeMenu.more(savedHotel: nil, hasContacts: true, showAi: true).map(\.row), [.safeWalk, .hotel, .scams, .ai, .contacts])
     }
 
     func testMoreShowsTheSavedHotelAndTheWalkBeingWorkedOut() {
         let items = HomeMenu.more(savedHotel: "Hotel Lapa", hasContacts: false, planning: "Finding the streets…")
-        XCTAssertEqual(items.map(\.label), ["Finding the streets…", "Hotel Lapa", "Scams here", "AI in Beacon", "Add who gets your SOS"])
+        XCTAssertEqual(items.map(\.label), ["Finding the streets…", "Hotel Lapa", "Scams here", "Add who gets your SOS"])
         XCTAssertEqual(HomeMenu.more(savedHotel: "", hasContacts: true)[1].label, "Check your hotel")
     }
 
