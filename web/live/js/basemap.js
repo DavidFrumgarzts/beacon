@@ -7,8 +7,8 @@
 // Tiles are viewed normally, never saved here or in sw.js.
 const GL = "https://unpkg.com/maplibre-gl@5.24.1/dist"; // same version as the family view (js/familymap.js)
 const BRIDGE = "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js";
-const STYLE = new URL("../map-style.json", import.meta.url).href;
-const OFM_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+export const STYLE = new URL("../map-style.json", import.meta.url).href;
+export const OFM_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 // CARTO now needs an API key, so the fallback is OpenStreetMap's own tiles (light use, credit shown).
 const CARTO = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const CARTO_CREDIT = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';

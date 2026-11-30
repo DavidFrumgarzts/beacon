@@ -1,19 +1,27 @@
 // Trips saved for no signal. While she's online, "Tonight I'm going to X" saves the streets around her
 // hotel and X, the areas to avoid, and both routes. With no signal, the way back is worked out from the saved
 // streets only (no network). Streets and places: © OpenStreetMap contributors (ODbL).
-import { buildGraph, markDanger, route, pack, unpack, directionTo } from "../../js/walkroute.js";
+import { buildGraph, markDanger, onMainStreets, route, pack, unpack, directionTo } from "../../js/walkroute.js";
 import { boxFor } from "../../js/trip.js";
 import { areasFor, TEAM_AREAS } from "../../js/areas.js";
 import { researchedAreas } from "./areasearch.js";
 import { overpass } from "./places.js";
 import { loadZones, zonesAround } from "./unsafezones.js";
 import { ringsOf, crosses } from "../../js/unsafe.js";
+import { withEnds } from "../../js/routecard.js";
+import { exactStay } from "../../js/stay.js";
+import { savedBooking } from "./bookingflow.js";
+import { keepStreets, savedWalk } from "./streetstore.js";
 
 const TRIP = "beacon.trip", GRAPH = "beacon.trip.graph", MINE = "beacon.myAreas";
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); return true; } catch { return false; } };
 
-export const savedTrip = () => read(TRIP);
+// A trip whose home is an address she has since changed is not used: its way back would lead to the old one.
+export const savedTrip = () => {
+  const trip = read(TRIP), stay = trip?.homeIsHotel ? exactStay(savedBooking()) : null;
+  return stay && directionTo(stay.at, trip.home).metres > 60 ? null : trip;
+};
 export const myAreas = () => read(MINE) || [];
 const ringsNow = (city) => areasFor(city, new Date().getHours(), myAreas(), TEAM_AREAS, researchedAreas(city));
 // Routes are walked later than they're planned, so they avoid every area of the night, whatever its hours,
@@ -33,10 +41,10 @@ export async function findPlace(name, near, city = "", nearOnly = false) {
   } catch { return null; }
 }
 
-async function streets(box) {
+async function streets(box, timeoutMs = 70000) {
   // Streets, plus parks and big lawns for the "quiet after dark" note (walkroute.js quietBits).
   const b = box.join(","), q = `[out:json][timeout:60];(way["highway"](${b});way["leisure"="park"](${b});way["landuse"="grass"](${b}););out geom tags;`;
-  return (await overpass(q, 70000))?.elements ?? null;
+  return (await overpass(q, timeoutMs))?.elements ?? null;
 }
 
 // Saves a trip: home = her hotel if known, else where she is now. onStep(text) reports progress in plain words.
@@ -71,36 +79,38 @@ async function quickRoute(from, to) {
       steps: (r.legs?.[0]?.steps || []).filter((x) => x.name && x.distance > 15).map((x) => ({ name: x.name, m: Math.round(x.distance) })), quiet: { unlit: 0, underpass: 0, park: 0 } };
   } catch { return null; }
 }
+// Saves the streets around her and where she's staying while online (streetstore.js), for routes with no connection.
+export const saveStreets = (places) => keepStreets(places, streets);
+
+// The order: the ready-made route if it is clear of every red area, then the streets saved on this device (no
+// connection needed, and faster), then the map servers. "Offline" is only a hint: with no saved streets the network is
+// tried anyway. {error: "unsaved"} = no connection and the streets aren't saved.
 export async function routeTo({ from, place, city, countryCode = "" }) {
-  const [quick] = await Promise.all([quickRoute(from, place.at), loadZones(from, countryCode), loadZones(place.at, countryCode)]);
-  if (quick && !ringsAllNight(city, [from, place.at]).some((z) => crosses(quick.path, z))) return { route: quick, fastest: null, to: place };
-  const [ways] = await Promise.all([streets(boxFor(from, place.at))]);
-  if (!ways) return { error: "streets" };
-  const g = buildGraph(ways, ringsAllNight(city, [from, place.at]).flatMap(ringsOf));
+  const online = navigator.onLine;
+  // On a weak signal the police data gets 4 seconds; what is saved is used meanwhile. New data is
+  // saved whenever it comes, and then the map and the route's warnings are worked out again.
+  const load = (at) => loadZones(at, countryCode).then((fresh) => { if (fresh) dispatchEvent(new Event("beacon-areas")); });
+  const zones = Promise.race([Promise.all([load(from), load(place.at)]), new Promise((r) => setTimeout(r, 4000))]);
+  const [first] = await Promise.all([online ? quickRoute(from, place.at) : null, online ? zones : null]);
+  // Both real ends count too: the last steps to the door can be in a red area even when the streets aren't.
+  const whole = (r) => r && { ...r, path: withEnds(from, r.path, place.at) };
+  const clear = (quick) => quick && !ringsAllNight(city, [from, place.at]).some((z) => crosses(whole(quick).path, z));
+  if (clear(first)) return { route: whole(first), fastest: null, to: place };
+  const avoid = ringsAllNight(city, [from, place.at]).flatMap(ringsOf);
+  const saved = await savedWalk(from, place.at, avoid);
+  if (saved) return { route: whole(saved.safe), fastest: whole(saved.fastest), to: place };
+  const late = online ? null : await quickRoute(from, place.at);
+  if (clear(late)) return { route: whole(late), fastest: null, to: place };
+  const ways = await streets(boxFor(from, place.at), online ? 70000 : 15000);
+  if (!ways) return { error: navigator.onLine ? "streets" : "unsaved" };
+  const g = buildGraph(ways, avoid);
   // An address often sits on a bit of path joined to nothing (inside a building, a courtyard): both ends snap to the
   // main street network, so there is always a way between them.
   const snap = onMainStreets(g), a = snap(from), b = snap(place.at);
   const safe = a && b && route(g, a, b, "safe");
   if (!safe || safe.path.length < 2) return { error: "route" };
-  return { route: safe, fastest: route(g, a, b, "fastest"), to: place };
+  return { route: whole(safe), fastest: whole(route(g, a, b, "fastest")), to: place };
 }
-// Returns p => the nearest point to p on the biggest connected set of streets in g (or null if g is empty).
-function onMainStreets(g) {
-  const comp = new Int32Array(g.nodes.length).fill(-1);
-  let main = -1, mainSize = 0;
-  for (let i = 0; i < g.nodes.length; i++) {
-    if (comp[i] >= 0 || !g.adj[i].length) continue;
-    let size = 0; const stack = [i]; comp[i] = i;
-    while (stack.length) { const v = stack.pop(); size++; for (const e of g.adj[v]) if (comp[e[0]] < 0) { comp[e[0]] = i; stack.push(e[0]); } }
-    if (size > mainSize) { mainSize = size; main = i; }
-  }
-  return (p) => {
-    let best = null, bd = Infinity;
-    for (let i = 0; i < g.nodes.length; i++) { if (comp[i] !== main) continue; const d = Math.hypot(g.nodes[i][0] - p[0], (g.nodes[i][1] - p[1]) * Math.cos((p[0] * Math.PI) / 180)); if (d < bd) { bd = d; best = g.nodes[i]; } }
-    return best;
-  };
-}
-
 // The way back from `at`, using only what's saved: {route, fastest}, {arrived} within 60 m,
 // {direction, partial:true} off the saved streets, or null when no trip is saved.
 export function wayBack(at) {
@@ -110,7 +120,8 @@ export function wayBack(at) {
   const safe = g && route(g, at, trip.home, "safe");
   // Off the saved streets (more than ~150 m from any of them): direction and distance only.
   if (!safe || safe.path.length < 2 || nearestStreetM(g, at) > 150) return { direction: directionTo(at, trip.home), partial: true, trip };
-  return { route: safe, fastest: route(g, at, trip.home, "fastest"), trip };
+  const whole = (r) => r && { ...r, path: withEnds(at, r.path, trip.home) };
+  return { route: whole(safe), fastest: whole(route(g, at, trip.home, "fastest")), trip };
 }
 function nearestStreetM(g, at) {
   let best = Infinity;

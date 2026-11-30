@@ -117,7 +117,7 @@ The two functions call Gemini from the server, not through Firebase AI Logic.
 ### Saved facts and code do the rest
 
 - **The city:** Beacon saves emergency numbers when known and places to get help. All three apps can save areas to avoid. If she saves a real booking or address on iPhone, Beacon can also research that city's areas before she gets there. In a new city, it needs a connection once to recognize where she is before it can use those areas offline. If iPhone or web doesn't know the local number, it shows 112.
-- **Walking routes:** most new routes start with a ready-made one. If it crosses an area to avoid, Beacon uses its own router to avoid it when possible. On iPhone, Beacon saves the streets around her and where she's staying while she's online (up to about 2 km each way), so new walks between saved streets work with no connection. The web app can save streets for an offline way back. Other new routes need a connection.
+- **Walking routes:** most new routes start with a ready-made one. If it crosses an area to avoid, Beacon uses its own router to avoid it when possible. All three apps save the streets around her and where she's staying while she's online (up to about 2 km each way), so new walks between saved streets work with no connection. The web app can save streets for an offline way back. Other new routes need a connection.
 - **Message status:** Beacon says an alert was sent only when at least one phone was sent it. It can't tell if anyone saw it.
 
 **Know the limits:**
@@ -151,7 +151,7 @@ The two functions call Gemini from the server, not through Firebase AI Logic.
 | On iPhone, the SDK can't give photos to Apple's model | A clear cloud-only photo check, with saved rules for offline use |
 | The iPhone SDK has no `InferenceMode` | The SDK's hybrid, on-device and cloud models give us the same three choices, with one set for each job |
 | Search and hybrid AI needed different setups | Hybrid AI's cloud side has its own Firebase project. Google Search runs in Cloud Functions, or through Agent Platform for Android's city packs |
-| On-device AI only runs while the app is open on screen | Code, not AI, decides when to send safety alerts, so they don't need a model. iPhone alerts are built to use background location, but we haven't tested this on a real iPhone. On the website, automatic alerts need the page open |
+| On-device AI only runs while the app is open on screen | Code, not AI, decides when to send safety alerts, so they don't need a model. iPhone alerts are built to use background location, but we haven't tested this on a real iPhone. On the website, automatic alerts need the page open; on Android, Beacon must be open on screen |
 | Gmail is online, but bookings are private | The browser gets the email, and only on-device AI can read real bookings |
 
 ## For judges: see hybrid AI in action
@@ -358,10 +358,10 @@ Until you register a token, cloud AI requests are refused. If the on-device mode
 ## Status (Nov 30, 2026)
 
 - **iPhone (our lead app):** Ask Beacon, SOS, family links and check-ins, areas to avoid, Safe Walk, the hotel check, city scams, the photo scam check and AI in Beacon. It also has Live Activities with the Dynamic Island, widgets, a Control Center control and app shortcuts. Not every part has been tested on a real iPhone or with live Firebase.
-- **Web:** the full traveler app, the family page, `/rio` and `/demo`. The main app no longer links to the photo scam check, but `/rio` still has it.
-- **Android:** setup, city packs, maps and walking routes, red-area warnings, Ask Beacon, SOS push alerts, location updates, the family link and scans. Tested on an emulator, not a real phone.
+- **Web:** the full traveler app with an in-app walking map (no turn-by-turn directions), the family page, `/rio` and `/demo`. The main app no longer links to the photo scam check, but `/rio` still has it.
+- **Android:** setup, city packs, maps and walking routes, red-area warnings, Ask Beacon, push alerts for SOS, marked areas, stops and late routes, an in-app walking map (no turn-by-turn directions), location updates, the family link and scans. Tested on an emulator, not a real phone.
 - **Not built yet:** Android's "How is she?" and booking reader, and listening or automatic safety checks.
-- **Needs a real phone to test:** on-device AI on iPhone and Android, background location and offline walking routes on iPhone, and push alerts from both.
+- **Needs a real phone to test:** on-device AI on iPhone and Android, background location on iPhone, offline walking routes on both, and push alerts from both.
 
 The [original plan](docs/specs/2026-11-25-beacon-full-app-plan.md) explains the early decisions, but its status is out of date.
 

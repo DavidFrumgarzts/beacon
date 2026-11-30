@@ -1,7 +1,7 @@
 # lapamap
 
 The illustrated map of Lapa, Rio: a light grey city map with white streets and small place badges (Figma component "Map/Lapa illustrated").
-Home shows it when you are inside Lapa; everywhere else Home uses the real street map in `safetymap/`.
+Not shown now: like the iPhone, Home always uses the real street map in `safetymap/`. Only `Heading.kt` is in use.
 
 - `LapaMapProjection.kt`: PURE LOGIC. Turns a GPS point into a spot on the drawing, and says if a point is inside the drawn area. Tested in `LapaMapProjectionTest`.
 - `Heading.kt`: PURE LOGIC. Which way you are walking, from two GPS points. Tested in `HeadingTest`.

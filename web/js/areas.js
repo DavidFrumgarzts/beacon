@@ -41,9 +41,9 @@ export function activeAt(area, hour) {
 export function areasFor(city, hour, mine = [], list = TEAM_AREAS, researched = []) {
   const c = String(city || "").toLowerCase();
   const team = list.filter((a) => a.reviewed && a.city.toLowerCase() === c && (hour == null || activeAt(a, hour)))
-    .map((a) => ({ name: a.name, ring: a.ring, why: a.why, source: a.source, origin: "Beacon's list" }));
+    .map((a) => ({ name: a.name, ring: a.ring, why: a.why, source: a.source, origin: "Beacon's list", fromHour: a.fromHour, toHour: a.toHour }));
   const web = researched.filter((a) => hour == null || activeAt(a, hour))
-    .map((a) => ({ name: a.name, ring: seen(a.ring), why: a.why, sources: a.sources, official: !!a.official, origin: "Reported online" }));
+    .map((a) => ({ name: a.name, ring: seen(a.ring), why: a.why, sources: a.sources, official: !!a.official, origin: "Reported online", fromHour: a.fromHour, toHour: a.toHour }));
   return [...team, ...web, ...mine.map((m) => ({ name: m.name || "Marked by you", ring: m.ring, origin: "Marked by you" }))];
 }
 

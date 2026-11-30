@@ -39,13 +39,13 @@ import app.homeward.design.components.PictureField
 import app.homeward.design.components.PrimaryButton
 import app.homeward.design.components.QuietButton
 import app.homeward.features.contacts.PersonCard
-import app.homeward.features.contacts.ShareLinkButton
+import app.homeward.features.contacts.CopyLink
 
 // Her people, one question per screen, as on the website (web/live/js/onboard.js, people()): her first name,
 // who should hear from her, their number, then the list of who is added. The family picture is on every one of
 // them and gives a small bounce each time a person is added. "Continue" is only on the list, so she can't go on
 // with nobody: an SOS that goes to nobody is worse than no app. The words and the order: PeopleAsk.kt.
-// The list also shares the family link: her people must open it and turn on alerts to get her SOS.
+// The list also has "Copy the link": her people must open it and turn on alerts to get her SOS.
 @Composable
 fun ContactsStep(onNext: () -> Unit) {
     val context = LocalContext.current
@@ -111,7 +111,7 @@ fun ContactsStep(onNext: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (q == PeopleQuestion.List) {
                     contacts.forEachIndexed { i, c -> PersonCard(c, i, onRemove = { save(contacts - c) }) }
-                    ShareLinkButton()
+                    CopyLink()
                     PrimaryButton(PeopleAsk.button(q), onClick = submit)
                     QuietButton(PeopleAsk.MORE) { q = PeopleQuestion.Who }
                 } else {

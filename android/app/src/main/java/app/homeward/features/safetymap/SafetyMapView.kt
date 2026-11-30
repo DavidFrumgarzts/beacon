@@ -3,7 +3,17 @@ package app.homeward.features.safetymap
 import android.graphics.Color as AColor
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.annotation.SuppressLint
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import app.homeward.device.GeoPoint
@@ -20,12 +30,15 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.util.GeoPoint as OsmPoint
+import kotlin.math.hypot
 
 // A real map (Google Maps-like style, see offlinemap/MapStyle.kt; works offline once saved) with the pack's zones drawn on it (green / yellow / red),
 // your position, the place she is staying (a small home pin, when she saved one), and optionally a highlighted safe place. Used full-screen and as the Home preview.
 // With `fit` (another city's areas, cityareas/; or a walk, walkroute/) the map shows those points instead of following `center`.
 // With `route` it draws the walk to a place she typed into Ask Beacon: a blue line around the red areas, the shortest
 // way as grey dashes, and a dark dot on the place.
+// With `follow` (the walking view) the map stays close in on her and turns the way she faces, until she moves it herself.
+@SuppressLint("ClickableViewAccessibility") // the touch listener only watches; the map handles the touch itself
 @Composable
 fun SafetyMapView(
     center: GeoPoint,
@@ -50,28 +63,66 @@ fun SafetyMapView(
     destinationLabel: String = "",     // shown when she taps that dot
     // A single tap on the map itself (not on a zone or a pin, which keep their own taps), with the zoom at that moment.
     onMapTap: ((GeoPoint, Double) -> Unit)? = null,
+    // The map centers on `center` once for each value of this, so it never jumps back while she pans around.
+    centerKey: Any? = null,
+    // Which way she faces (degrees from north, null = not known). A State, read only by the little effect below:
+    // the compass changes it about 10 times a second and must not redraw every pin and zone each time.
+    heading: State<Float?>? = null,
+    navigating: Boolean = false,          // the walking view is open
+    following: Boolean = false,           // and the map is on her: false once she has moved it herself
+    navZoom: Double = NAV_ZOOM,
+    onMovedByHand: () -> Unit = {},       // her finger moved the map (never called when Beacon moves it)
 ) {
+    val parts = remember { MapParts() }
+    val turnMap by rememberUpdatedState(navigating && following)
+    val moved by rememberUpdatedState(onMovedByHand)
+    // Turning only moves what is already drawn: the arrow, and the map itself in the walking view.
+    LaunchedEffect(heading) {
+        snapshotFlow { heading?.value to turnMap }.collect { (degrees, turn) -> parts.turn(degrees, turn) }
+    }
     AndroidView(modifier = modifier, factory = { ctx ->
         MapView(ctx).apply {
             setTileSource(MapStyle.tiles)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER) // clean look, pinch to zoom
+            // Her finger, not the map's own "scrolled" event, which also comes when Beacon moves the map.
+            var downX = 0f; var downY = 0f
+            val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+            setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y }
+                    MotionEvent.ACTION_POINTER_DOWN -> moved()
+                    MotionEvent.ACTION_MOVE -> if (hypot(e.x - downX, e.y - downY) > slop) moved()
+                }
+                false // the map still gets every touch
+            }
+            parts.map = this
         }
     }) { map ->
         map.setMultiTouchControls(interactive)
         map.isClickable = interactive
         map.setMapCenterOffset(0, (topCoveredPx - bottomCoveredPx) / 2)
-        if (fit == null) {
-            map.tag = null
-            map.controller.setZoom(16.5)
-            map.controller.setCenter(OsmPoint(center.lat, center.lng))
-        } else if (map.tag != Triple(fit, topCoveredPx, bottomCoveredPx)) {
-            // Once per set of points (and per size of the bars), so the map doesn't jump back while she pans around.
-            map.tag = Triple(fit, topCoveredPx, bottomCoveredPx)
-            map.controller.setZoom(12.0)
-            map.controller.setCenter(OsmPoint(center.lat, center.lng))
-            if (fit.size > 1) map.post {
-                val box = MapFit.box(fit, map.height, topCoveredPx, bottomCoveredPx)
-                map.zoomToBoundingBox(BoundingBox(box.north, box.east, box.south, box.west), false, 0, fitMaxZoom, null)
+        if (navigating) {
+            val tag = if (following) "on her $navZoom" else "moved by hand"
+            if (map.tag != tag) { map.tag = tag; if (following) map.controller.setZoom(navZoom) } // Navigate, or Recenter
+            if (following) (you ?: center).let { map.controller.setCenter(OsmPoint(it.lat, it.lng)) }
+        } else {
+            map.mapOrientation = 0f // north up again, before a route is fitted (MapFit assumes it)
+            if (fit == null) {
+                if (map.tag != listOf(centerKey)) {
+                    map.tag = listOf(centerKey)
+                    map.controller.setZoom(16.5)
+                    map.controller.setCenter(OsmPoint(center.lat, center.lng))
+                }
+            } else if (map.tag != Triple(fit, topCoveredPx, bottomCoveredPx)) {
+                // Once per set of points (and per size of the bars), so the map doesn't jump back while she pans around.
+                map.tag = Triple(fit, topCoveredPx, bottomCoveredPx)
+                map.controller.setZoom(12.0)
+                map.controller.setCenter(OsmPoint(center.lat, center.lng))
+                if (fit.size > 1) map.post {
+                    if (map.tag is String) return@post // she tapped Navigate before this ran
+                    val box = MapFit.box(fit, map.height, topCoveredPx, bottomCoveredPx)
+                    map.zoomToBoundingBox(BoundingBox(box.north, box.east, box.south, box.west), false, 0, fitMaxZoom, null)
+                }
             }
         }
         map.overlays.clear() // map credit is drawn by HomeScreen, above the bottom bar
@@ -88,11 +139,32 @@ fun SafetyMapView(
         route?.let { map.overlays.add(line(it, AColor.rgb(47, 107, 255), dashed = false)) }   // HomewardColors.Primary
         destination?.let { map.overlays.add(pin(map, it, destinationLabel).apply { icon = DestinationPin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
         stay?.let { map.overlays.add(pin(map, it, stayLabel).apply { icon = HomePin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
-        you?.let { map.overlays.add(pin(map, it, "You").apply { icon = YouPin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) }) }
+        // Flat = it turns with the map, so `rotation` is always measured from north. osmdroid counts it the other way round.
+        parts.you = you?.let { pin(map, it, "You").apply { icon = YouPin.make(map.context.resources); setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER); isFlat = true } }
+        parts.you?.let { map.overlays.add(it) }
         highlight?.let {
             if (highlightRing) map.overlays.add(ring(it.lat, it.lng))
             map.overlays.add(pin(map, GeoPoint(it.lat, it.lng), it.name))
         }
+        parts.turn(Snapshot.withoutReadObservation { heading?.value }, navigating && following)
+        map.invalidate()
+    }
+}
+
+const val NAV_ZOOM = 18.5     // the walking view is close in: the next few streets
+const val NAV_FAR_ZOOM = 16.5 // away from the line it looks from higher up, so the line stays in view
+
+// The drawn map and her arrow, kept so a compass reading only turns them.
+private class MapParts {
+    var map: MapView? = null
+    var you: Marker? = null
+
+    // Her arrow points the way she faces. With `turnMap` the map turns too, so that way is up; once she has moved
+    // the map it stays as it is.
+    fun turn(heading: Float?, turnMap: Boolean) {
+        val map = map ?: return
+        you?.rotation = -(heading ?: 0f)
+        if (turnMap) map.mapOrientation = -(heading ?: 0f)
         map.invalidate()
     }
 }

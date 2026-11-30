@@ -38,7 +38,7 @@ export function intro(app, { done, skip, allowLocation }) {
   </div>`;
   const root = app.querySelector(".intro"), track = app.querySelector("#track"), left = app.querySelector("#left"), nextBtn = app.querySelector("#next"), pages = [...app.querySelectorAll(".intro-page")];
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const page = () => Math.round(track.scrollLeft / track.clientWidth);
+  const page = () => Math.max(0, Math.min(PAGES.length - 1, Math.round(track.scrollLeft / (track.clientWidth || 1)))); // no width yet: the first screen
   const to = (i) => track.scrollTo({ left: i * track.clientWidth, behavior: still ? "auto" : "smooth" });
   let shown = -1;
   const paint = () => {

@@ -118,7 +118,7 @@ fun GetReadyStep(onDone: () -> Unit) {
 private fun ReadyRow(icon: ImageVector, tint: Color, tile: Color, title: String, detail: String, done: Boolean) {
     Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconCircle(icon, size = 36, tint = tint, background = tile)
-        Column(Modifier.weight(1f)) { Text(title, style = HomewardType.Label); Text(detail, style = HomewardType.Small, maxLines = 2) }
+        Column(Modifier.weight(1f)) { Text(title, style = HomewardType.Label); Text(detail, style = HomewardType.Small) }
         if (done) Box(Modifier.size(20.dp).background(HomewardColors.Green, CircleShape).semantics { contentDescription = "Done" }, contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
         } else {

@@ -184,7 +184,7 @@ Hybrid AI is a **timing and data-design decision**, not merely a model toggle. T
 
 ## What's next for Beacon
 
-Add an opt-in **Safe Walk arrival check**. The iPhone app, and the web app while its page is open, are already built to alert trusted contacts when a traveler enters a marked area, stops for about five minutes away from their saved address, or is late on a walking route. The new check would ask the traveler to confirm they're OK before a stop or late-route alert. The alert would say what was observed and when, rather than declare an emergency; sending it still requires a connection.
+Add an opt-in **Safe Walk arrival check**. The iPhone app, and the web and Android apps while Beacon is open on screen, are already built to alert trusted contacts when a traveler enters a marked area, stops for about five minutes away from their saved address, or is late on a walking route. The new check would ask the traveler to confirm they're OK before a stop or late-route alert. The alert would say what was observed and when, rather than declare an emergency; sending it still requires a connection.
 
 Test every on-device job and the entire SOS handoff on physical iPhones and Android devices in airplane mode; measure response time, reliability and comprehension. Ask travelers, families and safety experts to review action wording, place categories, translations, and the meaning of each alert status. Expand source coverage carefully, then bring the strongest features to each platform.
 
@@ -198,7 +198,7 @@ Test every on-device job and the entire SOS handoff on physical iPhones and Andr
 
 **Quality of the idea.** Cloud research prepares a local safety context before an incident; the device uses it under connectivity and privacy constraints; a second local model can help the family interpret an update. The split follows the actual task and the moment it occurs.
 
-**Limits.** Supported on-device hardware and a ready model are required for offline AI; saved facts and prepared phrases remain available without one. Beacon sends no text messages. Family alerts, live updates and “How is she?” need internet; “How is she?” also needs the traveler app open. On the web, automatic alerts work only while the page is open. New iPhone walking routes can work offline only where Beacon has saved the streets. Venue and area data can be stale or incomplete. Live SOS updates are not end-to-end encrypted, and anyone with the full family link can see saved updates. A device-first task may use cloud AI, so the traveler should not assume every prompt or photo remains on the device.
+**Limits.** Supported on-device hardware and a ready model are required for offline AI; saved facts and prepared phrases remain available without one. Beacon sends no text messages. Family alerts, live updates and “How is she?” need internet; “How is she?” also needs the traveler app open. On the web, automatic alerts work only while the page is open; on Android, only while Beacon is open on screen. New walking routes can work offline only where Beacon has saved the streets. Venue and area data can be stale or incomplete. Live SOS updates are not end-to-end encrypted, and anyone with the full family link can see saved updates. A device-first task may use cloud AI, so the traveler should not assume every prompt or photo remains on the device.
 
 ## Built with
 

@@ -44,12 +44,13 @@ export const shouldAlertStill = ({ at, home = null, minutes, alertedThisStop = f
 // alerts nobody. Arriving (within 100 m) or closing the route ends it.
 export const watchRoute = ({ name, to, minutes, from = null, now }) => ({ name, to, minutes, from, startedAt: now, walking: false, done: false });
 // Updates the route in place. True once: planned time plus 5 minutes has passed and she hasn't arrived.
-export function routeIsLate(route, at, now) {
+// accuracy: the reading's, in metres. A rough one (over 100 m) can't say she has arrived, or it would stop a late alert.
+export function routeIsLate(route, at, now, accuracy = null) {
   if (!route || route.done) return false;
   if (at) {
     route.from ??= at;
     if (meters(at, route.from) >= 50) route.walking = true;
-    if (meters(at, route.to) < 100) { route.done = true; return false; }
+    if (meters(at, route.to) < 100 && (accuracy ?? 0) <= 100) { route.done = true; return false; }
   }
   if (!route.walking || now < route.startedAt + (route.minutes + 5) * MIN) return false;
   return (route.done = true);

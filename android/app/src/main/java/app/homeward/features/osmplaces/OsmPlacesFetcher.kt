@@ -28,6 +28,15 @@ object OsmPlacesFetcher {
     fun <T : Any> ask(query: String, read: (InputStream) -> T?): T? =
         askOnce(query, read) ?: run { Thread.sleep(2_000); askOnce(query, read) }
 
+    // Blocking: run on Dispatchers.IO. One server after another, for big downloads nobody is waiting for (the streets
+    // saved for later): three copies at once could be more than a small phone's memory holds.
+    fun <T : Any> askInTurn(query: String, read: (InputStream) -> T?): T? {
+        val body = "data=" + URLEncoder.encode(query, "UTF-8")
+        return SERVERS.firstNotNullOfOrNull { server ->
+            runCatching { post(server, body, read) }.onFailure { Log.w(TAG, "$server failed: ${it.message}") }.getOrNull()
+        }
+    }
+
     private fun <T : Any> askOnce(query: String, read: (InputStream) -> T?): T? {
         val body = "data=" + URLEncoder.encode(query, "UTF-8")
         val pool = Executors.newFixedThreadPool(SERVERS.size)

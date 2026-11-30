@@ -9,7 +9,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Translate
@@ -33,10 +35,12 @@ import app.homeward.R
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.app.AppServices
+import app.homeward.design.components.WithDetails
 import app.homeward.design.components.pictureBox
 import app.homeward.design.components.picturePress
 import app.homeward.features.nearhelp.NearHelp
 import app.homeward.features.safeplace.SafePlacePicker
+import app.homeward.features.scancheck.SCAN_ABOUT
 
 // The card that opens just above the bottom bar: "Help near you", "More", or (with no title) the card for what
 // the map is showing. Warm paper, dark outline; scrolls if the text is set very large.
@@ -71,7 +75,7 @@ fun ColumnScope.HelpDrawer(police: String, place: SafePlacePicker.Pick?, onPlace
     }
 }
 
-// A place to get help: its picture, "name · distance" and "Police · Open 24 hours".
+// A place to get help: its picture, "name · distance" and "Police · open 24 hours".
 @Composable
 fun PlaceCard(pick: SafePlacePicker.Pick, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -90,10 +94,14 @@ fun PlaceCard(pick: SafePlacePicker.Pick, modifier: Modifier = Modifier, trailin
     }
 }
 
-// More: what Home has that isn't on the bar. The ambulance call, the embassy call and the local phrases come from
+// More: what Home has that isn't on the bar. Scan and where she is staying, as on the iPhone. The ambulance call, the embassy call and the local phrases come from
 // the saved pack (the last two only when she is in its city); the switch is her choice about "I'm OK".
+// Tapping a row opens it. Scan has a description behind the info button beside it. What the switch shares, and the
+// calls, are always in view.
 @Composable
-fun ColumnScope.MoreDrawer(ambulance: String, onAmbulance: () -> Unit, embassy: String?, onEmbassy: () -> Unit, phrases: Boolean, onPhrases: () -> Unit) {
+fun ColumnScope.MoreDrawer(onScan: () -> Unit, stay: String?, onStay: () -> Unit, ambulance: String, onAmbulance: () -> Unit, embassy: String?, onEmbassy: () -> Unit, phrases: Boolean, onPhrases: () -> Unit) {
+    WithDetails("Scan", SCAN_ABOUT) { MoreRow("Scan", Icons.Outlined.CameraAlt, HomewardColors.Primary, onScan) }
+    MoreRow(stay ?: HomeText.ADD_STAY, Icons.Outlined.Home, HomewardColors.Primary, onStay)
     MoreRow(ambulance, Icons.Outlined.Phone, HomewardColors.Red, onAmbulance)
     if (embassy != null) MoreRow(embassy, Icons.Outlined.Phone, HomewardColors.Primary, onEmbassy)
     if (phrases) MoreRow("Phrases to show someone", Icons.Outlined.Translate, HomewardColors.Primary, onPhrases)
@@ -122,7 +130,7 @@ fun ShareLocationSwitch(modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.weight(1f)) {
             Text("Add my location to \"I'm OK\"", style = HomewardType.Label)
-            Text("Only when you tap it. Otherwise Beacon shares where you are only in an SOS you start.", style = HomewardType.Small)
+            Text("Off: \"I'm OK\" says nothing about where you are.", style = HomewardType.Small)
         }
         Switch(share, null, colors = SwitchDefaults.colors(checkedTrackColor = HomewardColors.Primary, checkedBorderColor = HomewardColors.Text,
             uncheckedTrackColor = HomewardColors.Surface, uncheckedBorderColor = HomewardColors.Text, uncheckedThumbColor = HomewardColors.Text))
