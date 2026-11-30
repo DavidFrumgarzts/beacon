@@ -10,7 +10,7 @@ enum ScanPhoto {
         var ranOnDevice: Bool
     }
 
-    static func check(jpeg: Data, city: String, scams: [ScamWarning]) async -> Result? {
+    static func check(jpeg: Data, city: String, scams: [Scam]) async -> Result? {
         let feature = AiFeatures.scan
         guard let ai = try? await AiModels.askAboutImage(ScamCheck.matchPrompt(city: city, scams: scams), jpeg: jpeg, mode: feature.mode),
               let match = ScamCheck.readMatch(ai.text, scams: scams) else { return nil }

@@ -4,12 +4,11 @@ import XCTest
 
 // The scam photo check: the same rules as web/js/scams.js and web/js/cityscams.js.
 final class ScamCheckTests: XCTestCase {
-    private let rio = ScamCheck.scams(forCity: "Rio de Janeiro")
-
-    func testRioHasItsSavedScamsAndOtherCitiesHaveNone() {
-        XCTAssertEqual(rio.count, 4)
-        XCTAssertEqual(ScamCheck.scams(forCity: "Bucharest").first?.id, "zero-commission-exchange")
-        XCTAssertTrue(ScamCheck.scams(forCity: "Jaipur").isEmpty)
+    // The four scams in the bundled Rio pack (shared/fixtures/rio-lapa-pack.json), the list the app uses in Rio.
+    private struct Pack: Decodable { var scams: [Scam] }
+    private var rio: [Scam] {
+        let url = Bundle.main.url(forResource: "rio-lapa-pack", withExtension: "json")!
+        return try! JSONDecoder().decode(Pack.self, from: Data(contentsOf: url)).scams
     }
 
     func testPromptListsEveryScamByIdAndAsksForJson() {
@@ -47,7 +46,7 @@ final class ScamCheckTests: XCTestCase {
         XCTAssertEqual(ScamCheck.judge(text: "A driver approaches you inside the terminal", scams: rio).warning?.id, "unofficial-airport-taxis")
         XCTAssertEqual(ScamCheck.judge(text: "A driver approaches you inside the terminal", scams: rio).level, .careful)
         // Two shared words are enough without a whole phrase.
-        XCTAssertEqual(ScamCheck.judge(text: "guy wants to tie a bracelet, says it's free", scams: rio).warning?.id, "free-bracelet")
+        XCTAssertEqual(ScamCheck.judge(text: "guy wants to tie a bracelet, says it's free", scams: rio).warning?.id, "free-bracelet-or-gift-then-a-demand-for-money")
         // Words alone never say it's fine: nothing matches -> no known scam, with a tip.
         let none = ScamCheck.judge(text: "a bakery", kind: "Ticket", scams: rio)
         XCTAssertEqual(none.level, .unknown)
@@ -58,15 +57,9 @@ final class ScamCheckTests: XCTestCase {
         XCTAssertEqual(ScamCheck.words("The 100% commission, for YOU at 4.20"), ["100%", "commission"])
     }
 
-    func testOriginSaysWhereTheWarningComesFrom() {
-        XCTAssertEqual(ScamCheck.origin(rio[0], city: "Rio de Janeiro"), "From reports saved for Rio de Janeiro · 3 reports")
-        var memory = rio[0]; memory.fromMemory = true
-        XCTAssertEqual(ScamCheck.origin(memory, city: "Rio de Janeiro"), "From what AI knows about Rio de Janeiro. Not checked against reports.")
-    }
-
     func testResearchedScamsFromTheWebDecode() throws {
         let json = #"{"title":"Fake ATM helper","kind":"Money","level":"Avoid","looksLike":["someone offers to help at the ATM"],"whatToDo":"Cancel and walk away."}"#
-        let w = try JSONDecoder().decode(ScamWarning.self, from: Data(json.utf8))
+        let w = try JSONDecoder().decode(Scam.self, from: Data(json.utf8))
         XCTAssertEqual(w.id, "fake-atm-helper")
         XCTAssertEqual(ScamCheck.judge(text: "Someone offers to help at the ATM", scams: [w]).level, .walk)
     }

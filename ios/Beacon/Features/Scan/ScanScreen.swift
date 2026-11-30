@@ -3,10 +3,12 @@ import SwiftUI
 
 // "Is this legit?" (Figma "Scan 01–04"): she photographs what's in front of her (an ATM, a taxi offer, a
 // ticket seller, a menu, a sign). The AI picks which scam saved for this city the photo shows, or none, and the
-// verdict card says Walk away / Be careful / No known scam, with what to do. With no AI (or a photo it can't
+// verdict card says Walk away / Be careful / Nothing saved about this, with what to do. With no AI (or a photo it can't
 // read) she says what she sees and plain rules match her words against the same list.
 struct ScanScreen: View {
     @EnvironmentObject private var packs: PackStore
+    @EnvironmentObject private var location: LocationService
+    @ObservedObject private var store = CityScamStore.shared   // the same city and list as "Scams here"
     @Environment(\.dismiss) private var dismiss
 
     private enum Step: Equatable { case start, checking, describe(note: String), verdict(ScamVerdict, ranOnDevice: Bool?) }
@@ -17,11 +19,12 @@ struct ScanScreen: View {
     @State private var showLibrary = false
     @State private var showCamera = false
     @State private var typed = ""
+    @State private var shownAt = Date.distantPast   // when the verdict arrived
     @State private var done = 0   // haptic trigger: a verdict arrived
     @FocusState private var typing: Bool
 
-    private var city: String { packs.pack.city }
-    private var scams: [ScamWarning] { ScamCheck.scams(forCity: city) }
+    private var city: String { store.city.isEmpty ? "this city" : store.city }
+    private var scams: [Scam] { store.scams }
 
     var body: some View {
         ScrollView {
@@ -61,10 +64,13 @@ struct ScanScreen: View {
             .ignoresSafeArea()
         }
         .sensoryFeedback(.success, trigger: done)
-        #if DEBUG
-        // Debug builds: `-scanSays "…"` checks those words straight away (screenshots of the verdict card).
-        .task { if let words = UserDefaults.standard.string(forKey: "scanSays"), step == .start { typed = words; checkWords() } }
-        #endif
+        .task {
+            await store.refresh(here: location.lastFix?.point, pack: packs.pack)
+            #if DEBUG
+            // Debug builds: `-scanSays "…"` checks those words straight away (screenshots of the verdict card).
+            if let words = UserDefaults.standard.string(forKey: "scanSays"), step == .start { typed = words; checkWords() }
+            #endif
+        }
     }
 
     // MARK: Cards
@@ -108,6 +114,8 @@ struct ScanScreen: View {
                     .focused($typing)
                     .submitLabel(.done)
                     .onSubmit(checkWords)
+                    // A field that grows adds a new line on Done instead of submitting: take it as Done.
+                    .onChange(of: typed) { if typed.hasSuffix("\n") { typed = typed.trimmingCharacters(in: .newlines); checkWords() } }
             }
         }
     }
@@ -169,11 +177,13 @@ struct ScanScreen: View {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         typing = false
+        shownAt = Date()
         step = .verdict(ScamCheck.judge(text: text, scams: scams), ranOnDevice: nil)
         done += 1
     }
 
     private func reset() {
+        guard Date().timeIntervalSince(shownAt) > 1 else { return }   // a double tap on "Check it" must not throw the answer away
         step = .start
         photo = nil
         typed = ""
@@ -191,7 +201,7 @@ private struct VerdictCard: View {
         let (title, dot): (String, Color) = switch verdict.level {
         case .walk: ("Walk away", BeaconColors.amber)
         case .careful: ("Be careful", BeaconColors.yellow)
-        case .unknown: ("No known scam", BeaconColors.green)
+        case .unknown: ("Nothing saved about this", BeaconColors.textMuted)   // never green: no match doesn't mean safe
         }
         WhiteCard(padding: 20) {
             VStack(alignment: .leading, spacing: 12) {
@@ -204,14 +214,14 @@ private struct VerdictCard: View {
                 if let w = verdict.warning {
                     Text("Looks like: \(w.title)").style(.heading).fixedSize(horizontal: false, vertical: true)
                 }
-                Text(verdict.warning == nil ? "This doesn't match any scam reported in \(city)." : verdict.why)
+                Text(verdict.warning == nil ? "This doesn't match any scam saved for \(city). That doesn't mean it's safe." : verdict.why)
                     .style(.body).fixedSize(horizontal: false, vertical: true)
                 if let travelersSay = verdict.warning?.travelersSay, !travelersSay.isEmpty {
                     labeled("Reports say:", travelersSay)
                 }
                 labeled("What to do:", verdict.whatToDo)
                 if !verdict.saferOption.isEmpty { labeled("Better:", verdict.saferOption) }
-                let foot = [verdict.seen.isEmpty ? nil : "Seen: \(verdict.seen)", verdict.warning.map { ScamCheck.origin($0, city: city) }].compactMap { $0 }
+                let foot = [verdict.seen.isEmpty ? nil : "Seen: \(verdict.seen)", verdict.warning.map { CityScams.origin($0, city: city) }].compactMap { $0 }
                 if !foot.isEmpty { Text(foot.joined(separator: "\n")).style(.small).fixedSize(horizontal: false, vertical: true) }
             }
         }

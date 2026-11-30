@@ -44,6 +44,10 @@ struct RootView: View {
                     }
                 }
         }
+        #if DEBUG
+        // Debug builds: `-openScan YES` opens the scam check straight away (screenshots, demos).
+        .task { if UserDefaults.standard.bool(forKey: "openScan") && path.isEmpty { path = [.scan] } }
+        #endif
         .fullScreenCover(isPresented: .constant(incident.view.phase == .sosActive || incident.view.phase == .resolved)) {
             SosFlow()
         }
