@@ -4,3 +4,4 @@
 - `ZoneWarningWriter.kt`: on-device AI rephrases the saved reasons into one warning.
 - `SafetyMapView.kt`: the map with zones drawn. Home uses it full-screen, also for another city's areas to avoid (`cityareas/`).
 - `ZoneLabel.kt`: Citizen-style pill label on the map ("R. dos Inválidos · after 11pm").
+- `HomePin.kt`: draws the small blue home pin for the place she is staying (`stay/`).

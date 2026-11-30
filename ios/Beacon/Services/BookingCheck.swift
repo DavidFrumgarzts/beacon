@@ -15,6 +15,7 @@ struct BookingCheck: Codable, Equatable, Sendable {
     var sample: Bool
     var savedAt: Double
     var exact: Bool? = nil        // the map found its street address, not just its town
+    var typed: Bool? = nil        // an address she typed herself ("Where are you staying?"), not a booking
 
     var hotelPoint: GeoPoint { GeoPoint(lat: at[0], lng: at[1]) }
     var ranOnDevice: Bool? { aiSource.map { $0 == "on_device" } }
@@ -68,7 +69,7 @@ enum BookingStore {
     }
 }
 
-// Booking text (pasted, or the sample) -> the hotel on the map, hospitals around it, the drive to the
+// Booking text (pasted, or the sample), or an address she typed -> the hotel on the map, hospitals around it, the drive to the
 // nearest one, and the 30-minute warning. The iOS twin of web/live/js/bookingflow.js and drive.js, with Apple's
 // free MapKit search and directions instead of OpenStreetMap's servers.
 @MainActor
@@ -85,27 +86,45 @@ enum BookingFlow {
         }
         onStage(1, booking.hotel)
         var found = await geocode(booking.place)
-        if found == nil { found = await geocode(booking.cityLine).map { ($0.0, $0.1, false) } }
+        if found == nil { found = await geocode(booking.cityLine).map { var town = $0; town.exact = false; return town } }
         guard let place = found else { return .failure(.notFound) }
+        return .success(await finish(booking, place, aiSource: ai.map { $0.ranOnDevice ? "on_device" : "in_cloud" }, sample: sample, typed: false, onStage: onStage))
+    }
+
+    // "Type my address" (setup's "Where are you staying?"): the same check for an address she types herself, her
+    // home or her hotel. No AI reads anything: the address goes straight to the map search (web: checkAddress).
+    static func checkAddress(_ address: String, onStage: (Int, String?) -> Void = { _, _ in }) async -> Result<BookingCheck, BookingError> {
+        onStage(1, nil)
+        guard let place = await geocode(StayPage.cleaned(address)) else { return .failure(.notFound) }
+        return .success(await finish(StayPage.fields(address, city: place.city, country: place.country), place, aiSource: nil, sample: false, typed: true, onStage: onStage))
+    }
+
+    // The rest of a check once the place is on the map: hospitals around it, the drive to the nearest one, the
+    // warning. Then it is saved as her trip and as the one saved hotel (the sample never is).
+    private static func finish(_ booking: BookingFields, _ place: Found, aiSource: String?, sample: Bool, typed: Bool, onStage: (Int, String?) -> Void) async -> BookingCheck {
         onStage(2, nil)
-        let hospitals = await hospitalsAround(place.0)
+        let hospitals = await hospitalsAround(place.at)
         onStage(3, nil)
-        let drive = await nearestByCar(from: place.0, hospitals: hospitals ?? [])
+        let drive = await nearestByCar(from: place.at, hospitals: hospitals ?? [])
         let warning = Booking.hospitalWarning(nearest: drive.map { ($0.name, $0.minutes) }, failed: hospitals == nil, found: hospitals?.count ?? 0)
-        let result = BookingCheck(booking: booking, at: [place.0.latitude, place.0.longitude], countryCode: place.1, hospitalCount: hospitals?.count,
-                                  nearest: drive, warning: warning, aiSource: ai.map { $0.ranOnDevice ? "on_device" : "in_cloud" }, sample: sample,
-                                  savedAt: Date().timeIntervalSince1970 * 1000, exact: place.2)
+        let result = BookingCheck(booking: booking, at: [place.at.latitude, place.at.longitude], countryCode: place.countryCode, hospitalCount: hospitals?.count,
+                                  nearest: drive, warning: warning, aiSource: aiSource, sample: sample,
+                                  savedAt: Date().timeIntervalSince1970 * 1000, exact: place.exact, typed: typed ? true : nil)
         if !sample {
             BookingStore.save(result)
             AppServices.shared.city.hotel = BookingStore.hotel(for: result)
         }
-        return .success(result)
+        return result
     }
 
-    // Where it is, its two-letter country, and whether a street or a named place was found (not just the town).
-    private static func geocode(_ query: String) async -> (CLLocationCoordinate2D, String, Bool)? {
+    // Where it is, its two-letter country, whether a street or a named place was found (not just the town), and
+    // the town and country the map named.
+    private struct Found { var at: CLLocationCoordinate2D; var countryCode: String; var exact: Bool; var city: String; var country: String }
+
+    private static func geocode(_ query: String) async -> Found? {
         guard !query.isEmpty, let mark = try? await CLGeocoder().geocodeAddressString(query).first, let loc = mark.location else { return nil }
-        return (loc.coordinate, (mark.isoCountryCode ?? "").lowercased(), mark.thoroughfare != nil || !(mark.areasOfInterest ?? []).isEmpty)
+        return Found(at: loc.coordinate, countryCode: (mark.isoCountryCode ?? "").lowercased(), exact: mark.thoroughfare != nil || !(mark.areasOfInterest ?? []).isEmpty,
+                     city: mark.locality ?? "", country: mark.country ?? "")
     }
 
     private struct Hospital { var name: String; var at: CLLocationCoordinate2D; var airM: Double }

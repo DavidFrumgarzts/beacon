@@ -35,6 +35,7 @@ import app.homeward.features.safetymap.SafetyMapView
 import app.homeward.features.safetymap.ZoneChecker
 import app.homeward.features.safetymap.ZoneWarningWriter
 import app.homeward.features.safetypack.ZoneLevel
+import app.homeward.features.stay.StayPlaces
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -44,12 +45,14 @@ import java.util.Calendar
 // `highlightName` is a place Beacon recommended (Ask Beacon or a scan): it blinks yellow on the map until you tap the map.
 // `lookCity` is another city Ask Beacon looked up (cityareas/): the map opens there with its areas to avoid in red,
 // under a card with "Back to you". Everything else on Home stays about where you are.
+// The place she is staying (stay/, typed in onboarding) is a small blue home pin on the real street map.
 // This file only wires the pieces together.
 @Composable
 fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) -> Unit, onScan: () -> Unit, highlightName: String = "", lookCity: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pack = remember { AppServices.packStore.load() }
+    val stay = remember { AppServices.stay.load() } // the place she is staying, if she saved one in onboarding
     val contactNames = remember { AppServices.contacts.all().joinToString(", ") { it.name } }
     val incident by AppServices.incident.view.collectAsState()
     // Your position: starts at the last known fix, then follows GPS live while Home is open.
@@ -94,7 +97,8 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
             // Another city: its areas in red, the map fitted around them (or on its center when there are none).
             SafetyMapView(looking.city.at, lookZones, Modifier.fillMaxSize(), you = here, bottomCoveredPx = sheetHeightPx,
                 fit = lookZones.flatMap { z -> z.polygon.map { GeoPoint(it[0], it[1]) } }.ifEmpty { listOf(looking.city.at) },
-                onZoneTap = { zone -> looking.areas.firstOrNull { it.name == zone.name }?.let { popup = CityAreas.about(it) } })
+                onZoneTap = { zone -> looking.areas.firstOrNull { it.name == zone.name }?.let { popup = CityAreas.about(it) } },
+                stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty())
         }
         // Drawn Lapa map when you're in Lapa, unless the recommended place is outside the drawing.
         else if (LapaMapProjection.contains(here) && (shown == null || shownSpot != null)) {
@@ -105,7 +109,8 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
         } else {
             val center = shown?.let { GeoPoint((here.lat + it.lat) / 2, (here.lng + it.lng) / 2) } ?: here
             SafetyMapView(center, pack.zones, Modifier.fillMaxSize(), you = here, highlight = shown ?: if (showSafePlace) safePlace?.place else null,
-                bottomCoveredPx = sheetHeightPx, highlightRing = shown != null && ringOn)
+                bottomCoveredPx = sheetHeightPx, highlightRing = shown != null && ringOn,
+                stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty())
         }
 
         // Map credit, required by the OpenStreetMap license (map tiles and safe places). Sits just above the sheet.

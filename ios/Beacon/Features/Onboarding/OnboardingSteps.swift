@@ -3,7 +3,8 @@ import Foundation
 // PURE LOGIC: the order of the setup steps and when "Continue" is allowed.
 // The intro comes first: four picture screens of what Beacon does (IntroPages). Its first screen asks for her
 // location and its last leads into contacts, so there is no separate permissions step.
-// Trip ("Traveling somewhere new?", with Skip) comes near the end, as on the web (live/js/onboard.js).
+// Trip comes near the end, as on the web (live/js/onboard.js): its first screen is "Where are you staying?"
+// (Logic/StayPage.swift, with Skip), which can open the booking check ("Traveling somewhere new?").
 // Same order as Android's OnboardingSteps.kt. Tested in SmallLogicTests and IntroPagesTests.
 enum OnboardingStep: Int, CaseIterable, Sendable {
     case intro, contacts, trip, getReady

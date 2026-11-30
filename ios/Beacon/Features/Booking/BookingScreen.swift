@@ -9,6 +9,7 @@ struct BookingScreen: View {
     var mode: Mode = .home
     var onBack: () -> Void
     var onNext: () -> Void = {}       // setup only: Skip, or Next after a check
+    var first: BookingCheck? = nil    // setup only: opens on this result (the address she just typed on "Where are you staying?")
 
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var location: LocationService
@@ -43,7 +44,7 @@ struct BookingScreen: View {
         .background(BeaconColors.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: checked)
-        .onAppear { if mode == .home, result == nil { result = BookingStore.saved } }
+        .onAppear { if result == nil { result = first ?? (mode == .home ? BookingStore.saved : nil) } }
     }
 
     @ViewBuilder private var topBar: some View {

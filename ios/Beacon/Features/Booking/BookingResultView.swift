@@ -16,6 +16,7 @@ struct BookingResultView: View {
         let b = result.booking
         let w = result.warning
         let exact = result.exact == true
+        let typed = result.typed == true   // an address she typed: no booking was read, so no dates and no AI badge
         let area = HotelArea.check(result.hotelPoint, pack: pack, researched: researched, city: city)
         let areaWords = HotelArea.words(area, hotelCity: b.city)
         let numbers = EmergencyNumbers.here(phone: phoneCountry, booking: result.countryCode)
@@ -23,8 +24,9 @@ struct BookingResultView: View {
 
         Text(b.hotel).style(.title).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
 
-        ResultRow(icon: "bed.double", tint: BeaconColors.primary, tile: BeaconColors.primaryTint, title: b.cityLine, detail: b.checkIn.isEmpty ? nil : Booking.when(b)) {
-            InferenceBadge(ranOnDevice: result.ranOnDevice, noAiLabel: "No AI: plain reading").padding(.top, 6)
+        ResultRow(icon: typed ? "house" : "bed.double", tint: BeaconColors.primary, tile: BeaconColors.primaryTint,
+                  title: typed ? StayPage.resultDetail : b.cityLine, detail: typed ? (b.cityLine.isEmpty ? nil : b.cityLine) : b.checkIn.isEmpty ? nil : Booking.when(b)) {
+            if !typed { InferenceBadge(ranOnDevice: result.ranOnDevice, noAiLabel: "No AI: plain reading").padding(.top, 6) }
         }
 
         ResultRow(icon: w.warn ? "exclamationmark" : w.unknown ? "cross" : "checkmark",
@@ -32,12 +34,12 @@ struct BookingResultView: View {
                   tile: w.warn ? BeaconColors.amberTint : w.unknown ? BeaconColors.surfaceAlt : BeaconColors.greenTint,
                   title: w.text, detail: nil) {
             hospitalLine
-            if !exact { Text("From the middle of \(b.city): Beacon found the town, not the street.").style(.small).fixedSize(horizontal: false, vertical: true) }
+            if !exact { Text(StayPage.notExact(city: b.city)).style(.small).fixedSize(horizontal: false, vertical: true) }
         }
 
         // Only a real street can be in or out of an area: never "Not in an area to avoid" for the middle of a town.
         if !exact {
-            ResultRow(icon: "map", tint: BeaconColors.textMuted, tile: BeaconColors.surfaceAlt, title: "Areas to avoid not checked", detail: "Beacon needs your hotel's street for this.")
+            ResultRow(icon: "map", tint: BeaconColors.textMuted, tile: BeaconColors.surfaceAlt, title: "Areas to avoid not checked", detail: typed ? StayPage.needsStreet : "Beacon needs your hotel's street for this.")
         } else { switch area {
         case .inside(let zone):
             let avoid = zone.level == .avoid

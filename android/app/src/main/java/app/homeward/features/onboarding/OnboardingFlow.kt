@@ -20,6 +20,7 @@ fun OnboardingFlow(onFinished: () -> Unit) {
         )
         OnboardingStep.Contacts -> ContactsStep(onNext = { next() })
         OnboardingStep.Permissions -> PermissionsStep(onNext = { next() })
+        OnboardingStep.Stay -> StayStep(onNext = { next() })
         OnboardingStep.GetReady -> GetReadyStep(onDone = { AppServices.onboarding.markDone(); onFinished() })
     }
 }

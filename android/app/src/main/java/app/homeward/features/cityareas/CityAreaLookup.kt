@@ -2,6 +2,7 @@ package app.homeward.features.cityareas
 
 import android.util.Log
 import app.homeward.app.AppServices
+import app.homeward.device.MapSearch
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.functions.FirebaseFunctions
@@ -9,14 +10,11 @@ import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 // NO AI ON THE PHONE, needs a connection: looks up another city's areas to avoid at night.
-// 1. Finds the city she named on OpenStreetMap (Nominatim; only the city's name is sent).
+// 1. Finds the city she named on OpenStreetMap (Nominatim, device/MapSearch.kt; only the city's name is sent).
 // 2. Asks the researchAreas function (default Firebase project, us-central1; anonymous sign-in + App Check).
 //    The server reads travel advice and local reports and caches the answer for everyone. A city nobody has
 //    opened before can take up to 3 minutes.
@@ -33,7 +31,7 @@ object CityAreaLookup {
     suspend fun cityFor(question: String): FoundCity? {
         val named = CityAreas.cityAsked(question) ?: return null
         if (!AppServices.network.hasInternet()) return null
-        val city = withContext(Dispatchers.IO) { runCatching { CityAreas.parseCity(search(named)) }.onFailure { Log.w(TAG, "City search failed: ${it.message}") }.getOrNull() }
+        val city = withContext(Dispatchers.IO) { runCatching { CityAreas.parseCity(MapSearch.search(named)) }.onFailure { Log.w(TAG, "City search failed: ${it.message}") }.getOrNull() }
         return city?.takeIf { !it.name.equals(AppServices.packStore.load().city, ignoreCase = true) }
     }
 
@@ -46,17 +44,6 @@ object CityAreaLookup {
         }.onFailure { Log.w(TAG, "researchAreas failed: ${it.message}") }.getOrNull()
         val areas = CityAreas.parseAreas(data) ?: return null
         return CityLook(city, CityAreas.near(city, areas)).also { found[city.name.lowercase()] = it }
-    }
-
-    // Blocking: run on Dispatchers.IO.
-    private fun search(name: String): String {
-        val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=" + URLEncoder.encode(name, "UTF-8")
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 10_000
-        conn.setRequestProperty("User-Agent", "Beacon") // required by their usage policy; nothing about her
-        check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
-        return conn.inputStream.bufferedReader().use { it.readText() }
     }
 
     // Waits for a Firebase call; null when it failed.
