@@ -80,6 +80,7 @@ function wayText(w) {
   if (!w) return "";
   if (w.arrived) return `You're at ${homeName()}.`;
   if (w.partial) return `You're outside the streets Beacon saved. ${homeName()[0].toUpperCase() + homeName().slice(1)} is ${dist(w.direction.metres)} to the ${compassWord[w.direction.compass]}. This is a direction, not a full route.`;
+  if (w.route.quick) return `${dist(w.route.metres)} · ${w.route.minutes} min. No areas to avoid on the way.`;
   const r = w.route, f = w.fastest, extra = f && r.minutes > f.minutes ? ` ${r.minutes - f.minutes} min longer than the fastest way, and it stays on busier streets.` : "";
   if (r.dangerMetres) return `${dist(r.metres)} · ${r.minutes} min. There's no way around it: this route goes through an area to avoid for ${dist(r.dangerMetres)}. Stay on the main road and keep your phone ready.`;
   return `${dist(r.metres)} · ${r.minutes} min on busy, lit streets.${extra}${f?.dangerMetres ? " It goes around the areas to avoid." : ""}`;
