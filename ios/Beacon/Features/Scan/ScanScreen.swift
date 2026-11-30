@@ -29,15 +29,12 @@ struct ScanScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 0) {
-                    BackButton { dismiss() }
-                    Text("Is this legit?").style(.title).accessibilityAddTraits(.isHeader)
-                        .padding(.leading, -8)   // the back button's tap area is wider than its arrow (Figma: 12 pt gap)
-                }
+                ScreenHeader(title: "Is this legit?") { dismiss() }
                 if let photo, step != .start {
                     Image(uiImage: photo).resizable().scaledToFill()
                         .frame(maxWidth: .infinity).frame(height: step == .checking ? 300 : 170)
                         .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous).strokeBorder(BeaconColors.text, lineWidth: PictureLook.outline))
                         .accessibilityLabel("Your photo")
                 }
                 switch step {
@@ -109,8 +106,7 @@ struct ScanScreen: View {
                     .beaconFont(.body).foregroundStyle(BeaconColors.text)
                     .lineLimit(1...4)
                     .padding(.horizontal, 16).padding(.vertical, 14)
-                    .background(BeaconColors.surfaceAlt)
-                    .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.field, style: .continuous))
+                    .pictureBox(BeaconRadius.field, fill: BeaconColors.background)
                     .focused($typing)
                     .submitLabel(.done)
                     .onSubmit(checkWords)
@@ -127,8 +123,8 @@ struct ScanScreen: View {
             switch step {
             case .start:
                 PrimaryButton(label: "Take a photo") { if CameraPicker.isAvailable { showCamera = true } else { showLibrary = true } }
-                QuietButton(label: "Choose a photo") { showLibrary = true }
-                linkButton("Describe it instead") { step = .describe(note: ""); typing = true }
+                SecondaryButton(label: "Choose a photo") { showLibrary = true }
+                LinkButton(label: "Describe it instead", color: BeaconColors.primary) { step = .describe(note: ""); typing = true }
             case .checking:
                 EmptyView()
             case .describe:
@@ -139,13 +135,6 @@ struct ScanScreen: View {
         }
         .padding(.horizontal, BeaconSpacing.screen).padding(.top, 8).padding(.bottom, 8)
         .background(BeaconColors.background)
-    }
-
-    private func linkButton(_ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label).style(.label, color: BeaconColors.primary).frame(maxWidth: .infinity, minHeight: BeaconSize.minTap).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     // MARK: Actions
@@ -231,22 +220,5 @@ private struct VerdictCard: View {
 
     private func labeled(_ label: String, _ text: String) -> some View {
         (Text(label + " ").font(TextLook.label.font) + Text(text)).style(.body).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-// The white second button (Figma "Button/Quiet"): same size as PrimaryButton, ink label.
-private struct QuietButton: View {
-    var label: String
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label).style(.label)
-                .frame(maxWidth: .infinity).frame(minHeight: BeaconSize.button)
-                .background(BeaconColors.surface)
-                .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.button, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: BeaconRadius.button, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import app.homeward.R
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
+import app.homeward.design.components.picturePress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -108,10 +109,9 @@ fun IntroStep(startPage: Int = 0, onDone: () -> Unit, onSkip: () -> Unit) {
             // A screen that asks for something says so on the button; the others have the plain square arrow.
             val page = pages[pager.currentPage]
             Row(
-                Modifier.height(56.dp).then(if (page.ask == null) Modifier.width(56.dp) else Modifier)
+                Modifier.height(59.dp).then(if (page.ask == null) Modifier.width(56.dp) else Modifier)
                     .graphicsLayer { alpha = if (asking) 0.6f else 1f }
-                    .clip(RoundedCornerShape(18.dp)).background(HomewardColors.Primary)
-                    .clickable(enabled = !asking, role = Role.Button) {
+                    .picturePress(RoundedCornerShape(18.dp), HomewardColors.Primary, enabled = !asking) {
                         if (page.needs == IntroNeed.Location) {
                             asking = true
                             askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -130,7 +130,7 @@ fun IntroStep(startPage: Int = 0, onDone: () -> Unit, onSkip: () -> Unit) {
 // Where the pager is, in screens: 1.5 = halfway between the second and the third.
 private val PagerState.position: Float get() = currentPage + currentPageOffsetFraction
 
-// One screen: the picture fills what is left above the headline and the paragraph. The bottom 132dp is kept
+// One screen: the picture fills what is left above the headline. The bottom 132dp is kept
 // free for the two buttons, which stay in place while the screens move.
 @Composable
 private fun IntroPageView(page: IntroPage, n: Int, pager: PagerState, still: Boolean, seen: SnapshotStateList<Boolean>, note: String) {
@@ -150,16 +150,17 @@ private fun IntroPageView(page: IntroPage, n: Int, pager: PagerState, still: Boo
             }
         }
         Column(Modifier.padding(horizontal = 28.dp)) {
-            IntroWords(page.title, page.text)
+            IntroWords(page.title)
             // One short line when something she was asked for is off; read out by TalkBack when it appears.
-            Box(Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+            // The room for it is always kept, so the headline sits at the same height on every screen.
+            Box(Modifier.padding(top = 8.dp).heightIn(min = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                 if (note.isNotEmpty()) Text(note, style = HomewardType.Small, color = HomewardColors.Text)
             }
         }
     }
 }
 
-// SHARED with "Where are you staying?" (StayStep.kt): the picture area, the words and the flat shapes.
+// SHARED with the other picture screens (PictureStep.kt, StayStep.kt): the picture area, the headline and the flat shapes.
 
 internal const val INTRO_PICTURE_RATIO = 960f / 660f // every intro picture is 960 x 660
 
@@ -177,15 +178,11 @@ internal fun IntroPicture(description: String, shape: Color, mirrored: Boolean, 
 }
 
 private val TitleStyle = HomewardType.Display.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.4).sp)
-private val TextStyle = HomewardType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp, color = HomewardColors.TextMuted)
 
-// The bold two-line headline and the muted paragraph under it. The swiped screens keep room for three lines
-// of text, so the headline sits at the same height on each of them.
+// The bold two-line headline. It stands alone: no paragraph under it (the website's "fewer words").
 @Composable
-internal fun IntroWords(title: String, text: String, minLines: Int = 3) {
+internal fun IntroWords(title: String) {
     Text(title, style = TitleStyle)
-    Spacer(Modifier.height(14.dp))
-    Text(text, style = TextStyle, minLines = minLines, modifier = Modifier.widthIn(max = 320.dp))
 }
 
 // The flat shapes behind a picture: a triangle, a half ring and a circle in the screen's deeper tint, and three
@@ -235,7 +232,7 @@ private fun Chevron(forward: Boolean, color: Color) {
 
 // The picture file for one layer of one screen (res/drawable-nodpi).
 @DrawableRes
-private fun picture(art: String, layer: IntroLayer): Int = when (art to layer) {
+internal fun picture(art: String, layer: IntroLayer): Int = when (art to layer) {
     "1_walk" to IntroLayer.Objects -> R.drawable.intro_1_walk_objects
     "1_walk" to IntroLayer.People -> R.drawable.intro_1_walk_people
     "1_walk" to IntroLayer.Traveler -> R.drawable.intro_1_walk_traveler

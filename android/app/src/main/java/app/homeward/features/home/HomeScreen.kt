@@ -3,7 +3,10 @@ package app.homeward.features.home
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -32,6 +35,7 @@ import app.homeward.features.cityareas.CityAreas
 import app.homeward.features.cityareas.CityLookCard
 import app.homeward.features.incident.contracts.IncidentPhase
 import app.homeward.features.lapamap.Heading
+import app.homeward.features.nearhelp.NearHelp
 import app.homeward.features.lapamap.LapaBadges
 import app.homeward.features.lapamap.LapaIllustratedMap
 import app.homeward.features.lapamap.LapaMapProjection
@@ -75,10 +79,23 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val redZone = remember(here) { ZoneChecker.redZoneAhead(here, pack.zones, hour) }
-    val safePlace = remember(here) { SafePlacePicker.pick(here, pack.safePlaces, hour) }
+    // Far from the pack's city (a Rio pack, the phone in Chicago), nothing in the pack is "near her" (nearhelp/):
+    // the places to get help are the real ones around her (OpenStreetMap, found once online and kept), or none,
+    // and the numbers are her country's when the phone knows it without the network.
+    val far = remember(here, located) { located && NearHelp.farFromPack(here, pack) }
+    var nearby by remember { mutableStateOf(AppServices.nearby.saved(here)) }
+    LaunchedEffect(far, (here.lat * 100).toInt(), (here.lng * 100).toInt()) {
+        // Asked again every half minute while there is nothing (no connection yet, or the map servers were busy).
+        while (far) { nearby = AppServices.nearby.around(here); if (nearby.isNotEmpty()) break; kotlinx.coroutines.delay(30_000) }
+    }
+    val places = if (far) nearby else pack.safePlaces
+    val country = remember { AppServices.nearby.countryCode() }
+    val police = NearHelp.police(far, pack, country)
+    val ambulance = NearHelp.ambulance(far, pack, country)
+    val safePlace = remember(here, places) { SafePlacePicker.pick(here, places, hour) }
 
     // The recommended place: a yellow ring that blinks for 8 seconds, then stays until you tap the map.
-    val recommended = remember(highlightName) { RecommendedPlace.byName(highlightName, pack) }
+    val recommended = remember(highlightName, places) { RecommendedPlace.byName(highlightName, pack.copy(safePlaces = places)) }
     var showRecommended by remember(recommended) { mutableStateOf(recommended != null) }
     val shown = recommended?.takeIf { showRecommended }
     // On the drawn map: its badge if it has one (police, hospital), else its GPS spot on the drawing.
@@ -175,18 +192,26 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
             when (drawer) {
                 HomeDrawer.Help -> HomeDrawerBox("Help near you", onClose = { drawer = HomeDrawer.None }) {
                     HelpDrawer(
-                        police = pack.police, place = sheetPlace,
-                        onPlace = { showSafePlace = true; drawer = HomeDrawer.None; popup = sheetPlace?.reason ?: "No open safe place saved nearby." },
+                        police = police.label, place = sheetPlace,
+                        onPlace = { showSafePlace = true; drawer = HomeDrawer.None; popup = sheetPlace?.reason },
                         onImOk = {
                             scope.launch {
                                 val reached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CheckInSender.send() }
                                 popup = if (reached.isEmpty()) "Add someone first (People)." else "Sent \"I'm OK\" to ${reached.joinToString(", ")}."
                             }
                         },
-                        onPolice = { PoliceCaller.dial(context, pack.police) },
+                        onPolice = { PoliceCaller.dial(context, police.number) },
                     )
                 }
-                HomeDrawer.More -> HomeDrawerBox("More", onClose = { drawer = HomeDrawer.None }) { MoreDrawer(onContacts = onEditContacts) }
+                HomeDrawer.More -> HomeDrawerBox("More", onClose = { drawer = HomeDrawer.None }) {
+                    val embassy = pack.embassyName.takeIf { !far && it.isNotBlank() && pack.embassyPhone.isNotBlank() }
+                    MoreDrawer(
+                        ambulance = ambulance.label, onAmbulance = { PoliceCaller.dial(context, ambulance.number) },
+                        embassy = embassy, onEmbassy = { PoliceCaller.dial(context, pack.embassyPhone) },
+                        phrases = !far && pack.localPhrases.isNotEmpty(),
+                        onPhrases = { popup = pack.localPhrases.joinToString("\n\n") { "${it.local}\n${it.english}" } },
+                    )
+                }
                 HomeDrawer.None -> when {
                     looking != null -> HomeDrawerBox(null, onClose = {}) { CityLookCard(looking, onBack = { look = null }) }
                     walking != null -> HomeDrawerBox(null, onClose = {}) { WalkToCard(walking, onClose = { walk = null }) }
@@ -209,5 +234,10 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
         }
     }
 
-    popup?.let { AlertDialog(onDismissRequest = { popup = null }, confirmButton = { TextButton({ popup = null }) { Text("OK") } }, text = { Text(it) }) }
+    popup?.let {
+        val shape = RoundedCornerShape(22.dp)
+        AlertDialog(onDismissRequest = { popup = null }, modifier = Modifier.border(2.dp, HomewardColors.Text, shape), shape = shape, containerColor = HomewardColors.Surface, tonalElevation = 0.dp,
+            confirmButton = { TextButton({ popup = null }) { Text("OK", style = HomewardType.Label, color = HomewardColors.Primary) } },
+            text = { Text(it, style = HomewardType.Body, modifier = Modifier.verticalScroll(rememberScrollState())) })
+    }
 }

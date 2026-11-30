@@ -2,6 +2,7 @@ package app.homeward
 
 import app.homeward.features.onboarding.OnboardingStep
 import app.homeward.features.onboarding.OnboardingSteps
+import app.homeward.features.stay.StayResult
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -20,21 +21,15 @@ class OnboardingStepsTest {
 
     @Test fun skipGoesToTheFirstStepThatAsksForSomething() = assertEquals(OnboardingStep.Contacts, OnboardingSteps.afterSkip)
 
-    @Test fun progressBarSkipsThePictureScreens() {
-        assertEquals(3, OnboardingSteps.SETUP_STEPS)
-        assertEquals(0, OnboardingSteps.progressIndex(OnboardingStep.Contacts))
-        assertEquals(1, OnboardingSteps.progressIndex(OnboardingStep.Permissions))
-        assertEquals(OnboardingSteps.SETUP_STEPS - 1, OnboardingSteps.progressIndex(OnboardingStep.GetReady))
-    }
-
     @Test fun whereAreYouStayingCanAlwaysBeSkipped() = assertTrue(OnboardingSteps.canContinue(OnboardingStep.Stay, 0))
 
-    // The Android app has no way back and no hospital check yet, so the screen must not promise them.
+    // The headline stands alone (no paragraph under it, as on the website). What the app does with the address is
+    // said once it is saved, and it must not promise the way back or a hospital check: the Android app has neither yet.
     @Test fun whereAreYouStayingSaysOnlyWhatTheAppDoes() {
         assertEquals("Where are\nyou staying?", OnboardingSteps.STAY_TITLE)
-        assertEquals("Your home or your hotel. Beacon saves it on your phone and shows it on your map.", OnboardingSteps.STAY_TEXT)
-        for (word in listOf("hospital", "email", "way back")) assertFalse(word, OnboardingSteps.STAY_TEXT.contains(word, ignoreCase = true))
         assertEquals("Street and number, city, country", OnboardingSteps.STAY_PLACEHOLDER)
+        assertEquals("Saved. Beacon will use it as the place you are staying.", StayResult.Saved.message)
+        for (word in listOf("hospital", "email", "way back")) StayResult.entries.forEach { assertFalse(word, it.message.contains(word, ignoreCase = true)) }
     }
 
     @Test fun theStayButtonSavesThenGoesOn() {

@@ -2,6 +2,7 @@ package app.homeward.features.sos
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +82,7 @@ fun SosSentScreen(onLeave: () -> Unit) {
 
     if (confirmEnd) AlertDialog(
         onDismissRequest = { confirmEnd = false },
+        modifier = Modifier.border(2.dp, HomewardColors.Text, RoundedCornerShape(22.dp)), tonalElevation = 0.dp,
         containerColor = HomewardColors.Surface, shape = RoundedCornerShape(22.dp),
         title = { Text("End the SOS?", style = HomewardType.Heading) },
         text = { Text("Your contacts are told you are safe, and Beacon stops sharing your location.", style = HomewardType.Body, color = HomewardColors.TextMuted) },

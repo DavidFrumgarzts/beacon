@@ -62,6 +62,7 @@ const icon = {
   pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>',
   people: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.8 5 4.5"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="#22A06B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z"/></svg>',
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F6BFF" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="2" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg>',
 };
@@ -72,7 +73,7 @@ const savedHotel = () => {
 };
 // The saved hospital drive, only when it was worked out near where she is now (never another city's).
 const driveHere = () => { const d = savedHospitalDrive(); return d && where() && meters(where(), { lat: d.from[0], lng: d.from[1] }) < 5000 ? d : null; };
-const homeName = () => (savedTrip()?.homeIsHotel ? "your hotel" : "where you started");
+const homeName = () => (savedTrip()?.homeIsHotel ? "home" : "where you started");
 const compassWord = { N: "north", NE: "north-east", E: "east", SE: "south-east", S: "south", SW: "south-west", W: "west", NW: "north-west" };
 // The way back as words: "2.9 km · 36 min on busy, lit streets" or, off the saved streets, direction and distance.
 function wayText(w) {
@@ -174,18 +175,18 @@ function home(highlight = null, way = null, look = null) {
   app.innerHTML = `
     <div class="mapwrap homemap"><div id="map"></div>
       <div class="home-top">
-        <button class="askbar" id="ask"><img class="logo" src="/icons/mark.svg" alt=""><span>Ask Beacon anything</span><i class="sq">${icon.arrow}</i></button>
+        <nav class="dockbar" aria-label="Beacon">
+          <button data-drawer="help">${icon.help}<span>Help</span></button>
+          <button id="family">${icon.people}<span>People</span></button>
+          <button class="sosfab hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. Works with no signal."><span class="sostip"></span><b>SOS</b><small>hold</small></button>
+          <button id="gohome">${icon.house}<span>Home</span></button>
+          <button data-drawer="more">${icon.more}<span>More</span></button>
+        </nav>
         ${avoiding ? `<div class="map-tools"><button id="avoid">Tap corner ${avoiding.length + 1} of 4</button><button id="avoidstop">Cancel</button></div>` : ""}
         ${here.at ? "" : `<div class="hint small">${here.denied ? "Turn on location so Beacon knows which city you're in." : "Finding where you are…"}</div>`}
       </div></div>
     <div class="sheet dock"><div id="drawer"></div>
-      <nav class="dockbar" aria-label="Beacon">
-        <button data-drawer="help">${icon.help}<span>Help</span></button>
-        <button id="family">${icon.people}<span>People</span></button>
-        <button class="sosfab hold" id="sos" aria-label="Hold for SOS. Sends your alert by itself. Works with no signal."><span class="sostip"></span><b>SOS</b><small>hold</small></button>
-        <button id="scan">${icon.camera}<span>Scan</span></button>
-        <button data-drawer="more">${icon.more}<span>More</span></button>
-      </nav>
+      <form class="askbar" id="askform"><img class="logo" src="/icons/mark.svg" alt=""><input id="box" placeholder="Where to? Or ask Beacon" autocomplete="off" enterkeyhint="search" aria-label="A place, an address or a question"><button class="sq" aria-label="Go">${icon.arrow}</button></form>
     </div>`;
   drawMap(shown, way, look);
   const okText = `${store.name || "I"} ${store.name ? "is" : "am"} OK · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${here.at ? `\nWhere: https://maps.google.com/?q=${here.at.lat.toFixed(5)},${here.at.lng.toFixed(5)}` : ""}`;
@@ -202,11 +203,22 @@ function home(highlight = null, way = null, look = null) {
     $("#hotel")?.addEventListener("click", () => bookingScreen(app, { back: () => home(), backIcon: icon.back }));
     $("#avoidstart")?.addEventListener("click", () => { avoiding = []; home(highlight, way, look); });
   };
-  open("");
+  // What she last asked stays over the bar until she closes it, unless the map is showing something she picked.
+  if (answerOpen && !drawers[""]) showAnswer(); else open("");
   app.querySelectorAll("[data-drawer]").forEach((b) => (b.onclick = () => open($("#drawer").dataset.kind === b.dataset.drawer ? "" : b.dataset.drawer)));
   $("#avoidstop")?.addEventListener("click", () => { avoiding = null; home(highlight, way, look); });
-  $("#ask").onclick = () => ask("");
-  $("#scan").onclick = openScan;
+  // The bar at the bottom is a maps search and Ask Beacon in one: places show up as she types; Enter routes there
+  // or answers the question in a card over the bar (never a separate chat screen).
+  const box = $("#box");
+  let typed = 0;
+  $("#askform").onsubmit = (e) => { e.preventDefault(); const text = box.value; box.value = ""; box.blur(); send(text); };
+  box.addEventListener("focus", () => { if (!box.value && !thinking) startCard(); });
+  box.addEventListener("input", () => {
+    const mine = ++typed, text = box.value.trim();
+    if (text.length < 3) return startCard();
+    setTimeout(async () => { if (mine !== typed || !$("#drawer")) return; const found = await suggest(text, where()); if (mine === typed && $("#box")?.value.trim() === text) suggestCard(found); }, 280);
+  });
+  $("#gohome").onclick = () => send("Home");
   holdButton($("#sos"), sosNow);
   $("#family").onclick = setup; // her people, the family link, answers and alerts are one screen
 }
@@ -214,7 +226,7 @@ function home(highlight = null, way = null, look = null) {
 function hotelCard() {
   const b = savedBooking();
   return b ? `<button class="card" id="hotel"><div class="grow"><div class="label">${esc(b.booking.hotel)}</div><p class="small">${esc(b.warning.text)}</p></div><span class="link small">See</span></button>`
-    : '<button class="card slim" id="hotel"><div class="grow"><div class="label">Check your hotel</div></div><span class="link small">Check</span></button>';
+    : '<button class="card slim" id="hotel"><div class="grow"><div class="label">Set your home</div></div><span class="link small">Add</span></button>';
 }
 
 // The scan check, with the scams saved for the city you're in (and whether they're being updated).
@@ -477,45 +489,72 @@ function plainAnswer(question) {
 }
 
 const chat = []; // [{you, text, place}]
-function ask(question) {
-  let thinking = false;
-  const draw = () => {
-    panel().innerHTML = `<div class="screen" style="gap:0;padding-top:12px">
-      <div class="chat-top"><button class="back" id="back" aria-label="Back">${icon.back}</button><img class="chatlogo${thinking ? " thinking" : ""}" src="/icons/mark.svg" alt="Beacon"></div>
-      <div class="bubbles" id="bubbles">
-        ${chat.map((l) => `<div class="bubble ${l.you ? "you" : "beacon"}">${esc(l.text)}</div>${l.you ? "" : aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
-        ${thinking ? '<div class="bubble beacon">…</div>' : ""}
-        ${chat.length || thinking ? "" : `<div class="stack center">${[savedTrip() ? (savedTrip().homeIsHotel ? "Way back to my hotel" : "Way back to where I started") : "I'm going out tonight", "Where can I get help?", "I think I'm being followed", "What's the emergency number?"].map((q) => `<button class="chip label" data-q="${q}">${q}</button>`).join("")}</div>`}
-      </div>
-      <form class="askbar" id="form"><input id="box" placeholder="Ask Beacon anything" autocomplete="off" aria-label="Your question"><button class="sq" aria-label="Send">${icon.arrow}</button></form>
-    </div>`;
-    $("#back").onclick = () => home();
-    $("#form").onsubmit = (e) => { e.preventDefault(); send($("#box").value); };
-    app.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => send(b.dataset.q)));
-    // On desktop the map is beside the chat: ring the place there and stay in the chat.
-    app.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => { const p = here.places.find((x) => x.name === b.dataset.place); if (p && $(":scope > .side") && $("#map")) drawMap(p); else home(b.dataset.place); }));
-    app.querySelectorAll("[data-drive]").forEach((b) => (b.onclick = () => { const d = driveHere(); if (!d) return; home(null, { route: { path: d.line, steps: [], metres: Math.round(d.km * 1000), minutes: d.minutes }, drive: d }); }));
-    app.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => home(null, null, chat[+b.dataset.look].look)));
-    app.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => home(null, lastGo)));
-    app.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => home(null, where() ? wayBack([where().lat, where().lng]) : null)));
-    const bubbles = $("#bubbles"); bubbles.scrollTop = bubbles.scrollHeight;
-  };
-  const send = async (text) => {
+let thinking = false, answerOpen = false;
+// Places near her that match what she is typing, like a maps search (Photon: OpenStreetMap data, free, made for
+// search-as-you-type). [{name, where, at, meters}] nearest first; [] offline or when nothing is near.
+async function suggest(text, near) {
+  if (!navigator.onLine || !near) return [];
+  try {
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${near.lat}&lon=${near.lng}&limit=8&lang=en`;
+    const found = (await (await fetch(url, { signal: AbortSignal.timeout(6000) })).json()).features || [];
+    return found.map((f) => { const q = f.properties, [lng, lat] = f.geometry.coordinates;
+      const name = q.name || [q.housenumber, q.street].filter(Boolean).join(" ");
+      return { name, where: [q.name ? [q.housenumber, q.street].filter(Boolean).join(" ") : "", q.city || q.county].filter(Boolean).join(", "), at: [lat, lng], meters: Math.round(meters(near, { lat, lng })) }; })
+      .filter((x) => x.name && x.meters < 30000).sort((x, y) => x.meters - y.meters).slice(0, 5);
+  } catch { return []; }
+}
+function suggestCard(found) {
+  const el = $("#drawer"); if (!el) return;
+  if (!found.length) return startCard();
+  el.dataset.kind = "suggest";
+  el.innerHTML = `<div class="drawer">${found.map((x, i) => `<button class="sugg" data-s="${i}"><i class="pin"></i><span class="grow"><span class="label">${esc(x.name)}</span>${x.where ? `<span class="small">${esc(x.where)}</span>` : ""}</span><span class="small">${dist(x.meters)}</span></button>`).join("")}</div>`;
+  el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { const x = found[+b.dataset.s]; $("#box").value = ""; $("#box").blur(); send(x.name, { name: x.name, at: x.at }); }));
+}
+// Before she types: the things people ask most, one tap each.
+function startCard() {
+  const el = $("#drawer"); if (!el || thinking) return;
+  el.dataset.kind = "start";
+  el.innerHTML = `<div class="drawer"><div class="chips">${["Home", "Where can I get help?", "I think I'm being followed", "Which areas should I avoid?"].map((q) => `<button class="chip" data-q="${q}">${q}</button>`).join("")}</div></div>`;
+  el.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { $("#box").blur(); send(b.dataset.q); }));
+}
+// Her last question and Beacon's answer, in a card over the bar on Home. Routes open the map by themselves.
+function showAnswer() {
+  const el = $("#drawer"), from = chat.map((l) => !!l.you).lastIndexOf(true);
+  if (!el || from < 0) return;
+  const lines = chat.slice(from + 1);
+  answerOpen = true; el.dataset.kind = "answer";
+  app.querySelectorAll("[data-drawer]").forEach((b) => b.classList.remove("on"));
+  el.innerHTML = `<div class="drawer answer"><div class="drawer-head"><p class="asked">${esc(chat[from].text)}</p><button class="drawer-x" id="closeanswer" aria-label="Close">${icon.close}</button></div>
+    ${lines.map((l) => `<p class="said">${esc(l.text)}</p>${aiBadge(sourceLabel(l.source))}${l.place ? `<button class="link left show" data-place="${esc(l.place)}">Show ${esc(l.place)} on the map</button>` : ""}${l.go && lastGo ? `<button class="link left show" data-go="1">Show the route on the map</button>` : ""}${l.way ? `<button class="link left show" data-way="1">Show the way back on the map</button>` : ""}${l.look ? `<button class="link left show" data-look="${chat.indexOf(l)}">Show ${esc(l.look.name)} on the map</button>` : ""}${l.drive ? `<button class="link left show" data-drive="1">Show the drive to the hospital</button>${navigator.onLine && here.at ? `<a class="link left show" target="_blank" rel="noopener" href="${googleMapsLink([here.at.lat, here.at.lng], driveHere().at)}">Drive there in Google Maps</a>` : ""}` : ""}`).join("")}
+    ${thinking && !lines.length ? '<p class="said" aria-live="polite"><span class="fam-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>' : ""}</div>`;
+  $("#closeanswer").onclick = () => { answerOpen = false; el.dataset.kind = ""; el.innerHTML = ""; };
+  el.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => home(b.dataset.place)));
+  el.querySelectorAll("[data-drive]").forEach((b) => (b.onclick = () => { const d = driveHere(); if (!d) return; home(null, { route: { path: d.line, steps: [], metres: Math.round(d.km * 1000), minutes: d.minutes }, drive: d }); }));
+  el.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => home(null, null, chat[+b.dataset.look].look)));
+  el.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => home(null, lastGo)));
+  el.querySelectorAll("[data-way]").forEach((b) => (b.onclick = () => home(null, where() ? wayBack([where().lat, where().lng]) : null)));
+}
+const draw = () => showAnswer();
+// known: a place she picked from the suggestions ({name, at}), so nothing has to be looked up again.
+async function send(text, known = null) {
     text = text.trim();
     if (!text || thinking) return;
+    if (!$("#drawer")) home(); // asked from another screen: the answer shows on Home
     const pick = recommends(text) ? helpPlace() : null;
     chat.push({ you: true, text }); thinking = true; draw();
     const said = (reply, extra = {}) => { chat.push({ you: false, text: reply, ...extra }); thinking = false; draw(); };
-    // "Way back to my hotel": from the saved trip, with no network.
-    if (/way back|back to (my |the )?(hotel|start)|get back/i.test(text) && savedTrip()) {
+    // "Home" / "way back": from the saved trip, with no network.
+    const wantsHome = /^(go |take me |walk |walk me |way |way back )?home$/i.test(text.replace(/[?.!]+$/, ""));
+    if (!known && (wantsHome || /way back|back to (my |the )?(hotel|home|start)|get back/i.test(text)) && savedTrip()) {
       if (!where()) return said("Turn on location so Beacon knows where you are.");
       const w = wayBack([where().lat, where().lng]);
-      return said(wayText(w), { way: !!w?.route || !!w?.partial });
+      if (w?.route) { chat.push({ you: false, text: wayText(w), way: true }); thinking = false; answerOpen = false; return home(null, w); }
+      return said(wayText(w), { way: !!w?.partial });
     }
-    if (/going out tonight/i.test(text)) return said("Where are you going? Tell me the place, like \"I'm going to Bar Palladio, then back to my hotel\".");
+    if (!known && /going out tonight/i.test(text)) return said("Where are you going? Tell me the place, like \"I'm going to Bar Palladio, then back home\".");
     // "Tonight I'm going to X": save the streets, areas and both routes while online.
     // Help comes first: only clear plans ("tonight I'm going to X, then back") become a saved trip.
-    const goingTo = isPlanning(text) ? placeFromPlan(text) : null;
+    const goingTo = !known && isPlanning(text) ? placeFromPlan(text) : null;
     if (goingTo) {
       if (!where()) return said("Turn on location first, so Beacon can save the streets around you.");
       if (!navigator.onLine) return said("Beacon needs a connection once to save the way there and back. Ask again when you're online.");
@@ -530,13 +569,13 @@ function ask(question) {
     }
     // An address or "directions to X", as in a maps app: the walking route from here, around the areas to avoid, on the map.
     // quiet: the text only might be a place (a bare name like "Navy Pier"); if it isn't one nearby, say nothing and go on.
-    const goTo = async (dest, quiet) => {
+    const goTo = async (dest, quiet, known = null) => {
       const sayNo = (reply) => { if (!quiet) said(reply); return !quiet; };
       if (!where()) return sayNo("Turn on location first, so Beacon knows where the route starts.");
       if (!navigator.onLine) return sayNo("Beacon needs a connection to find a new route. The way back you saved still works with no signal.");
       if (!quiet) { chat.push({ you: false, text: `Finding ${dest}…` }); draw(); }
       const from = [where().lat, where().lng];
-      const place = (await findPlace(dest, from, city.name, true)) || (quiet ? null : await findPlace(dest, from, city.name));
+      const place = known || (await findPlace(dest, from, city.name, true)) || (quiet ? null : await findPlace(dest, from, city.name));
       if (!quiet) chat.pop();
       if (!place) return sayNo(`I couldn't find "${dest}" on the map. Try the full address with the city.`);
       const far = meters(where(), { lat: place.at[0], lng: place.at[1] });
@@ -546,10 +585,13 @@ function ask(question) {
       chat.pop();
       if (go.error) { said(go.error === "streets" ? "The map servers are busy. Try again in a minute." : `I couldn't find a walking route to ${place.name}.`); return true; }
       lastGo = go;
-      chat.push({ you: false, text: `To ${place.name}: ${wayText(go)}`, go: true }); thinking = false;
+      chat.push({ you: false, text: `To ${place.name}: ${wayText(go)}`, go: true }); thinking = false; answerOpen = false;
       home(null, go); // straight to the map, as a maps app does
       return true;
     };
+    if (known) return goTo(known.name, false, known);
+    // "Home" with no saved trip: the address she gave Beacon, if she is near it.
+    if (wantsHome) return savedHotel() ? goTo("home", false, { name: "Home", at: savedHotel() }) : said("Beacon doesn't know where home is yet. Add your address under More, then Home gives you the way.");
     const dest = destinationFrom(text);
     if (dest) return goTo(dest, false);
     // A few words that aren't a question about safety ("Navy Pier", "Art Institute"): try them as a place first.
@@ -567,10 +609,11 @@ function ask(question) {
         : `I found no areas to avoid named for ${other.name}, ${other.country} in travel advice or reports. That doesn't mean everywhere there is safe: ask your hotel which streets to skip at night.`, { look: other });
     }
     const earlier = chat.slice(-5, -1).map((l) => `${l.you ? "Traveler" : "Beacon"}: ${l.text}`).join("\n") || "(nothing yet)";
-    const ai = await askAi(`You are Beacon, a calm safety helper for a traveler${inCity()}. Answer from the FACTS below.
-Place names, phone numbers, distances and areas must come from the FACTS only: copy them exactly and never make one up.
-If the question is about staying safe while traveling and the FACTS don't cover it, give short general advice and begin with "In general:".
-Only if it has nothing to do with her safety or trip, say "I don't have that saved. Type a place or an address and I'll show the way there. In an emergency, call ${police()}." At most 3 short steps, plain words. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
+    const ai = await askAi(`You are Beacon, a calm, practical companion for someone traveling${inCity()}. Give a real, useful answer.
+- For anything near her (places to get help, phone numbers, distances, areas to avoid), use the FACTS below: copy names and numbers exactly and never invent one.
+- For everything else (is something safe, how things work here, transport, customs, scams, what to do in a situation), answer from what you know. Be specific and practical. If it may have changed, say "check locally".
+- Only when she asks how to get to a place: tell her to type its name and Beacon shows the walking route around areas to avoid. Otherwise don't mention routes.
+- Never refuse and never say you don't have something saved. 2 to 5 short sentences or steps, plain words, no headings. Talk to her directly and never mention "the facts".${pick ? `\nRecommend ${pick.name} first.` : ""}
 FACTS
 ${facts()}
 EARLIER
@@ -580,9 +623,6 @@ QUESTION: ${text}`, { feature: "ask" });
     // Nothing to say about it: before giving up, see if it is a place she wants to walk to.
     if (/don'?t have that saved/i.test(reply) && !mightBePlace && (await goTo(bare, true))) return;
     said(reply, { source: ai?.source, place: pick?.name || null, drive: /hurt|hospital|doctor|bleed|sick|ambulance/i.test(text) && !!driveHere() });
-  };
-  draw();
-  if (question) send(question);
 }
 
 // ---------- SOS: a few words in, a clear message out, sent from your messages app ----------

@@ -22,7 +22,7 @@ struct SosComposeScreen: View {
                     Text("What's happening?").style(.title)
                     TextField("A few words are enough", text: $description, axis: .vertical).lineLimit(2...4)
                         .font(TextLook.body.font).foregroundStyle(BeaconColors.text)
-                        .padding(16).background(BeaconColors.surface).clipShape(RoundedRectangle(cornerRadius: BeaconRadius.button, style: .continuous))
+                        .padding(16).pictureBox(BeaconRadius.card)
                         .onChange(of: description) { if description != incident.view.description { incident.describe(description) } }
                     QuickPickChips(options: Self.quickPicks) { pick in
                         description = description.isBlank ? pick : "\(description.trimmingCharacters(in: .whitespacesAndNewlines)), \(pick.lowercased())"
@@ -38,8 +38,7 @@ struct SosComposeScreen: View {
                             .frame(minHeight: 190).focused($editingDraft)
                             .onChange(of: draft) { if editingDraft && draft != incident.view.contactMessage { incident.editMessage(draft) } }
                     }
-                    .padding(16).background(BeaconColors.surface).clipShape(RoundedRectangle(cornerRadius: BeaconRadius.holdButton, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: BeaconRadius.holdButton, style: .continuous).stroke(BeaconColors.primary, lineWidth: 1.5))
+                    .padding(16).pictureBox(BeaconRadius.card, line: BeaconColors.primary)   // the message: the one blue outline
 
                     if view.lastFix == nil { Text("No GPS fix yet. The text will say so; Beacon adds your location as soon as it has one.").style(.small) }
                 }

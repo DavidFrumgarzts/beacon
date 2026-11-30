@@ -1,8 +1,8 @@
 import SwiftUI
 
 // Setup's trip step. It opens on "Where are you staying?" (Figma "Beacon onboarding (new look)", screen 05; the
-// website's `stay()` in web/live/js/onboard.js): one picture screen in the intro's look, with its choices
-// stacked under the words and Skip at the bottom left.
+// website's `stay()` in web/live/js/onboard.js): one picture screen in the intro's look (PicturePage.swift), with
+// its choices stacked under the headline and Skip at the bottom left.
 // - "Paste my hotel booking" opens the booking check (Features/Booking), where she pastes the confirmation.
 // - "Type my address" shows a field; "Save this address" runs the same check on it (BookingFlow.checkAddress:
 //   the map, hospitals around it, the drive to the nearest one) and saves it as the one saved place, then the
@@ -31,66 +31,24 @@ private struct StayScreen: View {
     var onSaved: (BookingCheck) -> Void
     var onSkip: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var typing = false       // the address field is showing in place of the two choices
     @State private var address = ""
     @State private var busy = false
     @State private var stage = 1
     @State private var note = ""            // why the address wasn't saved
-    @State private var shown = false        // the picture has faded in
     @State private var saved = 0            // haptic trigger
     @FocusState private var focused: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    art
-                        .frame(minHeight: focused ? 90 : 170, maxHeight: 360)   // the website's sizes; smaller while the keyboard is up
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.horizontal, IntroLayout.artSide).padding(.top, IntroLayout.artTop)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(StayPage.title).style(IntroLook.headline).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(StayPage.text).style(IntroLook.line).fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 320, alignment: .topLeading).padding(.top, 14)
-                        VStack(alignment: .leading, spacing: 10) {
-                            if typing { form } else { choices }
-                            link(StayPage.skip, action: onSkip)
-                        }
-                        .padding(.top, 20)
-                    }
-                    .padding(.horizontal, IntroLayout.side)
-                }
-                .padding(.bottom, 12)
-                .frame(minHeight: geo.size.height)
+        PicturePage(tint: StayPage.tint, imageName: StayPage.imageName, description: StayPage.description, compact: focused, artMax: 360) {
+            PictureHeadline(text: StayPage.title)
+            VStack(alignment: .leading, spacing: 10) {
+                if typing { form } else { choices }
+                LinkButton(label: StayPage.skip, action: onSkip)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
+            .padding(.top, 20)
         }
-        .background(StayPage.tint.color.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: saved)
-        .onAppear {
-            if reduceMotion { shown = true } else { withAnimation(.easeOut(duration: 0.45)) { shown = true } }
-        }
-    }
-
-    // The intro's flat shapes with the one picture on top. VoiceOver reads it as one image.
-    private var art: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                IntroShapes(color: StayPage.tint.shapeColor, mirrored: false, size: geo.size)
-                Image(decorative: StayPage.imageName).resizable().aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: geo.size.width, maxHeight: geo.size.height * 0.92)
-                    .padding(.bottom, geo.size.height * 0.08)
-                    .opacity(shown ? 1 : 0)
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(StayPage.description)
-        .accessibilityAddTraits(.isImage)
     }
 
     // The two choices, as StayPage lists them.
@@ -111,9 +69,7 @@ private struct StayScreen: View {
             .beaconFont(.body).foregroundStyle(BeaconColors.text)
             .textContentType(.fullStreetAddress).autocorrectionDisabled().submitLabel(.done)
             .focused($focused).onSubmit(save).disabled(busy)
-            .padding(.horizontal, 16).frame(minHeight: 52)
-            .background(BeaconColors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.field, style: .continuous))
+            .fieldBox()
             .accessibilityLabel(StayPage.fieldLabel)
         PrimaryButton(label: StayPage.save, enabled: StayPage.canSave(address) && !busy, action: save)
         if busy {
@@ -121,17 +77,7 @@ private struct StayScreen: View {
         } else if !note.isEmpty {
             Text(note).style(IntroLook.note).fixedSize(horizontal: false, vertical: true)
         }
-        if !busy { link(StayPage.pasteInstead, action: onPaste) }
-    }
-
-    // A plain text button at the left, as on the intro.
-    private func link(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label).beaconFont(.label).foregroundStyle(BeaconColors.text)
-                .frame(minWidth: BeaconSize.minTap, minHeight: BeaconSize.minTap, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        if !busy { LinkButton(label: StayPage.pasteInstead, action: onPaste) }
     }
 
     // Finds the address on the map, checks the hospitals and the drive, and saves it (BookingFlow.checkAddress).

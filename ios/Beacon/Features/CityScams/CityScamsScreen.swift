@@ -19,7 +19,7 @@ struct CityScamsScreen: View {
                     Spacer(minLength: 0)
                     if let source = store.lastSource, !store.researching { InferenceBadge(ranOnDevice: source == "on_device") }
                 }
-                NavigationLink(value: Route.scan) { CheckPhotoRow() }.buttonStyle(.plain)
+                NavigationLink(value: Route.scan) { CheckPhotoRow() }.buttonStyle(PictureButtonStyle())
                 if scams.isEmpty && !store.researching {
                     WhiteCard {
                         Text(store.city.isEmpty ? "Beacon doesn't know which city you're in yet. Turn on location." : "Nothing saved for \(store.city) yet. Go online once so Beacon can look it up.")
@@ -28,7 +28,7 @@ struct CityScamsScreen: View {
                 }
                 VStack(spacing: BeaconSpacing.cards) {
                     ForEach(scams) { scam in
-                        NavigationLink(value: Route.scam(scam)) { ScamRow(scam: scam) }.buttonStyle(.plain)
+                        NavigationLink(value: Route.scam(scam)) { ScamRow(scam: scam) }.buttonStyle(PictureButtonStyle())
                     }
                 }
             }
@@ -45,18 +45,16 @@ struct CityScamsScreen: View {
 // Opens "Is this legit?" (Features/Scan).
 private struct CheckPhotoRow: View {
     var body: some View {
-        WhiteCard(padding: 14) {
-            HStack(spacing: 12) {
-                IconTile(systemName: "camera")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Is this legit?").style(.label)
-                    Text("Check a photo against these scams").style(.small).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(BeaconColors.textMuted).accessibilityHidden(true)
+        HStack(spacing: 12) {
+            IconTile(systemName: "camera")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Is this legit?").style(.label)
+                Text("Check a photo against these scams").style(.small).fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(BeaconColors.textMuted).accessibilityHidden(true)
         }
-        .contentShape(Rectangle())
+        .padding(14)
         .accessibilityElement(children: .combine)
     }
 }
@@ -65,20 +63,18 @@ private struct ScamRow: View {
     var scam: Scam
 
     var body: some View {
-        WhiteCard(padding: 14) {
-            HStack(spacing: 12) {
-                IconTile(systemName: ScamLook.icon(scam.kind), tint: BeaconColors.amber, background: BeaconColors.amberTint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(scam.title).style(.label).fixedSize(horizontal: false, vertical: true)
-                    if !scam.where.isEmpty { Text(scam.where).style(.small).fixedSize(horizontal: false, vertical: true) }
-                    Text(scam.fromMemory ? "\(scam.level) · Not checked against reports" : scam.level)
-                        .style(.inter(13, 500, .footnote, color: scam.avoid ? BeaconColors.amber : BeaconColors.textMuted))
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(BeaconColors.textMuted).accessibilityHidden(true)
+        HStack(spacing: 12) {
+            IconTile(systemName: ScamLook.icon(scam.kind), tint: BeaconColors.amber, background: BeaconColors.amberTint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(scam.title).style(.label).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                if !scam.where.isEmpty { Text(scam.where).style(.small).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                Text(scam.fromMemory ? "\(scam.level) · Not checked against reports" : scam.level)
+                    .style(.inter(13, 500, .footnote, color: scam.avoid ? BeaconColors.amber : BeaconColors.textMuted))
             }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(BeaconColors.textMuted).accessibilityHidden(true)
         }
-        .contentShape(Rectangle())
+        .padding(14)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Shows what to do")
     }

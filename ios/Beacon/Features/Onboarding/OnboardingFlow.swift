@@ -1,27 +1,22 @@
 import SwiftUI
 
-// Runs the picture intro and then the setup steps in order, then marks setup done. Each step has a back arrow to the one before.
+// Runs the picture intro and then the setup steps in order, then marks setup done. Every screen is a picture
+// screen in one look (web/live/js/onboard.js): a soft tint, a picture, a bold headline, one thing asked at a time.
 struct OnboardingFlow: View {
     @EnvironmentObject private var store: LocalStore
     @State private var step: OnboardingStep = .intro
-    @State private var introStart = 0 // back from contacts opens the intro on its last screen
 
     var body: some View {
         Group {
             switch step {
-            case .intro: IntroScreen(startPage: introStart, onDone: next, onSkip: next)
-            case .contacts: ContactsStep(onNext: next, onBack: back)
+            case .intro: IntroScreen(onDone: next, onSkip: next)
+            case .contacts: PeopleStep(onNext: next)
             case .trip: StayStep(onNext: next)
-            case .getReady: GetReadyStep(onDone: { store.onboardingDone = true }, onBack: back)
+            case .getReady: GetReadyStep(onDone: { store.onboardingDone = true })
             }
         }
         .animation(.easeInOut(duration: 0.2), value: step)
     }
 
     private func next() { if let next = OnboardingSteps.next(step) { step = next } }
-    private func back() {
-        guard let previous = OnboardingSteps.previous(step) else { return }
-        if previous == .intro { introStart = IntroPages.last }
-        step = previous
-    }
 }

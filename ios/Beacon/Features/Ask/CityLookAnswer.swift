@@ -28,7 +28,6 @@ struct CityLookWaiting: View {
     var body: some View {
         Text(text).style(.body, color: BeaconColors.textMuted).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 18).padding(.vertical, 12)
-            .background(BeaconColors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.bubble, style: .continuous))
+            .pictureBox(BeaconRadius.bubble)
     }
 }

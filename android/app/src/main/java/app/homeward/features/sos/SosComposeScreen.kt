@@ -27,6 +27,9 @@ import app.homeward.app.AppServices
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.design.components.PrimaryButton
+import app.homeward.design.components.Chip
+import app.homeward.design.components.pictureBox
+import app.homeward.features.contacts.BackTitle
 
 // SOS, step 1: say what's happening (type, speak or tap a quick pick). The message for her contacts
 // is there from the first moment (a plain template) and is rewritten by the AI when she pauses.
@@ -52,13 +55,10 @@ fun SosComposeScreen(onCancelled: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(HomewardColors.Background).systemBarsPadding().imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(cancel) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Cancel the SOS", tint = HomewardColors.Primary) }
-                Text("What's happening?", style = HomewardType.Title)
-            }
+            BackTitle("What's happening?", cancel, backSays = "Cancel the SOS")
             if (view.testMode) TestModeTag()
 
-            Row(Modifier.fillMaxWidth().background(HomewardColors.Surface, RoundedCornerShape(22.dp)).padding(start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp)).padding(start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextField(
                     words, ::describe, modifier = Modifier.weight(1f), textStyle = HomewardType.Body,
                     placeholder = { Text("A few words are enough", color = HomewardColors.TextMuted) }, colors = plainField(),
@@ -68,18 +68,14 @@ fun SosComposeScreen(onCancelled: () -> Unit) {
                         val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Say what's happening")
                         runCatching { speech.launch(ask) }.onFailure { noSpeech = true }
                     },
-                    modifier = Modifier.size(48.dp).background(HomewardColors.Primary, RoundedCornerShape(16.dp)),
+                    modifier = Modifier.size(44.dp).background(HomewardColors.Primary, RoundedCornerShape(15.dp)).border(2.dp, HomewardColors.Text, RoundedCornerShape(15.dp)),
                 ) { Icon(Icons.Outlined.Mic, "Speak instead of typing", tint = Color.White) }
             }
             if (noSpeech) Text("This phone has no speech-to-text. Type or tap below.", style = HomewardType.Small)
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Being followed", "Feel unsafe", "Hurt", "Lost", "Robbed").forEach { pick ->
-                    // The same outlined pill as the ready-made questions on Home (Figma "07 Home").
-                    Box(
-                        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).border(1.dp, HomewardColors.Border, RoundedCornerShape(50)).clickable { add(pick) }.padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(pick, style = HomewardType.Label) }
+                    Chip(pick) { add(pick) }
                 }
             }
 

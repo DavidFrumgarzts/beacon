@@ -25,8 +25,7 @@ struct AskBox<Field: View>: View {
     private var square: some View {
         Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
             .frame(width: BeaconSize.send, height: BeaconSize.send)
-            .background(BeaconColors.primary)
-            .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.field, style: .continuous))
+            .pictureBox(BeaconRadius.field, fill: BeaconColors.primary)
             .accessibilityHidden(wholeBoxTaps)
     }
 
@@ -37,8 +36,8 @@ struct AskBox<Field: View>: View {
         }
         .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 6)
         .frame(minHeight: BeaconSize.askBox)
-        .background(BeaconColors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
+        .pictureBox(BeaconRadius.card)
+        .pictureStep(BeaconRadius.card)
         .contentShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
     }
 }

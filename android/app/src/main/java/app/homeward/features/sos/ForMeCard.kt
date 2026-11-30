@@ -20,6 +20,7 @@ import app.homeward.R
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.design.components.PrimaryButton
+import app.homeward.design.components.pictureBox
 import app.homeward.design.components.WhiteCard
 import app.homeward.features.home.NearbyFeed
 import app.homeward.features.incident.contracts.IncidentViewState
@@ -34,7 +35,7 @@ fun ForMeCard(view: IncidentViewState, onCall: () -> Unit) {
 
         view.suggestedPlace?.let { pick ->
             Row(
-                Modifier.fillMaxWidth().border(1.5.dp, HomewardColors.Border, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().pictureBox(RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (pick.place.kind.lowercase()) {
@@ -68,7 +69,7 @@ private fun WhatToDoCard(steps: List<String>) {
             }
         }
         if (steps.size > 3 && !showAll) {
-            Text("Show all ${steps.size} steps", style = HomewardType.Small, color = HomewardColors.Primary, modifier = Modifier.padding(top = 8.dp).clickable { showAll = true }.padding(vertical = 8.dp))
+            Text("Show all ${steps.size} steps", style = HomewardType.Small, color = HomewardColors.Primary, modifier = Modifier.padding(top = 4.dp).clickable { showAll = true }.padding(vertical = 12.dp))
         }
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The flat white rounded card used for most blocks (feature rows, contacts, answers).
-// No shadow: white on the warm background is enough, as in the Figma design.
+// The white rounded card used for most blocks (feature rows, contacts, answers), in the picture look:
+// flat white with a dark outline, no shadow. A card she can press is a button with PictureButtonStyle instead.
 struct WhiteCard<Content: View>: View {
     var padding: CGFloat = 16
     @ViewBuilder var content: () -> Content
@@ -10,7 +10,6 @@ struct WhiteCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0, content: content)
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BeaconColors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
+            .pictureBox(BeaconRadius.card)
     }
 }

@@ -25,9 +25,6 @@ enum StayPage {
     static let imageName = "intro_5_stay"   // one whole picture, no layers (copied in by ios/scripts/sync-intro.sh)
     static let tint = IntroTint.blue        // the same blue as the intro's first screen; red is never used here
     static let title = "Where are\nyou staying?"
-    // Both halves are carried out for a typed address: it becomes the one saved place Safe walk goes back to
-    // (when the map finds its street), and the drive to the nearest hospital is checked.
-    static let text = "Your home or your hotel. Beacon saves the way back there and checks how far the nearest hospital is."
     static let description = "The traveler arrives with a suitcase at a small hotel next to a house, under a map pin with a home on it."
 
     static let choices = StayChoice.allCases

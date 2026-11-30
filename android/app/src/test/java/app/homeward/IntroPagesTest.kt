@@ -16,7 +16,7 @@ class IntroPagesTest {
             listOf("Walk back\nthe safe way", "Help that works\nwith no signal", "One hold\nsends your SOS", "Your people can\ncheck on you"),
             IntroPages.all.map { it.title },
         )
-        IntroPages.all.forEach { assertEquals(2, it.title.lines().size); assertTrue(it.text.isNotBlank()); assertTrue(it.description.isNotBlank()) }
+        IntroPages.all.forEach { assertEquals(2, it.title.lines().size); assertTrue(it.description.isNotBlank()) }
     }
 
     @Test fun tintsAndShapes() {

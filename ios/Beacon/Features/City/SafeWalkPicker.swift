@@ -57,7 +57,6 @@ struct SafeWalkPicker: View {
                             }) { onPick($0) }
                         }
                     }
-                    Text("Routes go around areas to avoid and red zones when they can, on busier, lit streets. Beacon says so when a route has to pass one.").style(.small)
                 }
             }
             .padding(.horizontal, BeaconSpacing.sheet).padding(.top, 8).padding(.bottom, 24)
@@ -80,10 +79,7 @@ struct SafeWalkPicker: View {
                     .buttonStyle(.plain).accessibilityLabel("Clear")
             }
         }
-        .padding(.horizontal, 16).frame(minHeight: 52)
-        .background(BeaconColors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.field, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: BeaconRadius.field, style: .continuous).stroke(BeaconColors.border, lineWidth: 1))
+        .fieldBox()
     }
 
     private func startHotel() { settingHotel = true; query = ""; focused = true }
@@ -130,7 +126,8 @@ struct SafeWalkPicker: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).style(.label, color: BeaconColors.textMuted).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0, content: content)
-                .background(BeaconColors.surface).clipShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.card, style: .continuous))
+                .pictureBox(BeaconRadius.card)
         }
     }
 
@@ -140,7 +137,7 @@ struct SafeWalkPicker: View {
                 PlaceRow(name: item.0.name, detail: item.0.detail, icon: item.1, tint: item.2, back: item.3)
             }
             .buttonStyle(.plain)
-            if i < items.count - 1 { Divider().overlay(BeaconColors.border).padding(.leading, 70) }
+            if i < items.count - 1 { Rectangle().fill(BeaconColors.border).frame(height: PictureLook.outline) }
         }
     }
 }

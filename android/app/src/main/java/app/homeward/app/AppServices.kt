@@ -11,6 +11,8 @@ import app.homeward.device.SignalChecker
 import app.homeward.features.checkin.LocationSharing
 import app.homeward.features.incident.AndroidIncidentDeps
 import app.homeward.features.incident.IncidentEngine
+import app.homeward.features.nearhelp.NearHelp
+import app.homeward.features.nearhelp.NearbyPlacesStore
 import app.homeward.features.onboarding.OnboardingStore
 import app.homeward.features.safetyphoto.OutboxSender
 import app.homeward.features.safetyphoto.PhotoOutbox
@@ -63,6 +65,14 @@ object AppServices {
     val onboarding by lazy { OnboardingStore(appContext) }
     val locationSharing by lazy { LocationSharing(appContext) }
     val stay by lazy { StayStore(appContext) } // the place she is staying, typed in onboarding
+    val nearby by lazy { NearbyPlacesStore(appContext) { network.hasInternet() } } // real places around her, far from the pack's city
+
+    // The saved pack as it holds where she is now (nearhelp/NearHelp.packFor): far from its city, its places and
+    // areas are left out, the places saved around her take their place, and the numbers are her country's.
+    fun packHere(): app.homeward.features.safetypack.SafetyPack {
+        val here = location.lastKnown()
+        return NearHelp.packFor(here, packStore.load(), here?.let { nearby.saved(it) }.orEmpty(), nearby.countryCode())
+    }
 
     // Texts: the real radio, unless a debug build is in "Test mode: no real SMS" (never in release).
     private val realSms by lazy { SmsSender(appContext) }

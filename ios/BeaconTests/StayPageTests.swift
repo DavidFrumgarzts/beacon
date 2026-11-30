@@ -9,7 +9,8 @@ final class StayPageTests: XCTestCase {
         let web = String(decoding: try Repo.data("web/live/js/onboard.js"), as: UTF8.self)
         XCTAssertEqual(StayPage.title, "Where are\nyou staying?")
         XCTAssertTrue(web.contains("<h1>\(StayPage.title.replacingOccurrences(of: "\n", with: "<br>"))</h1>"))
-        // The website dropped the line under the headline (fewer words there); the app keeps its own for now.
+        // No line under the headline, on the website or here: the headline stands alone.
+        XCTAssertFalse(web.contains("Your home or your hotel"))
         XCTAssertTrue(web.contains("\"\(StayPage.description)\""), StayPage.description)
         XCTAssertTrue(web.contains("placeholder=\"\(StayPage.placeholder)\""))
         XCTAssertTrue(web.contains("aria-label=\"\(StayPage.fieldLabel)\""))
@@ -24,8 +25,8 @@ final class StayPageTests: XCTestCase {
     func testOnlyChoicesThatWorkOnAnIPhone() {
         XCTAssertEqual(StayPage.choices, [.pasteBooking, .typeAddress])
         XCTAssertEqual(StayPage.choices.map(\.label), ["Paste my hotel booking", "Type my address"])
-        // Every button and the screen's line; the note under the first button is the only place "email" appears (she pastes it).
-        for word in StayPage.choices.map(\.label) + [StayPage.text, StayPage.pasteInstead, StayPage.save, StayPage.skip] {
+        // Every button; the note under the first button is the only place "email" appears (she pastes it).
+        for word in StayPage.choices.map(\.label) + [StayPage.pasteInstead, StayPage.save, StayPage.skip] {
             XCTAssertNil(word.range(of: "mail|google|sign in", options: [.regularExpression, .caseInsensitive]), word)
             XCTAssertNotEqual(word, word.uppercased(), "no all-caps labels")
         }

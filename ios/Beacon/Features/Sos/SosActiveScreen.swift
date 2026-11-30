@@ -36,7 +36,7 @@ struct SosActiveScreen: View {
                             Text(text).style(.small, color: BeaconColors.text).padding(.top, 6).textSelection(.enabled)
                         }
                         if !view.testMode {
-                            Button("Open Messages again") { incident.reopenMessages() }.font(TextLook.label.font).foregroundStyle(BeaconColors.primary).frame(minHeight: 48)
+                            SecondaryButton(label: "Open Messages again") { incident.reopenMessages() }
                         }
                     }
                     PrimaryButton(label: "Back to the map") { incident.reset() }
@@ -79,7 +79,7 @@ struct SosActiveScreen: View {
     }
 }
 
-// The round mark at the top (Figma "09"): a soft ring around a tinted circle. A green tick once she
+// The round mark at the top: a tinted circle with the picture look's dark outline. A green tick once she
 // pressed send in Messages, an amber clock while nothing has gone out, grey once the SOS has ended.
 // The headline under it says exactly what happened (an iPhone can't confirm delivery, so it says "Sent").
 private struct StatusMark: View {
@@ -90,8 +90,8 @@ private struct StatusMark: View {
         let tint = ended ? BeaconColors.textMuted : sent ? BeaconColors.green : BeaconColors.amber
         let fill = ended ? BeaconColors.surfaceAlt : sent ? BeaconColors.greenTint : BeaconColors.amberTint
         ZStack {
-            Circle().stroke(tint.opacity(0.18), lineWidth: 3).frame(width: 132, height: 132)
             Circle().fill(fill).frame(width: 92, height: 92)
+            Circle().strokeBorder(BeaconColors.text, lineWidth: PictureLook.outline).frame(width: 92, height: 92)
             Image(systemName: ended || sent ? "checkmark" : "clock").font(.system(size: 40, weight: .bold)).foregroundStyle(tint)
         }
         .accessibilityHidden(true)

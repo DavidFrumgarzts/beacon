@@ -368,3 +368,28 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 @media (prefers-reduced-motion: reduce) { .leaflet-container .me-dot, .me-dot svg { transition: none !important; } }
 /* A picture screen fills the phone from edge to edge, under the notch and the home bar too. */
 .intro { min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
+
+/* ---------- Home, turned over: SOS and the buttons on top, Beacon's search bar at the bottom ----------
+   The bar is a maps search and Ask Beacon in one; suggestions, answers and route cards open just above it. */
+.home-top { align-items: stretch; }
+.home-top > :not(.dockbar) { align-self: flex-start; }
+.home-top .dockbar { height: 62px; margin-bottom: 14px; }
+.home-top .dockbar .sosfab { margin-top: 0; transform: translateY(14px); }
+.home-top .sostip { bottom: auto; top: calc(100% + 10px); }
+#app > .sheet.dock { bottom: var(--kb, 0px); }
+.dock .askbar { margin: 0; padding: 6px 6px 6px 14px; }
+.dock .askbar .logo { width: 26px; height: 26px; flex: none; }
+.dock .askbar input { height: 44px; font-size: 16px; } /* 16 px: an iPhone zooms the page on smaller text */
+.dock .askbar .sq { width: 44px; height: 44px; border-radius: 15px; }
+.drawer .chips { flex-wrap: wrap; }
+.drawer.answer .drawer-head { align-items: flex-start; gap: 10px; }
+.drawer.answer .asked { margin: 6px 0 0; font-weight: 600; }
+.drawer.answer .said { margin: 0; white-space: pre-wrap; font-size: 15px; line-height: 22px; }
+.drawer.answer .show { align-self: flex-start; }
+.sugg { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 2px; }
+.sugg + .sugg { border-top: 2px solid var(--line); }
+.sugg .grow { display: flex; flex-direction: column; min-width: 0; }
+.sugg .label, .sugg .grow .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sugg .pin { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--blue); border: 2px solid var(--ink); box-sizing: border-box; }
+@media (max-width: 899px) { .homemap .leaflet-bottom { bottom: 92px; } }
+@media (min-width: 900px) { .home-top { width: 420px; } }

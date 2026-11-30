@@ -23,17 +23,17 @@ import app.homeward.R
 import app.homeward.design.HomewardColors
 import app.homeward.design.HomewardType
 import app.homeward.design.components.pictureBox
+import app.homeward.design.components.picturePress
 
 // The one bar at the top of Home: the lighthouse, "Ask Beacon anything" and a blue arrow. A tap opens Ask Beacon.
 @Composable
 fun HomeAskBar(onAsk: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().pictureBox(RoundedCornerShape(22.dp), step = true)
-            .clickable(role = Role.Button, onClickLabel = "Ask Beacon", onClick = onAsk)
+        modifier.fillMaxWidth().picturePress(RoundedCornerShape(22.dp), onClickLabel = "Ask Beacon", onClick = onAsk)
             .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
+        BeaconMark(28)
         Text("Ask Beacon anything", style = HomewardType.Body, color = HomewardColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Box(Modifier.size(44.dp).background(HomewardColors.Primary, RoundedCornerShape(15.dp)).border(2.dp, HomewardColors.Text, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = Color.White)
@@ -46,5 +46,11 @@ fun HomeAskBar(onAsk: () -> Unit, modifier: Modifier = Modifier) {
 fun HomeHint(text: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     Text(text, style = HomewardType.Small, color = HomewardColors.Text,
-        modifier = modifier.background(HomewardColors.Surface, shape).border(1.dp, HomewardColors.Border, shape).padding(horizontal = 12.dp, vertical = 8.dp))
+        modifier = modifier.pictureBox(shape).padding(horizontal = 12.dp, vertical = 8.dp))
+}
+
+// Beacon's mark, the lighthouse: on the Ask bar here and at the top of the chat (Ask Beacon).
+@Composable
+fun BeaconMark(size: Int, modifier: Modifier = Modifier) {
+    Image(painterResource(R.mipmap.ic_launcher), null, modifier.size(size.dp).clip(RoundedCornerShape((size * 0.29f).dp)))
 }

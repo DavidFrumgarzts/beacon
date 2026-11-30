@@ -64,21 +64,30 @@ fun HomeBar(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
+    // "Keep holding to send" (she let go of SOS too early) has its own line above the bar, so whatever card is
+    // open over the bar moves up to make room and the two never overlap.
+    var tip by remember { mutableStateOf(false) }
+    LaunchedEffect(tip) { if (tip) { delay(2500); tip = false } }
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
-        // 26 dp taller than the bar: the SOS button stands that much above it.
-        Box(modifier.fillMaxWidth().height(92.dp)) {
-            val shape = RoundedCornerShape(24.dp)
-            Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp).shadow(10.dp, shape).background(HomewardColors.Text, shape).padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BarTab("Help", "Help near you", Icons.Outlined.HealthAndSafety, open == HomeDrawer.Help, Modifier.weight(1f), onHelp)
-                BarTab("People", "People who get your SOS", Icons.Outlined.Group, false, Modifier.weight(1f), onPeople)
-                Spacer(Modifier.weight(1f)) // SOS stands here
-                BarTab("Scan", "Scan a price, a meter or an exchange board", Icons.Outlined.CameraAlt, false, Modifier.weight(1f), onScan)
-                BarTab("More", "More", Icons.Outlined.MoreHoriz, open == HomeDrawer.More, Modifier.weight(1f), onMore)
+        Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (tip) Text("Keep holding to send", maxLines = 1, softWrap = false,
+                style = TextStyle(fontFamily = HomewardFonts.Body, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = Color.White),
+                modifier = Modifier.background(HomewardColors.Text, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
+            // 26 dp taller than the bar: the SOS button stands that much above it.
+            Box(Modifier.fillMaxWidth().height(92.dp)) {
+                val shape = RoundedCornerShape(24.dp)
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp).shadow(10.dp, shape).background(HomewardColors.Text, shape).padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BarTab("Help", "Help near you", Icons.Outlined.HealthAndSafety, open == HomeDrawer.Help, Modifier.weight(1f), onHelp)
+                    BarTab("People", "People who get your SOS", Icons.Outlined.Group, false, Modifier.weight(1f), onPeople)
+                    Spacer(Modifier.weight(1f)) // SOS stands here
+                    BarTab("Scan", "Scan a price, a meter or an exchange board", Icons.Outlined.CameraAlt, false, Modifier.weight(1f), onScan)
+                    BarTab("More", "More", Icons.Outlined.MoreHoriz, open == HomeDrawer.More, Modifier.weight(1f), onMore)
+                }
+                SosButton(sosActive, onSos, onTip = { tip = it }, Modifier.align(Alignment.TopCenter))
             }
-            SosButton(sosActive, onSos, Modifier.align(Alignment.TopCenter))
         }
     }
 }
@@ -98,20 +107,15 @@ private fun BarTab(label: String, says: String, icon: ImageVector, on: Boolean, 
 }
 
 // SOS: round and red, the only red thing on Home. It fires only after a 1.5 s hold, so it can't go off in a pocket:
-// a darker fill grows while she holds, letting go early cancels and says "Keep holding to send".
+// a darker fill grows while she holds, letting go early cancels and says "Keep holding to send" (`onTip`, shown by HomeBar).
 // With TalkBack on, a double tap activates it (a timed hold is hard to do with a screen reader).
 @Composable
-private fun SosButton(active: Boolean, onSos: () -> Unit, modifier: Modifier = Modifier, holdMillis: Int = 1500) {
+private fun SosButton(active: Boolean, onSos: () -> Unit, onTip: (Boolean) -> Unit, modifier: Modifier = Modifier, holdMillis: Int = 1500) {
     val fill = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    var tip by remember { mutableStateOf(false) }
-    LaunchedEffect(tip) { if (tip) { delay(2500); tip = false } }
     val label = if (active) "SOS is on · tap to open" else "Hold for SOS · works with no signal"
     Box(modifier, contentAlignment = Alignment.TopCenter) {
-        if (tip) Text("Keep holding to send", maxLines = 1, softWrap = false,
-            style = TextStyle(fontFamily = HomewardFonts.Body, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = Color.White),
-            modifier = Modifier.wrapContentWidth(unbounded = true).offset(y = (-38).dp).background(HomewardColors.Text, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
         Box(
             Modifier.size(72.dp)
                 .drawBehind { drawCircle(HomewardColors.Text, center = center + Offset(0f, 3.dp.toPx())) } // the solid step under it
@@ -125,7 +129,7 @@ private fun SosButton(active: Boolean, onSos: () -> Unit, modifier: Modifier = M
                     if (active) Modifier.clickable(onClick = onSos)
                     else Modifier.pointerInput(Unit) {
                         detectTapGestures(onPress = {
-                            tip = false
+                            onTip(false)
                             val holding = scope.launch {
                                 fill.animateTo(1f, tween(holdMillis, easing = LinearEasing))
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -133,7 +137,7 @@ private fun SosButton(active: Boolean, onSos: () -> Unit, modifier: Modifier = M
                                 fill.snapTo(0f)
                             }
                             tryAwaitRelease()
-                            if (holding.isActive) { holding.cancel(); tip = true; fill.animateTo(0f, tween(150)) } // let go too early
+                            if (holding.isActive) { holding.cancel(); onTip(true); fill.animateTo(0f, tween(150)) } // let go too early
                         })
                     }
                 )

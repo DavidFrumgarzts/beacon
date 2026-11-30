@@ -11,7 +11,7 @@ import java.util.Calendar
 // plain key-word rules answer from the same saved facts (AskBeaconRules), marked "No AI".
 object AskBeacon {
     suspend fun answer(question: String, earlier: List<Pair<String, String>> = emptyList()): AiAnswer {
-        val pack = AppServices.packStore.load()
+        val pack = AppServices.packHere() // far from the pack's city: the places around her and her country's numbers (nearhelp/)
         val here = AppServices.location.lastKnown()
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val ai = runCatching { AiModels.hybrid.ask(AskBeaconPrompt.build(question, pack, here, hour, earlier)) }.getOrNull()

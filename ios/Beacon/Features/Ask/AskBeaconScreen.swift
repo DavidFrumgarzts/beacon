@@ -11,7 +11,7 @@ private struct ChatLine: Identifiable, Equatable {
     var plain = false             // about a route to a place she typed: not an AI answer and not from the pack
 }
 
-// Chat with Beacon (Figma "08 Ask Beacon"): the cop at the top, your question in a blue bubble,
+// Chat with Beacon (web/live `ask`): Beacon's lighthouse at the top, your question in a blue bubble,
 // Beacon's answer on a full-width white card (numbered steps when it gives steps) with an
 // "On device" / "Cloud" badge, and a box at the bottom to type the next one. It keeps the last answers in mind for follow-ups.
 // `firstQuestion` is what was tapped on Home ("" opens an empty chat).
@@ -33,9 +33,8 @@ struct AskBeaconScreen: View {
         VStack(spacing: 0) {
             ZStack {
                 HStack { BackButton { dismiss() }; Spacer() }
-                BeaconCop(lively: thinking)
+                BeaconMark(thinking: thinking)
             }
-            .padding(.bottom, -12) // the cop picture has empty room under his feet
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -43,7 +42,7 @@ struct AskBeaconScreen: View {
                             Group {
                                 if line.fromYou { QuestionBubble(text: line.text) }
                                 else if let look = line.look { CityLookAnswer(text: line.text, look: look) { CityLookState.shared.look = look; dismiss() } }
-                                else if line.plain { WhiteCard(padding: 18) { Text(line.text).style(.body).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } }
+                                else if line.plain { WhiteCard(padding: 16) { Text(line.text).style(.body).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } }
                                 else { AnswerCard(text: line.text, ranOnDevice: line.ranOnDevice, packCity: line.packCity) }
                             }
                             .id(line.id)
@@ -73,7 +72,18 @@ struct AskBeaconScreen: View {
         .background(BeaconColors.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.impact(weight: .light), trigger: asked)
-        .task { if !firstQuestion.isBlank && lines.isEmpty { ask(firstQuestion) } }
+        .task {
+            #if DEBUG
+            // Debug builds: `-askSample YES` shows one question with the saved rules' answer (no AI), for screenshots.
+            if UserDefaults.standard.bool(forKey: "askSample") && lines.isEmpty {
+                let question = "Where can I get help?", here = location.lastFix?.point
+                lines = [ChatLine(fromYou: true, text: question),
+                         ChatLine(fromYou: false, text: AskBeaconRules.answer(question: question, pack: city.help(packs.pack, at: here).pack, here: here, hour: Clock.hour))]
+                return
+            }
+            #endif
+            if !firstQuestion.isBlank && lines.isEmpty { ask(firstQuestion) }
+        }
     }
 
     private func ask(_ question: String) {
@@ -150,8 +160,7 @@ private struct QuestionBubble: View {
     var body: some View {
         Text("\u{201C}\(text)\u{201D}").style(.label, color: .white)
             .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(BeaconColors.primary)
-            .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.button, style: .continuous))
+            .pictureBox(BeaconRadius.bubble, fill: BeaconColors.primary)
             .frame(maxWidth: 320, alignment: .leading)
             .accessibilityLabel("You asked: \(text)")
     }
@@ -180,7 +189,7 @@ private struct AnswerCard: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     InferenceBadge(ranOnDevice: ranOnDevice)
-                    Text(packCity.isEmpty ? "From what's saved on this phone." : "From your \(packCity) pack, saved on this phone.").style(.small)
+                    if !packCity.isEmpty { Text("From your \(packCity) pack, saved on this phone.").style(.small) }
                 }
                 .padding(.top, 2)
             }
@@ -220,13 +229,12 @@ private struct AnswerParts {
     }
 }
 
-// While Beacon is working on an answer: a small white card with three dots.
+// While Beacon is working on an answer: a small outlined bubble with three dots (the lighthouse at the top pulses too).
 private struct ThinkingCard: View {
     var body: some View {
         Text("…").style(.heading, color: BeaconColors.textMuted)
             .padding(.horizontal, 18).padding(.vertical, 10)
-            .background(BeaconColors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: BeaconRadius.bubble, style: .continuous))
+            .pictureBox(BeaconRadius.bubble)
             .accessibilityLabel("Beacon is answering")
     }
 }
