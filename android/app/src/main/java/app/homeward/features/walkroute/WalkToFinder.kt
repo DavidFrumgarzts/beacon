@@ -8,12 +8,17 @@ import app.homeward.features.safetypack.SafetyPack
 import app.homeward.features.safetypack.ZoneLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 // NO AI, needs a connection: finds the place she typed into Ask Beacon (or tapped on Home's map) and works out the walk there.
 // 1. The place: OpenStreetMap's search (Nominatim, device/MapSearch.kt), near where she is. The words she typed and
 //    the box around her are sent.
-// 2. The streets between her and the place: OpenStreetMap (Overpass, osmplaces/OsmPlacesFetcher.kt). Only the box is sent.
-// 3. The route: worked out on the phone (WalkRouter), around the red areas of the saved pack.
+// 2. The quick walk: OpenStreetMap's routing server (QuickWalk, about a second). Where she is and the place are sent.
+//    Used as it is when its line touches no red area of the saved pack (checked on the phone).
+// 3. Otherwise (it touches one, or the server gave no route): the streets between her and the place from
+//    OpenStreetMap (Overpass, osmplaces/OsmPlacesFetcher.kt; only the box is sent), and the route worked out on the
+//    phone (WalkRouter), around the red areas. This takes 20-40 seconds.
 // The result is kept only while the app is open, for Home's map. Never throws.
 object WalkToFinder {
     private const val TAG = "WalkToFinder"
@@ -45,12 +50,30 @@ object WalkToFinder {
 
     // Works out the walk and keeps it for the map. Returns null when it worked, or the sentence to say when it didn't.
     suspend fun route(from: GeoPoint, place: FoundPlace, pack: SafetyPack): String? = withContext(Dispatchers.Default) {
+        val avoid = pack.zones.filter { it.level == ZoneLevel.Avoid }.map { it.polygon }
+        val quick = withContext(Dispatchers.IO) { quickWalk(from, place.at) }
+        if (quick != null && !QuickWalk.touches(quick.path, avoid)) {
+            last = WalkWay(place, quick, null, quick = true)
+            return@withContext null
+        }
         val ways = withContext(Dispatchers.IO) { OsmPlacesFetcher.ask(WalkRouter.query(WalkRouter.box(from, place.at))) { WalkRouter.read(it) } }
             ?: return@withContext WalkTo.SERVERS_BUSY
         val found = runCatching {
-            WalkRouter.between(WalkRouter.graph(ways, pack.zones.filter { it.level == ZoneLevel.Avoid }.map { it.polygon }), from, place.at)
+            WalkRouter.between(WalkRouter.graph(ways, avoid), from, place.at)
         }.onFailure { Log.w(TAG, "Route failed: ${it.message}") }.getOrNull() ?: return@withContext WalkTo.noRoute(place)
         last = WalkWay(place, found.first, found.second)
         null
     }
+
+    // Blocking: run on Dispatchers.IO. The routing server's walk, or null when it gave none (offline, busy, slow).
+    private fun quickWalk(from: GeoPoint, to: GeoPoint): WalkRoute? = runCatching {
+        val conn = URL(QuickWalk.url(from, to)).openConnection() as HttpURLConnection
+        conn.connectTimeout = 8_000
+        conn.readTimeout = 8_000
+        conn.setRequestProperty("User-Agent", "Beacon") // as for the place search (device/MapSearch.kt)
+        try {
+            check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
+            conn.inputStream.use { QuickWalk.read(it) }
+        } finally { conn.disconnect() }
+    }.onFailure { Log.w(TAG, "Quick walk failed: ${it.message}") }.getOrNull()
 }

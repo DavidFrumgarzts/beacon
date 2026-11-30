@@ -369,13 +369,13 @@ const ARROW = '<svg viewBox="0 0 34 34"><path d="M17 8.5 L24 25 L17 21 L10 25 Z"
 const facing = () => here.compass ?? here.heading ?? null;
 let shownDeg = 0;
 const meIcon = () => { shownDeg = facing() ?? 0; return L.divIcon({ className: "me-dot", iconSize: [34, 34],
-  html: facing() == null ? '<i class="still"></i>' : ARROW.replace("<svg ", `<svg style="transform:rotate(${Math.round(shownDeg)}deg)" `) }); };
+  html: ARROW.replace("<svg ", `<svg style="transform:rotate(${Math.round(shownDeg)}deg)" `) }); }; // always an arrow: up (north) until a direction is known
 // The dot glides to each new position (CSS) and only its arrow turns; the marker is never rebuilt, so nothing jumps.
 function moveMe() { if (me && here.at && map?.hasLayer(me)) { me.setLatLng([here.at.lat, here.at.lng]); turnMe(); } }
 function turnMe() {
   const el = me?.getElement(), h = facing();
   if (!el) return;
-  if (h == null) { if (!el.querySelector(".still")) el.innerHTML = '<i class="still"></i>'; return; }
+  if (h == null) return; // no direction yet: the arrow keeps pointing where it last did
   let svg = el.querySelector("svg");
   if (!svg) { el.innerHTML = ARROW; svg = el.querySelector("svg"); shownDeg = h; }
   shownDeg += ((h - shownDeg + 540) % 360) - 180;
