@@ -15,6 +15,24 @@ async function geocode(q) {
   } catch { return null; }
 }
 
+// "Type my address" (the "Where are you staying?" screen): the same check for an address she types herself,
+// her home or her hotel. No AI reads anything: the address goes straight to the map search.
+// Returns the same shape as checkBooking, or {error: "not-found"}.
+export async function checkAddress(address, onStep = () => {}) {
+  const typed = String(address || "").trim().slice(0, 200);
+  onStep("Finding your address on the map…", 1);
+  const at = await geocode(typed);
+  if (!at) return { error: "not-found" };
+  onStep("Looking for hospitals around it…", 2);
+  const hospitals = await hospitalsAround(at);
+  onStep(hospitals?.length ? "Checking the drive to the nearest hospitals…" : "Finishing up…", 3);
+  const nearest = hospitals?.length ? await saveHospitalDrive(at, hospitals, { save: true }) : null;
+  const warning = hospitalWarning(nearest && { name: nearest.name, minutes: nearest.minutes }, { failed: hospitals === null, found: hospitals?.length || 0 });
+  const result = { booking: { hotel: typed, address: typed, city: "", country: "" }, typed: true, at: [at.lat, at.lng], countryCode: at.countryCode, hospitals: hospitals ? hospitals.slice(0, 20) : null, nearest, warning, aiSource: null, sample: false, savedAt: Date.now() };
+  try { localStorage.setItem(KEY, JSON.stringify(result)); } catch { /* full */ }
+  return result;
+}
+
 // onStep(text, stage) reports progress; stage 0 reading, 1 map, 2 hospitals, 3 drive. Returns {booking, at, hospitals, nearest, warning} or {error: "no-ai"|"unreadable"|"not-found"}.
 export async function checkBooking(text, onStep = () => {}) {
   onStep("Reading the booking…", 0);

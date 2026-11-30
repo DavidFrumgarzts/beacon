@@ -251,3 +251,13 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .intro-text .intro-note { min-height: 0; margin-top: 8px; color: var(--ink); font-size: 13px; line-height: 18px; }
 @media (min-width: 900px) { .intro { max-width: 430px; margin: 0 auto; width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .intro-page.on .intro-layer { transition: none; } }
+/* "Where are you staying?": one picture screen with its two choices stacked under the words. */
+.intro.stay .intro-page { flex: 1; padding-bottom: 28px; } /* one screen, not a row of them: it fills the height */
+.intro.stay .intro-art { min-height: 170px; max-height: 360px; }
+.intro.stay .intro-text p { min-height: 0; }
+.stay-choices { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+.stay-choices form { display: flex; flex-direction: column; gap: 10px; }
+.stay-choices .small { margin: -4px 2px 4px; }
+.stay-choices .link { align-self: flex-start; min-height: 44px; color: var(--ink); }
+.stay-choices .btn.quiet { background: var(--surface); }
+
