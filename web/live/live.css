@@ -260,4 +260,25 @@ textarea.field { border-radius: 22px; padding: 14px 16px; height: 76px; resize: 
 .stay-choices .small { margin: -4px 2px 4px; }
 .stay-choices .link { align-self: flex-start; min-height: 44px; color: var(--ink); }
 .stay-choices .btn.quiet { background: var(--surface); }
+/* Her people, one question at a time, and "Getting <city> ready": the same picture screens. */
+.intro.stay { overflow: visible; }
+.intro.people .intro-art, .intro.ready .intro-art { max-height: 300px; }
+.intro.stay .intro-art { min-height: min(64vw, 270px); } /* tall enough that the picture is never cut at the top */
+.stay-choices .card .btn.quiet { background: var(--bg); }
+.intro-text.ask, .stay-choices.ask { animation: ask-in .32s ease-out both; } /* each new question slides in */
+.stay-choices.ask { animation-delay: .06s; }
+@keyframes ask-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+.intro.people.cheer .intro-layer { animation: cheer .7s ease-out; } /* a small bounce when a person is added */
+@keyframes cheer { 0% { transform: scale(1); } 35% { transform: scale(1.06) translateY(-6px); } 100% { transform: scale(1); } }
+.stay-choices .error { min-height: 0; margin: -2px 2px 0; }
+.stay-choices .error:empty { display: none; }
+.stay-choices .card { background: var(--surface); }
+.ready-rows { background: var(--surface); border-radius: 22px; padding: 4px 16px; }
+.ready-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.ready-row + .ready-row { border-top: 1px solid var(--line); }
+.ready-row .tile { width: 36px; height: 36px; border-radius: 12px; font-weight: 600; }
+.ready-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--blue); border-top-color: transparent; animation: onb-spin .8s linear infinite; }
+.ready-mark.done { border: 0; background: var(--green); animation: none; display: grid; place-items: center; color: #fff; font-size: 12px; }
+.ready-mark.done::after { content: "✓"; }
+@media (prefers-reduced-motion: reduce) { .intro-text.ask, .stay-choices.ask, .intro.people.cheer .intro-layer, .ready-mark { animation: none; } }
 
