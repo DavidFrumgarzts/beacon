@@ -68,7 +68,7 @@ enum BookingStore {
     }
 }
 
-// Booking text (pasted, shared in, or the sample) -> the hotel on the map, hospitals around it, the drive to the
+// Booking text (pasted, or the sample) -> the hotel on the map, hospitals around it, the drive to the
 // nearest one, and the 30-minute warning. The iOS twin of web/live/js/bookingflow.js and drive.js, with Apple's
 // free MapKit search and directions instead of OpenStreetMap's servers.
 @MainActor
