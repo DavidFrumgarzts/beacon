@@ -1,6 +1,6 @@
 // Keeps a copy of Beacon (any city) on the phone, so it opens with no signal.
 // Map tiles (OpenFreeMap vector tiles and fonts, CARTO pictures) are NOT saved here: viewed normally, never stored. Places to get help are saved by places.js.
-const CACHE = "beacon-live-v44";
+const CACHE = "beacon-live-v45";
 const FILES = ["./", "index.html", "live.css", "manifest.webmanifest", "js/app.js", "js/nypack.js", "js/places.js", "js/city.js", "js/scan.js", "js/trips.js", "js/drive.js", "js/bookingflow.js", "js/gmail.js", "js/routemap.js", "js/answering.js", "js/unsafezones.js", "js/onboard.js", "js/holdbutton.js", "js/intro.js", "js/bookingscreen.js", "js/aiscreen.js", "js/basemap.js", "map-style.json", "../icons/mark.svg", "../icons/icon.svg", "img/onb-rio.png", "img/onb-booking.png", "img/onb-nosignal.png", "img/onb-late.png", "img/onb-atm.jpg", "img/onb-danger.png",
   "../styles.css", "../js/store.js", "../js/ai.js", "../js/scan.js", "../js/scams.js", "../js/cityscams.js", "../js/emergency.js", "../js/walkroute.js", "../js/areas.js", "../js/cop.js", "../js/arearesearch.js", "../js/alerts.js", "../js/unsafe.js", "../js/crimedata.js", "../js/trip.js", "../js/booking.js", "../js/seal.js", "../js/checkin.js", "../js/incident.js", "../js/onboarding.js", "../js/sos.js", "../js/pack.js", "js/notify.js", "js/areasearch.js",
   "../js/firebase.js", "../js/html.js", "../js/messages.js", "../js/timeline.js", "../js/prompts.js",

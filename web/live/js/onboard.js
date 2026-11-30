@@ -46,12 +46,6 @@ export function onboarding(app, ctx) {
   const familyText = (link) => `${store.name || "I"} added you to Beacon. Open this link to get the Beacon Family app: add it to your Home Screen and tap "Get alerts on this phone". Then ${store.name ? `${store.name}'s` : "my"} SOS reaches your phone, and you can see how ${store.name || "I"} ${store.name ? "is" : "am"} any time: ${link}`;
 
   const screens = {
-    where: () => `${top()}<div class="onb-pad stack"><h1>Let Beacon see where you are</h1>
-      ${card("The areas to avoid, where you are", "Beacon looks them up for the city you're in and keeps your routes out of them.", "var(--red-tint)", "var(--red)", "◐")}
-      ${card("The nearest help", "Police, hospitals and 24-hour pharmacies near you, saved for when there's no signal.", "var(--blue-tint)", "var(--blue)", "+")}
-      ${card("Your people see it when it matters", "The people you add see where you are when they ask, or when you send an SOS.", "var(--green-tint)", "var(--green)", "✓")}
-      <div class="grow"></div><button class="btn" id="allow">Allow location</button><p class="error">${esc(note)}</p></div>`,
-
     people: () => `${top()}<div class="onb-pad stack"><h1>Add people who can check on you</h1>
       ${card("They can ask how you are, any time", "Even when you have no connection or can't answer. Beacon replies for you with where you are and where you came from.", "var(--blue-tint)", "var(--blue)", "?")}
       ${card("If something's off, they hear first", "Stopped too long on your way back, or an SOS: Beacon messages them by itself.", "var(--amber-tint)", "var(--amber)", "!")}
@@ -86,7 +80,8 @@ export function onboarding(app, ctx) {
   };
 
   function draw() {
-    if (step === "intro") return intro(app, { done: next, skip: () => go(skipTo(step)) });
+    // The intro asks for her location on its first screen, and its last screen leads straight into adding people.
+    if (step === "intro") return intro(app, { done: () => { adding = true; next(); }, skip: () => go(skipTo(step)), allowLocation });
     if (step === "trip") return bookingScreen(app, { skip: next, back: next }); // "Traveling somewhere new?"
     app.innerHTML = `<div class="onb">${screens[step]()}</div>`;
     $("#skip")?.addEventListener("click", () => go(skipTo(step)));
@@ -97,12 +92,13 @@ export function onboarding(app, ctx) {
     wire[step]?.();
   }
 
+  // Asks the browser for her location. Resolves to "" when it is given, or to a short note when it is not.
+  const allowLocation = () => new Promise((ok) => {
+    if (!navigator.geolocation) return ok("");
+    navigator.geolocation.getCurrentPosition((pos) => { ctx.onPosition(pos); ok(""); }, () => ok("Location is off. You can turn it on later in your browser's settings."), { enableHighAccuracy: true, timeout: 15000 });
+  });
   const savePeople = () => { store.name = $("#me")?.value || store.name; };
   const wire = {
-    where: () => $("#allow").addEventListener("click", () => {
-      if (!navigator.geolocation) return next();
-      navigator.geolocation.getCurrentPosition((pos) => { ctx.onPosition(pos); next(); }, () => { note = "Location is off. You can turn it on later in your browser's settings."; draw(); setTimeout(() => step === "where" && next(), 1800); }, { enableHighAccuracy: true, timeout: 15000 });
-    }),
     people: () => {
       $("#addpeople")?.addEventListener("click", () => { adding = true; draw(); $("#me")?.focus(); });
       if (!$("#cname")) return;
