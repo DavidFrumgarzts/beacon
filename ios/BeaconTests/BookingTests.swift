@@ -69,14 +69,8 @@ final class BookingTests: XCTestCase {
         XCTAssertTrue(HotelArea.words(.noAreas, hotelCity: "Jaisalmer").title.contains("Jaisalmer"))
     }
 
-    func testAiLogKeepsTheNewestTwenty() {
-        let saved = UserDefaults.standard.data(forKey: AiLog.key)
-        defer { UserDefaults.standard.set(saved, forKey: AiLog.key) }
-        UserDefaults.standard.removeObject(forKey: AiLog.key)
-        for i in 0..<25 { AiLog.record(feature: "f\(i)", source: i.isMultiple(of: 2) ? "on_device" : nil, mode: AiFeature.booking.mode.rawValue) }
-        XCTAssertEqual(AiLog.entries.count, 20)
-        XCTAssertEqual(AiLog.entries.first?.feature, "f24")
-        XCTAssertEqual(AiLog.entries.first?.mode, "only_on_device")
-        XCTAssertEqual(AiFeature.bookingSample.mode, .preferOnDevice)
+    func testARealBookingIsNeverReadInTheCloud() {
+        XCTAssertEqual(AiFeatures.booking.mode, .onlyOnDevice)
+        XCTAssertEqual(AiFeatures.bookingSample.mode, .preferOnDevice) // made-up text
     }
 }

@@ -1,6 +1,6 @@
 # Build prompt: Beacon (repo: Homeward) for #BuildHybridAI 2026
 
-Paste everything below into your coding agent, opened at the root of `github.com/DavidFrumgarzts/homeward`.
+Paste everything below into your coding agent, opened at the root of `github.com/DavidFrumgarzts/beacon`.
 
 ---
 

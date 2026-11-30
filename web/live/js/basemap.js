@@ -13,6 +13,8 @@ const OFM_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noope
 const CARTO = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const CARTO_CREDIT = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+export const GLOBE_BELOW = 6; // Leaflet zoom under which the globe shows
+const GLOBE = { type: ["interpolate", ["linear"], ["zoom"], GLOBE_BELOW - 3, "vertical-perspective", GLOBE_BELOW - 1, "mercator"] }; // MapLibre zoom = Leaflet zoom - 1
 let library = null, broken = false; // broken: the vector map failed once; use the pictures from then on
 function webgl() {
   try { const c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch { return false; }
@@ -49,6 +51,42 @@ export function addBaseMap(map) {
     try {
       layer = L.maplibreGL({ style: STYLE, attributionControl: { customAttribution: OFM_CREDIT } }).addTo(map);
       const gl = layer.getMaplibreMap();
+      // Zoomed far out, the map turns into a globe (like Apple Maps); from zoom 6 in it is the flat map that
+      // Leaflet's drawings line up with. Beacon's own drawings are hidden on the globe (app.js, "globe-view").
+      // The globe is drawn in the same map colors as the city map (map-style.json), with a soft blue edge
+      // (MapLibre's atmosphere), on the dark starry sky from live.css.
+      gl.on("style.load", () => {
+        try {
+          gl.setProjection(GLOBE);
+          gl.setSky({ "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 2.5, 1, 4, 0] });
+        } catch { /* an old MapLibre: stays flat */ }
+      });
+      // MapLibre draws the globe bigger the nearer its center is to a pole (it keeps the flat map's scale there),
+      // and the bridge lets the center run past the poles. Every move comes from the bridge through jumpTo, so
+      // correct it there: on the globe the center stays within 75 degrees and the globe keeps one size as it turns.
+      const jump = gl.jumpTo.bind(gl);
+      gl.jumpTo = (to, data) => {
+        const c = to?.center && maplibregl.LngLat.convert(to.center);
+        const k = c && to.zoom != null ? Math.max(0, Math.min(1, (GLOBE_BELOW - 1 - to.zoom) / 2)) : 0; // 1 = full globe, 0 = flat
+        // Names of countries just past the globe's edge are drawn hanging in the sky: cut the picture to a circle a
+        // little wider than the globe (165 px across half of it at MapLibre zoom 1, doubling per zoom level).
+        // Fully zoomed out, the globe is 165 px from center to edge; on a small map (a phone) that reached under
+        // the sheet below the map, so there it is shrunk to fit with room to spare.
+        const size = map.getSize(), fit = Math.min(1, (0.34 * Math.min(size.x, size.y)) / 165);
+        const r = k === 1 && to.zoom <= 2 ? 165 * fit * 2 ** (to.zoom - 1) * 1.04 : 0, canvas = gl.getCanvas();
+        canvas.style.maskImage = canvas.style.webkitMaskImage = r ? `radial-gradient(circle at 50% 50%, #000 ${r}px, transparent ${r + 1}px)` : "";
+        if (!k) return jump(to, data);
+        map.getContainer().style.backgroundPosition = `${Math.round(-c.lng * 4)}px ${Math.round(c.lat * 4)}px`; // the stars turn with the globe
+        const lat = Math.max(-75, Math.min(75, c.lat));
+        return jump({ ...to, center: [c.lng, lat], zoom: to.zoom + k * (Math.log2(Math.cos((lat * Math.PI) / 180)) + 0.4 + Math.log2(fit)) }, data);
+      };
+      // Moving the globe: between its redraws the bridge only slides the old picture sideways (right for a flat
+      // map, wrong for a globe: it slid, then jumped back turned). On the globe, redraw on every move, at once.
+      map.on("move", () => { if (!gone && map.getZoom() < GLOBE_BELOW) { layer._update(); gl.redraw?.(); } });
+      // Leaflet's zoom animation stretches the old picture toward the new place, which a globe can't follow:
+      // in the globe's zoom range the map steps to the new zoom instead.
+      const animated = map._zoomAnimated;
+      map.on("zoomend", () => { map._zoomAnimated = animated && map.getZoom() > GLOBE_BELOW; });
       gl.once("load", () => { ready = true; clearTimeout(timer); map.getContainer().classList.add("vector-map"); });
       // Only the style itself failing is fatal; one slow or missing tile or font is not (it used to drop the whole map).
       gl.on("error", (e) => { if (!e?.sourceId && !e?.tile) fail(); });

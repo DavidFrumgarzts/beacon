@@ -28,7 +28,7 @@ enum SosPrompt {
 // plain template is used instead. She always sees and can edit the result before it is sent.
 struct SosMessageWriter: Sendable {
     // Swappable for tests: given a prompt, return the model's answer (or throw).
-    var ask: @Sendable (String) async throws -> AiAnswer = { try await AiModels.askHybrid($0) }
+    var ask: @Sendable (String) async throws -> AiAnswer = { try await AiModels.ask($0, mode: AiFeatures.sos.mode) }
 
     // `ranOnDevice` is nil when no AI wrote the text (the plain template).
     struct Sentence: Equatable, Sendable {
@@ -41,8 +41,15 @@ struct SosMessageWriter: Sendable {
     func write(profile: UserProfile, note: String) async -> Sentence {
         let plain = Sentence(text: IncidentMessages.plainSentence(profile: profile, description: note), ranOnDevice: nil)
         if note.isBlank { return plain } // nothing to rewrite, so no AI call
-        guard let ai = try? await ask(SosPrompt.build(profile: profile, note: note)) else { return plain }
+        let feature = AiFeatures.sos
+        guard let ai = try? await ask(SosPrompt.build(profile: profile, note: note)) else {
+            AiLog.record(feature: feature.key, source: nil, mode: feature.mode.rawValue)
+            return plain
+        }
         let text = ai.text.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "\"")).trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty || text.count > Self.maxCharacters ? plain : Sentence(text: text, ranOnDevice: ai.ranOnDevice)
+        let usable = !text.isEmpty && text.count <= Self.maxCharacters
+        // The log says what she was shown: the model's sentence, or the plain one when it rambled.
+        AiLog.record(feature: feature.key, source: usable ? ai.source : nil, mode: feature.mode.rawValue)
+        return usable ? Sentence(text: text, ranOnDevice: ai.ranOnDevice) : plain
     }
 }

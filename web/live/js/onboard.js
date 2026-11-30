@@ -1,6 +1,6 @@
 // First launch: Figma "Onboarding v3". Each screen shows Beacon solving a problem, then asks for one thing.
 // Order and skip rules: js/onboarding.js. Pictures: live/img/ (exported from Figma). Text and buttons are HTML.
-import { store, cleanPhone, shortPhone } from "../../js/store.js";
+import { store, cleanPhone, shortPhone, joinNames } from "../../js/store.js";
 import { nextStep, skipTo } from "../../js/onboarding.js";
 import { checkinLink } from "./answering.js";
 import { bookingScreen } from "./bookingscreen.js";
@@ -24,9 +24,25 @@ export function onboarding(app, ctx) {
       ${"contacts" in navigator && "select" in navigator.contacts ? '<button class="btn quiet" id="pick">Choose from contacts</button>' : ""}
       <input class="field" id="cname" placeholder="Their name, e.g. Mom"><input class="field" id="cphone" placeholder="Phone with country code, e.g. +972…" inputmode="tel">
       <button class="link left" id="add">+ Add person</button><p class="error">${esc(note)}</p>
+      ${store.contacts.length ? familyCard() : ""}
       <div class="grow"></div>
-      ${store.contacts.length ? '<button class="btn quiet" id="link">Send them their check-in link</button>' : ""}
       <button class="btn" id="go" ${store.contacts.length ? "" : "disabled"}>Continue</button>`;
+
+  // Once someone is added: the link that puts "Beacon Family" on their phone. It is how they get her SOS and
+  // alerts (a web app they add to their Home Screen; no store download). Made once, online (answering.js).
+  let familyLink = null;
+  const linkLine = () => (familyLink ? esc(familyLink.replace(/^https?:\/\//, "").replace(/#.*/, "")) : navigator.onLine ? "Making their link…" : "Beacon needs a connection once to make the link.");
+  const familyCard = () => `<div class="card col" id="family"><div class="label">Send ${esc(joinNames(store.contacts.map((c) => c.name)))} the Beacon Family app</div>
+        <p class="small">It's how your SOS reaches their phone. They open the link, add it to their Home Screen and turn on alerts.</p>
+        <p class="small" id="famlink" style="word-break:break-all;color:var(--muted)">${linkLine()}</p>
+        <button class="btn quiet" id="link">Text them the link</button>
+        <button class="link" id="copy">Copy the link</button></div>`;
+  const makeFamilyLink = async () => {
+    if (!familyLink) familyLink = await checkinLink(ctx.city()).catch(() => null);
+    if ($("#famlink")) $("#famlink").textContent = familyLink ? familyLink.replace(/^https?:\/\//, "").replace(/#.*/, "") : "Beacon needs a connection once to make the link.";
+    return familyLink;
+  };
+  const familyText = (link) => `${store.name || "I"} added you to Beacon. Open this link to get the Beacon Family app: add it to your Home Screen and tap "Get alerts on this phone". Then ${store.name ? `${store.name}'s` : "my"} SOS reaches your phone, and you can see how ${store.name || "I"} ${store.name ? "is" : "am"} any time: ${link}`;
 
   const screens = {
     night: () => `${top("Lapa, Rio de Janeiro · 1:40 a.m.")}
@@ -138,10 +154,16 @@ export function onboarding(app, ctx) {
       });
       $("#link")?.addEventListener("click", async () => {
         savePeople();
-        const link = await checkinLink(ctx.city());
-        if (!link) { note = "Beacon needs a connection once to make the link."; return draw(); }
-        location.href = `sms:${store.contacts.map((c) => c.phone).join(",")}?&body=${encodeURIComponent(`${store.name || "I"} added you to Beacon. Open this to see how ${store.name || "I"} ${store.name ? "is" : "am"} any time, and tap "Get alerts on this phone": ${link}`)}`;
+        const link = await makeFamilyLink();
+        if (link) location.href = `sms:${store.contacts.map((c) => c.phone).join(",")}?&body=${encodeURIComponent(familyText(link))}`;
       });
+      $("#copy")?.addEventListener("click", async () => {
+        savePeople();
+        const link = await makeFamilyLink();
+        if (!link) return;
+        try { await navigator.clipboard.writeText(familyText(link)); $("#copy").textContent = "Copied. Paste it in a message to them."; } catch { $("#famlink").textContent = link; }
+      });
+      if (store.contacts.length) makeFamilyLink(); // shows the link under the card as soon as it exists
       // "Continue" with names typed but not added yet: add them first.
       $("#go").addEventListener("click", (e) => { if (!add()) e.stopImmediatePropagation(); }, { capture: true });
       $("#cphone").addEventListener("input", () => { if ($("#cname").value.trim() && cleanPhone($("#cphone").value)) $("#go").disabled = false; });

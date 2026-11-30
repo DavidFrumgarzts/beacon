@@ -58,3 +58,39 @@ describe("researched areas (web search, with sources)", () => {
     expect(areasFor("Jaipur", null, [], [], [r()])).toHaveLength(1); // routes: all night
   });
 });
+
+// Ask Beacon's list of areas: inside first, then nearest; names only when the position isn't known.
+import { areaLines } from "../js/areas.js";
+describe("areaLines", () => {
+  const sq = (lat, lng, d = 0.001) => [[lat, lng], [lat, lng + d], [lat + d, lng + d], [lat + d, lng]];
+  const areas = [{ name: "Far Park", ring: sq(41.9, -87.6) }, { name: "Near Square", ring: sq(41.881, -87.63) }, { name: "Here Street", ring: sq(41.8776, -87.6303) }];
+  it("puts the area she is inside first, then the nearest", () => {
+    const lines = areaLines(areas, [41.8781, -87.6298]);
+    expect(lines[0]).toBe("Here Street: you are inside it now");
+    expect(lines[1]).toMatch(/^Near Square: \d+ m away$/);
+    expect(lines[2]).toMatch(/^Far Park: \d\.\d km away$/);
+  });
+  it("gives names only without a position, and at most max lines", () => {
+    expect(areaLines(areas, null, 2)).toEqual(["Far Park", "Near Square"]);
+  });
+  it("is empty for a city with no areas", () => { expect(areaLines([], [1, 1])).toEqual([]); });
+});
+
+// A corner-sized shape is grown so it can be seen and walked around; a real area keeps its shape.
+import { seen } from "../js/areas.js";
+describe("seen", () => {
+  it("grows a shape a few metres wide to about 120 m around its middle", () => {
+    const tiny = [[41.3, -72.93], [41.30005, -72.93], [41.30005, -72.92995], [41.3, -72.92995]];
+    const ring = seen(tiny);
+    expect(ring).toHaveLength(8);
+    expect(Math.abs(ring[0][0] - 41.300025) * 110540).toBeGreaterThan(100);
+  });
+  it("keeps an area that is already big enough", () => {
+    const park = [[41.3, -72.93], [41.302, -72.93], [41.302, -72.927], [41.3, -72.927]];
+    expect(seen(park)).toBe(park);
+  });
+  it("areaLines leaves out a place in another town", () => {
+    const far = [{ name: "Wrong Town Corner", ring: [[41.55, -72.93], [41.551, -72.93], [41.551, -72.929]] }];
+    expect(areaLines(far, [41.3083, -72.9279])).toEqual([]);
+  });
+});

@@ -53,9 +53,9 @@ enum BookingFlow {
     static func check(_ text: String, onStage: (Int, String?) -> Void = { _, _ in }) async -> Result<BookingCheck, BookingError> {
         onStage(0, nil)
         let sample = text == Booking.sample
-        let feature: AiFeature = sample ? .bookingSample : .booking
+        let feature = sample ? AiFeatures.bookingSample : AiFeatures.booking
         let ai = await AiModels.readBooking(Booking.prompt(text), mode: feature.mode)
-        if let ai { AiLog.record(feature: feature.rawValue, source: ai.ranOnDevice ? "on_device" : "in_cloud", mode: feature.mode.rawValue) }
+        if let ai { AiLog.record(feature: feature.key, source: ai.ranOnDevice ? "on_device" : "in_cloud", mode: feature.mode.rawValue) }
         guard let booking = ai.flatMap({ Booking.checked($0.fields) }) ?? Booking.readPlain(text) else {
             return .failure(ai == nil ? .noAi : .unreadable)
         }

@@ -430,6 +430,12 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
 document.addEventListener("click", () => warmUp(showAiProgress), { once: true });
 const page = route(location);
 if (page.name === "live") location.replace(`/live/${location.search}`); // the main address opens the real app
+// The family page installs as its own Home Screen app, "Beacon Family", so it isn't mistaken for her app.
+if (page.name === "family") {
+  document.title = "Beacon Family";
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", "Beacon Family");
+  document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/family.webmanifest");
+}
 if (page.name === "family") familyScreen(app, (onState) => watchShare(page.param, onState), { shareId: page.param });
 else if (page.name === "demo") familyScreen(app, watchDemo, { demo: true });
 else if (page.name === "traveler") {

@@ -2,7 +2,7 @@
 // the road line from the free OpenStreetMap car router (FOSSGIS OSRM, at most one request a second).
 // Not Google's Routes API: its terms forbid drawing its routes on our map or keeping them offline. For live
 // turn-by-turn driving, the app links to Google Maps instead (googleMapsLink in js/trip.js).
-import { OVERPASS, meters } from "./places.js";
+import { overpass, meters } from "./places.js";
 
 const KEY = "beacon.hospitalDrive";
 const OSRM = "https://routing.openstreetmap.de/routed-car/route/v1/driving";
@@ -13,18 +13,13 @@ export const savedHospitalDrive = () => { try { return JSON.parse(localStorage.g
 // Hospitals within `radiusM` of at ({lat,lng}), nearest first by air. [] when there are none; null when no server answered.
 export async function hospitalsAround(at, radiusM = 60000) {
   const q = `[out:json][timeout:40];nwr["amenity"="hospital"](around:${radiusM},${at.lat},${at.lng});out center 300;`;
-  for (const url of OVERPASS) {
-    try {
-      const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(45000) });
-      if (!r.ok) continue;
-      return (await r.json()).elements
-        .map((e) => ({ name: e.tags?.name || e.tags?.["name:en"], lat: e.lat ?? e.center?.lat, lng: e.lon ?? e.center?.lon }))
-        .filter((h) => h.name && h.lat != null)
-        .map((h) => ({ ...h, airM: meters(at, h) }))
-        .sort((a, b) => a.airM - b.airM);
-    } catch { /* next server */ }
-  }
-  return null;
+  const data = await overpass(q, 45000);
+  if (!data) return null;
+  return data.elements
+    .map((e) => ({ name: e.tags?.name || e.tags?.["name:en"], lat: e.lat ?? e.center?.lat, lng: e.lon ?? e.center?.lon }))
+    .filter((h) => h.name && h.lat != null)
+    .map((h) => ({ ...h, airM: meters(at, h) }))
+    .sort((a, b) => a.airM - b.airM);
 }
 
 // Drives to the 3 nearest hospitals by air; keeps and saves the quickest: {name, at:[lat,lng], minutes, line, from}.

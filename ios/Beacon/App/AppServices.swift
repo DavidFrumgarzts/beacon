@@ -14,7 +14,9 @@ final class AppServices: ObservableObject {
     let location = LocationService()
     let network = NetworkMonitor()
     let sync = IncidentSync()
+    let city = CityService()
     let incident: IncidentEngine
+    let family = FamilyServices()     // "How is she?" answers, saved updates and automatic alerts (Features/Family)
 
     // Unit tests launch the app too; they must not sign in or write to Firebase.
     static var isRunningTests: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
@@ -27,9 +29,10 @@ final class AppServices: ObservableObject {
         store.load()
         DebugLaunch.apply(to: store)
         if !Self.isRunningTests { FirebaseSetup.start() }
-        network.onChange = { [weak self] online in self?.incident.onNetwork(online) }
+        network.onChange = { [weak self] online in self?.incident.onNetwork(online); self?.family.onNetwork(online) }
         network.start()
-        location.onFix = { [weak self] fix in self?.incident.onLocation(fix) }
+        location.onFix = { [weak self] fix in self?.incident.onLocation(fix); self?.family.onLocation(fix) }
+        family.start(self)
         incident.canSendText = { MFMessageComposeViewController.canSendText() }
         incident.dial = { number in Self.dial(number) }
         UIDevice.current.isBatteryMonitoringEnabled = true
