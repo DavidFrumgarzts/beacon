@@ -12,6 +12,12 @@ Public YouTube link coming soon.
 
 **Read more:** [Technical README: setup, configuration and testing](README.md) · [Devpost writeup: story, product and hybrid AI](DEVPOST.md)
 
+## Devpost image gallery
+
+![Beacon traveler safety app thumbnail, using the official iOS app icon](docs/devpost/gallery/01-cover.png)
+
+[View the 15-image gallery and upload order](docs/devpost/gallery/GALLERY_ORDER.md). The cover uses the app icon in [`ios/Beacon/Assets.xcassets/AppIcon.appiconset`](ios/Beacon/Assets.xcassets/AppIcon.appiconset); the gallery combines actual app screens with presentation graphics.
+
 ![Beacon's eight AI jobs on iPhone and in her family's browser, grouped by where each one runs, with how it helps](docs/devpost/0-iphone-night.png)
 
 ## Why Beacon needs hybrid AI
