@@ -83,7 +83,15 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
     val locationAllowed = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    val redZone = remember(here) { ZoneChecker.redZoneAhead(here, pack.zones, hour) }
+    // The areas to avoid in her city (researchAreas, saved per city) on top of the saved pack's.
+    var hereZones by remember { mutableStateOf(AppServices.hereAreas.zonesNear(AppServices.location.lastKnown())) }
+    // Only areas within 20 km of her: far-off ones aren't near her (and osmdroid draws them as stray triangles).
+    val zones = pack.zones.filter { z -> !located || z.polygon.any { here.metersTo(GeoPoint(it[0], it[1])) < 20_000 } } + hereZones
+    LaunchedEffect(located, (here.lat * 20).toInt(), (here.lng * 20).toInt()) {
+        if (located) { AppServices.hereAreas.refresh(here); hereZones = AppServices.hereAreas.zonesNear(here) }
+        stay?.let { AppServices.hereAreas.refresh(it.at); hereZones = AppServices.hereAreas.zonesNear(here) }
+    }
+    val redZone = remember(here, hereZones) { ZoneChecker.redZoneAhead(here, zones, hour) }
     // Far from the pack's city (a Rio pack, the phone in Chicago), nothing in the pack is "near her" (nearhelp/):
     // the places to get help are the real ones around her (OpenStreetMap, found once online and kept), or none,
     // and the numbers are her country's when the phone knows it without the network.
@@ -119,7 +127,7 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
             Heading.between(here, point)?.let { heading = it }
             here = point; located = true
             val nowHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            if (detector.update(point, pack.zones, nowHour, System.currentTimeMillis()) != null) AppServices.haptics.warn()
+            if (detector.update(point, pack.zones + hereZones, nowHour, System.currentTimeMillis()) != null) AppServices.haptics.warn()
         }
     }
     var showSafePlace by remember { mutableStateOf(false) }
@@ -166,7 +174,7 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
         }
         // The walk to a place she typed: the whole route in view, on the real street map with the pack's zones.
         else if (walking != null) {
-            SafetyMapView(walking.route.path[walking.route.path.size / 2], pack.zones, Modifier.fillMaxSize(), you = here, bottomCoveredPx = restPx, topCoveredPx = topPx,
+            SafetyMapView(walking.route.path[walking.route.path.size / 2], zones, Modifier.fillMaxSize(), you = here, bottomCoveredPx = restPx, topCoveredPx = topPx,
                 fit = walking.route.path, fitMaxZoom = 17.0, route = walking.route.path, shortest = walking.fastest?.path?.takeIf { walking.showShortest },
                 destination = walking.to.at, destinationLabel = walking.to.name,
                 stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty())
@@ -179,14 +187,14 @@ fun HomeScreen(onSos: () -> Unit, onEditContacts: () -> Unit, onAsk: (String) ->
                 Modifier.fillMaxSize().then(dismiss), highlight = shownSpot)
         } else {
             val center = shown?.let { GeoPoint((here.lat + it.lat) / 2, (here.lng + it.lng) / 2) } ?: here
-            SafetyMapView(center, pack.zones, Modifier.fillMaxSize(), you = here, highlight = shown ?: if (showSafePlace) safePlace?.place else null,
+            SafetyMapView(center, zones, Modifier.fillMaxSize(), you = here, highlight = shown ?: if (showSafePlace) safePlace?.place else null,
                 bottomCoveredPx = restPx, topCoveredPx = topPx, highlightRing = shown != null && ringOn,
                 stay = stay?.at, stayLabel = stay?.let { StayPlaces.pinLabel(it) }.orEmpty(),
                 // A tap on a place drawn on the map: the walk to it. Not zoomed out, not with a card or drawer open,
                 // and not inside an area to avoid.
                 onMapTap = { at, zoom ->
                     if (drawer == HomeDrawer.None && pointed == null && TapPlace.readable(zoom) &&
-                        pack.zones.none { it.level == ZoneLevel.Avoid && ZoneChecker.isInside(at, it.polygon) }
+                        zones.none { it.level == ZoneLevel.Avoid && ZoneChecker.isInside(at, it.polygon) }
                     ) walkThere(loud = false) { WalkToFinder.placeAt(at) }
                 })
         }
