@@ -21,7 +21,7 @@ Beacon is a travel safety app that prepares while she's online and keeps helping
 | **SOS** | Turns a few words into a message for family, steps for her and a local phrase | On-device AI can make her message clear without internet. The alert to her family waits on the phone until Beacon is running and online |
 | **Scam check** | Checks a photo, or compares a description with saved scams | Online, cloud AI can check a photo. Offline, she can still check against scams the cloud found earlier |
 | **Hotel check** | Finds her hotel in a pasted booking and checks the distance to emergency care | On-device AI reads the private booking. Cloud area research only needs the city and country, so Beacon can prepare before she arrives |
-| **Safe Walk** | Plans a walk around areas to avoid when possible | When Beacon's router plans the walk, on-device AI can shorten the directions, so she can spend less time looking at her phone |
+| **Safe Walk** | Plans a walk around areas to avoid when possible | Code plans the route, without AI |
 | **"How is she?"** | Tells her family where she was last seen and whether she's in an area to avoid | When Beacon is open and online, her phone can reply, so she doesn't have to stop and type. Her location isn't sent to a cloud model |
 | **Family SOS summary** | Explains what's happening in two sentences | Her family doesn't have to piece together updates. It runs in their browser, without using cloud AI quota |
 
@@ -35,9 +35,9 @@ Beacon's hybrid AI needs an on-device model that's ready **before** she loses si
 |---|---|---|
 | **A model built into the phone** | Apple's model [downloads automatically](https://firebase.google.com/docs/ai-logic/hybrid/ios/get-started) when Apple Intelligence is turned on, so Beacon doesn't need to add its own | Once it's ready, she doesn't need another AI download before going offline |
 | **Apple's model and Gemini in one SDK** | Firebase's `hybridModel` tries Apple's model first, then Gemini | She doesn't have to choose a model. Apple's can help with no signal, and Gemini can help online when Apple's can't |
-| **A model made for small language jobs** | [Apple designed it](https://machinelearning.apple.com/research/apple-foundation-models-2025-updates) for jobs like summarizing, finding details and improving text. Beacon uses it to clean up SOS notes, read bookings and shorten directions | She has less to type and read |
+| **A model made for small language jobs** | [Apple designed it](https://machinelearning.apple.com/research/apple-foundation-models-2025-updates) for jobs like summarizing, finding details and improving text. Beacon uses it to clean up SOS notes and read bookings | She has less to type and read |
 | **Answers as Swift data** | With `@Generable`, the booking reader returns six set fields | Beacon can use her hotel and city without asking her to type them again |
-| **Private AI with no inference cost** | Real bookings, "How is she?" and Safe Walk notes only use Apple's model for AI | These jobs don't share private details with a cloud model or use cloud AI quota |
+| **Private AI with no inference cost** | Real bookings and "How is she?" only use Apple's model for AI | These jobs don't share private details with a cloud model or use cloud AI quota |
 | **Help outside the app** | Live Activities show SOS and Safe Walk on the Lock Screen and Dynamic Island, and update while Beacon is open. Widgets, shortcuts and Control Center open Beacon | She can get back to help quickly. Opening SOS never sends it |
 
 **We designed around the limits.** In Firebase's iPhone SDK, on-device requests are [text only, can't exceed 4,096 tokens and only run while the app is open](https://firebase.google.com/docs/ai-logic/hybrid/ios/get-started). Beacon sends short sets of facts, uses Gemini for photos and uses code for safety alerts. Without Apple Intelligence, she can still use Gemini online and saved facts offline.
@@ -136,10 +136,6 @@ Beacon works in four phases. Each one prepares something the next one needs.
 
 The best place to run AI can change when her signal does. Firebase AI Logic lets us choose for each job, based on what she needs.
 
-![Beacon's eight AI jobs, grouped by where they run, with how each one helps](devpost/0-iphone-night.png)
-
-*Where each AI job runs on iPhone, and how it helps. Her family's summary runs in their browser.*
-
 WHY EACH JOB RUNS WHERE IT DOES
 
 | What the docs say | What Beacon does | How it helps her |
@@ -152,7 +148,7 @@ HYBRID MODES
 
 - **iPhone:** The SDK [tries only one model](https://firebase.google.com/docs/ai-logic/hybrid/ios/get-started) unless the app sets up a hybrid one. We use `hybridModel(primary: .systemModel(), secondary: .geminiModel(...))` for device-first jobs, and one model for device-only or cloud-only jobs.
 - **Device first (`PREFER_ON_DEVICE`):** Ask Beacon and SOS can work offline or use the cloud. Web and Android also check photos this way. iPhone uses cloud AI for photos.
-- **Device only (`ONLY_ON_DEVICE`):** "How is she?", real booking emails, Safe Walk notes and the family's SOS summary never use a cloud model, even online.
+- **Device only (`ONLY_ON_DEVICE`):** "How is she?", real booking emails and the family's SOS summary never use a cloud model, even online.
 - **Cloud only (`ONLY_IN_CLOUD`):** City scams need a larger model's knowledge. Beacon saves them for later.
 - **Safe default:** On iPhone and web, a job without a mode uses `ONLY_ON_DEVICE`, so private data isn't sent to a cloud model by mistake.
 
@@ -233,7 +229,7 @@ HOW IT SCALES
 LIMITS
 
 - **Safety:** An unmarked street isn't always safe. AI can make mistakes, and scams from a model's general knowledge may not be checked. Emergency numbers can be wrong near a border or when saved data is out of date, so check them before a trip.
-- **Offline:** AI needs a supported device and a ready model. Without one, Beacon uses saved facts and pre-written help. Beacon sends no text messages. Alerts to family, live SOS updates and "How is she?" need internet. On iPhone, new walks work offline where Beacon has saved the streets. Other new walks need internet. An SOS made offline waits until Beacon is running and online.
+- **Offline:** AI needs a supported device and a ready model. Without one, Beacon uses saved facts and pre-written help. Beacon sends no text messages. Alerts to family, live SOS updates and "How is she?" need internet. On iPhone, new walks work offline where Beacon has saved the streets. Other new walks need internet. The alert for an SOS made offline waits for up to a day, until Beacon is running and online.
 - **Privacy:** "Device only" describes where AI runs. Maps and address searches still use online services. When Ask Beacon, SOS or a photo check uses cloud AI, it sends what that job needs, such as recent chat, nearby places, her name or the photo. On the Gemini Developer API's free tier, Google may use what's sent to improve its products.
 - **Family sharing:** Live SOS updates aren't end-to-end encrypted. Anyone with the full family link can open saved updates.
 
