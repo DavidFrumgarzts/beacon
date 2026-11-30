@@ -16,7 +16,9 @@ import kotlinx.serialization.json.jsonObject
 data class FoundPlace(val name: String, val at: GeoPoint)
 
 // The walk to it from where she was when she asked: around the areas to avoid, and the shortest way to compare.
-data class WalkWay(val to: FoundPlace, val route: WalkRoute, val fastest: WalkRoute?) {
+// quick = the routing server's walk (QuickWalk), used as it is because it touches no area to avoid: Beacon's own
+// router didn't run, so nothing is said about busy or lit streets and there is no shortest way to compare.
+data class WalkWay(val to: FoundPlace, val route: WalkRoute, val fastest: WalkRoute?, val quick: Boolean = false) {
     // The grey dashed line is drawn (and explained) only when the two ways differ.
     val showShortest: Boolean get() = fastest != null && route.metres > fastest.metres
 }
@@ -45,8 +47,10 @@ object WalkTo {
     }.getOrNull()
 
     // The walk as words: "2.9 km · 36 min on busy, lit streets." Says so plainly when it has to cross an area to avoid.
+    // A quick walk: "2.9 km · 36 min. No areas to avoid on the way." (only what was checked).
     fun text(way: WalkWay): String {
         val r = way.route
+        if (way.quick) return "${NearbyFeed.distance(r.metres)} · ${r.minutes} min. No areas to avoid on the way."
         val f = way.fastest
         if (r.dangerMetres > 0) return "${NearbyFeed.distance(r.metres)} · ${r.minutes} min. There's no way around it: this route goes through an area to avoid for ${NearbyFeed.distance(r.dangerMetres)}. Stay on the main road and keep your phone ready."
         val extra = if (f != null && r.minutes > f.minutes) " ${r.minutes - f.minutes} min longer than the fastest way, and it stays on busier streets." else ""
